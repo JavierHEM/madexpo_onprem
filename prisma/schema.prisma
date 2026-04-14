@@ -1,0 +1,707 @@
+// SIGO Madexpo on-prem — alineado a db/schema_public_supabase.sql (+ password_hash / activo en usuarios)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Rol {
+  id          BigInt   @id @default(autoincrement())
+  nombre      String   @unique @db.VarChar(50)
+  descripcion String?
+  permisos    Json     @default("{}")
+  activo      Boolean  @default(true)
+  usuarios    Usuario[]
+
+  @@map("roles")
+}
+
+model Usuario {
+  id           String    @id @default(uuid()) @db.Uuid
+  rolId        BigInt?   @map("rol_id")
+  rol          Rol?      @relation(fields: [rolId], references: [id])
+  nombre       String    @db.VarChar(100)
+  rut          String?   @unique
+  email        String?   @db.VarChar(255)
+  passwordHash String    @default("") @map("password_hash")
+  activo       Boolean   @default(true)
+  estaciones   String[]  @default([]) @map("estaciones")
+  /// Códigos de vista permitidos (vacío = solo inicio /dashboard). El rol admin ignora esto.
+  permisosVistas String[] @default([]) @map("permisos_vistas")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  descortezados    Descortezado[]
+  salidaDocumentos SalidaDocumento[]
+  inventarioTomas  InventarioToma[]
+
+  @@map("usuarios")
+}
+
+model Region {
+  id        Int      @id @default(autoincrement())
+  regNombre String   @map("regNombre")
+  ciudades  Ciudad[]
+  predios   Predio[]
+
+  @@map("regiones")
+}
+
+model Ciudad {
+  id       Int     @id @default(autoincrement())
+  idRegion Int     @map("id_Region")
+  region   Region  @relation(fields: [idRegion], references: [id])
+  ciuNombre String @map("ciuNombre")
+  comunas  Comuna[]
+
+  @@map("ciudades")
+}
+
+model Comuna {
+  id       Int    @id @default(autoincrement())
+  idCiudad Int    @map("id_Ciudad")
+  ciudad   Ciudad @relation(fields: [idCiudad], references: [id])
+  comNombre String @map("comNombre")
+
+  @@map("comunas")
+}
+
+model Categoria {
+  id             BigInt         @id @default(autoincrement())
+  nombre         String         @db.VarChar(100)
+  subcategorias  Subcategoria[]
+  productos      Producto[]
+
+  @@map("categorias")
+}
+
+model CentroCosto {
+  id                 BigInt     @id @default(autoincrement())
+  codigo             String     @db.VarChar(10)
+  nombre             String     @db.VarChar(80)
+  correlativoInicio  Int        @default(1) @map("correlativo_inicio")
+  productos          Producto[]
+
+  @@map("centro_costo")
+}
+
+model Subcategoria {
+  id          BigInt    @id @default(autoincrement())
+  categoriaId BigInt    @map("categoria_id")
+  categoria   Categoria @relation(fields: [categoriaId], references: [id])
+  nombre      String    @db.VarChar(200)
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  productos   Producto[]
+
+  @@index([categoriaId], map: "idx_subcategorias_categoria_id")
+  @@map("subcategorias")
+}
+
+model Proveedor {
+  id       BigInt   @id @default(autoincrement())
+  rut      String   @unique @db.VarChar(13)
+  nombre   String   @db.VarChar(100)
+  predios  Predio[]
+  recepciones Recepcion[]
+
+  @@map("proveedores")
+}
+
+model Predio {
+  id           BigInt     @id @default(autoincrement())
+  proveedorId  BigInt?    @map("proveedor_id")
+  proveedor    Proveedor? @relation(fields: [proveedorId], references: [id])
+  regionId     Int?       @map("region_id")
+  region       Region?    @relation(fields: [regionId], references: [id])
+  ciudadId     BigInt?    @map("ciudad_id")
+  comunaId     BigInt?    @map("comuna_id")
+  nombre        String  @db.VarChar(100)
+  certificacion String? @db.VarChar(500)
+  rol           String  @db.VarChar(50)
+  recepciones  Recepcion[]
+
+  @@map("predios")
+}
+
+model Maquina {
+  id             BigInt         @id @default(autoincrement())
+  nombre         String         @db.VarChar(50)
+  sector         String?        @db.VarChar(100)
+  codigo         String?        @unique @db.VarChar(50)
+  aserrios       Aserrio[]
+  descortezados  Descortezado[]
+  reaserrrios    Reaserrio[]
+  remanufacturas Remanufactura[]
+  tiemposMuertos TiempoMuerto[]
+
+  @@map("maquinas")
+}
+
+model Trozo {
+  id                 BigInt              @id @default(autoincrement())
+  nombre             String
+  medida             String
+  mts3               Decimal             @db.Decimal(30, 10)
+  codSoftland        String?             @map("cod_softland")
+  createdAt          DateTime            @default(now()) @map("created_at")
+  recepcionDetalles  RecepcionDetalle[]
+  aserrioEntradas    AserrioEntrada[]
+  descortezadoDetalles DescortezadoDetalle[]
+
+  @@map("trozos")
+}
+
+model Producto {
+  id                 BigInt         @id @default(autoincrement())
+  categoriaId        BigInt?        @map("categoria_id")
+  categoria          Categoria?     @relation(fields: [categoriaId], references: [id])
+  centroCostoId      BigInt?        @map("centro_costo_id")
+  centroCosto        CentroCosto?   @relation(fields: [centroCostoId], references: [id])
+  nombre             String         @db.VarChar(200)
+  codSoftland        String?        @map("cod_softland") @db.VarChar(15)
+  medida             String         @db.VarChar(50)
+  mts3               Decimal        @db.Decimal(20, 10)
+  subcategoriaId     BigInt?        @map("subcategoria_id")
+  subcategoria       Subcategoria?  @relation(fields: [subcategoriaId], references: [id])
+  esDimensionado     Boolean        @default(false) @map("es_dimensionado")
+  espesor            Decimal?       @db.Decimal(10, 2)
+  largo              Decimal?       @db.Decimal(10, 2)
+  ancho              Decimal?       @db.Decimal(10, 2)
+  piezasPorPaquete   Int?               @map("piezas_por_paquete")
+  aserrioDetalles       AserrioDetalle[]
+  reaserrioDetalles     ReaserrioDetalle[]
+  remanufacturaDetalles RemanufacturaDetalle[]
+  inventarioTomaLineas  InventarioTomaLinea[]
+  inventarioTomaConsolidado InventarioTomaConsolidado[]
+
+  @@map("productos")
+}
+
+model ProcesoConfiguracion {
+  id                 Int      @id @default(autoincrement())
+  proceso            String   @unique @db.VarChar(50)
+  nombre             String   @db.VarChar(100)
+  factorActivo       Boolean  @default(false) @map("factor_activo")
+  factorValor        Decimal  @default(0.128) @map("factor_valor") @db.Decimal(10, 6)
+  usarDiametro       Boolean  @default(false) @map("usar_diametro")
+  usarLargo          Boolean  @default(false) @map("usar_largo")
+  usarFormulaVolumen Boolean  @default(false) @map("usar_formula_volumen")
+  factorVolumen      Decimal  @default(0.0001) @map("factor_volumen") @db.Decimal(10, 6)
+  largoNominal       Decimal  @default(3.2) @map("largo_nominal") @db.Decimal(10, 2)
+  formula            String?
+  activo             Boolean  @default(true)
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  @@map("proceso_configuraciones")
+}
+
+model Recepcion {
+  id            Int                 @id @default(autoincrement())
+  numeroGuia    String              @map("numero_guia")
+  fecha         DateTime            @db.Date
+  proveedorId   BigInt?             @map("proveedor_id")
+  proveedor     Proveedor?          @relation(fields: [proveedorId], references: [id])
+  predioId      BigInt?             @map("predio_id")
+  predio        Predio?             @relation(fields: [predioId], references: [id])
+  patente       String?
+  chofer        String?
+  tipoMadera    String?             @map("tipo_madera")
+  cantidadM3    Decimal             @map("cantidad_m3") @db.Decimal(10, 2)
+  observaciones String?
+  createdAt     DateTime            @default(now()) @map("created_at")
+  usuarioId     String?             @map("usuario_id") @db.Uuid
+  detalles      RecepcionDetalle[]
+
+  @@map("recepciones")
+}
+
+model RecepcionDetalle {
+  id              BigInt    @id @default(autoincrement())
+  recepcionId     Int       @map("recepcion_id")
+  recepcion       Recepcion @relation(fields: [recepcionId], references: [id], onDelete: Cascade)
+  cantidad        Int       @default(0)
+  cantidadRechazo Int       @default(0) @map("cantidad_rechazo")
+  mts3            Decimal   @default(0) @db.Decimal(30, 10)
+  mts3Rechazo     Decimal   @default(0) @map("mts3_rechazo") @db.Decimal(30, 10)
+  trozoId         BigInt?   @map("trozo_id")
+  trozo           Trozo?    @relation(fields: [trozoId], references: [id])
+
+  @@index([recepcionId], map: "idx_recepcion_detalles_recepcion_id")
+  @@map("recepcion_detalles")
+}
+
+model Aserrio {
+  id               BigInt           @id @default(autoincrement())
+  fecha            DateTime         @db.Date
+  maquinaId        BigInt?          @map("maquina_id")
+  maquina          Maquina?         @relation(fields: [maquinaId], references: [id])
+  usuarioId        String?          @map("usuario_id") @db.Uuid
+  total            Int              @default(0)
+  mts3             Decimal          @default(0) @db.Decimal(20, 10)
+  createdAt        DateTime         @default(now()) @map("created_at")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
+  tipoRegistro     String?          @default("produccion") @map("tipo_registro")
+  turno            String?
+  codigoCorrelativo String?         @map("codigo_correlativo") @db.VarChar(100)
+  entradas         AserrioEntrada[]
+  detalles         AserrioDetalle[]
+  paquetes         AserrioPaquete[]
+
+  @@map("aserrio")
+}
+
+model AserrioEntrada {
+  id        BigInt  @id @default(autoincrement())
+  aserrioId BigInt  @map("aserrio_id")
+  aserrio   Aserrio @relation(fields: [aserrioId], references: [id], onDelete: Cascade)
+  trozoId   BigInt  @map("trozo_id")
+  trozo     Trozo   @relation(fields: [trozoId], references: [id])
+  cantidad  Int     @default(0)
+  mts3      Decimal @default(0) @db.Decimal(20, 10)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("aserrio_entrada")
+}
+
+model AserrioDetalle {
+  id                 BigInt          @id @default(autoincrement())
+  aserrioId          BigInt          @map("aserrio_id")
+  aserrio            Aserrio         @relation(fields: [aserrioId], references: [id], onDelete: Cascade)
+  tipoSalida         String          @map("tipo_salida") @db.VarChar(50)
+  cantidad           Int             @default(0)
+  mts3               Decimal         @default(0) @db.Decimal(20, 10)
+  createdAt          DateTime        @default(now()) @map("created_at")
+  updatedAt          DateTime        @updatedAt @map("updated_at")
+  productoId         BigInt?         @map("producto_id")
+  producto           Producto?       @relation(fields: [productoId], references: [id])
+  esDimensionado     Boolean         @default(false) @map("es_dimensionado")
+  espesorCustom      Decimal?        @map("espesor_custom") @db.Decimal(10, 2)
+  largoCustom        Decimal?        @map("largo_custom") @db.Decimal(10, 2)
+  anchoCustom        Decimal?        @map("ancho_custom") @db.Decimal(10, 2)
+  guardarComoProducto Boolean        @default(false) @map("guardar_como_producto")
+  motivoProduccion   String?         @map("motivo_produccion")
+  paqueteId          BigInt?         @map("paquete_id")
+  paquete            AserrioPaquete? @relation("DetalleApuntaPaquete", fields: [paqueteId], references: [id], onDelete: SetNull)
+  paquetesLinea      AserrioPaquete[] @relation("PaqueteDetalleOrigen")
+
+  @@index([paqueteId], map: "idx_aserrio_detalle_paquete_id")
+  @@map("aserrio_detalle")
+}
+
+model AserrioPaquete {
+  id               BigInt         @id @default(autoincrement())
+  aserrioId        BigInt         @map("aserrio_id")
+  aserrio          Aserrio        @relation(fields: [aserrioId], references: [id], onDelete: Cascade)
+  aserrioDetalleId BigInt?        @map("aserrio_detalle_id")
+  aserrioDetalle   AserrioDetalle? @relation("PaqueteDetalleOrigen", fields: [aserrioDetalleId], references: [id], onDelete: SetNull)
+  tipoSalida       String         @map("tipo_salida") @db.VarChar(50)
+  cantidadPiezas   Int            @default(0) @map("cantidad_piezas")
+  etiqueta         String         @db.VarChar(100)
+  codigoQr         String         @unique @map("codigo_qr") @db.VarChar(255)
+  fecha            DateTime?      @db.Date
+  hora             DateTime?      @db.Time(0)
+  createdAt        DateTime       @default(now()) @map("created_at")
+  espesor          Decimal?       @db.Decimal(10, 2)
+  largo            Decimal?       @db.Decimal(10, 2)
+  ancho            Decimal?       @db.Decimal(10, 2)
+  estado           String?        @default("activo")
+  detallesQueReferencian AserrioDetalle[] @relation("DetalleApuntaPaquete")
+  reaserrioEntradas      ReaserrioEntrada[]
+  remanufacturaEntradas  RemanufacturaEntrada[]
+  camaraSecados          CamaraSecado[]
+  cepillados             Cepillado[]
+  impregnados            Impregnado[]
+  inventarios            Inventario[]
+  salidaLineas           SalidaDocumentoLinea[]
+  inventarioTomaLineas   InventarioTomaLinea[]
+
+  @@map("aserrio_paquetes")
+}
+
+model Descortezado {
+  id                     BigInt                @id @default(autoincrement())
+  usuarioId              String?               @map("usuario_id") @db.Uuid
+  usuario                Usuario?              @relation(fields: [usuarioId], references: [id])
+  maquinaId              BigInt?               @map("maquina_id")
+  maquina                Maquina?              @relation(fields: [maquinaId], references: [id])
+  fecha                  DateTime              @db.Date
+  total                  Int
+  mts3                   Decimal               @db.Decimal(6, 3)
+  m3RechazoCurvatura     Decimal               @default(0) @map("m3_rechazo_curvatura") @db.Decimal(10, 3)
+  m3RechazoSobreDiametro Decimal               @default(0) @map("m3_rechazo_sobre_diametro") @db.Decimal(10, 3)
+  m3RechazoOtros         Decimal               @default(0) @map("m3_rechazo_otros") @db.Decimal(10, 3)
+  detalles               DescortezadoDetalle[]
+
+  @@map("descortezado")
+}
+
+model DescortezadoDetalle {
+  id               BigInt       @id @default(autoincrement())
+  descortezadoId   BigInt       @map("descortezado_id")
+  descortezado     Descortezado @relation(fields: [descortezadoId], references: [id], onDelete: Cascade)
+  cantidad         Int
+  diametro         Int          @db.SmallInt
+  mts3             Decimal      @db.Decimal(6, 3)
+  trozoId          BigInt?      @map("trozo_id")
+  trozo            Trozo?       @relation(fields: [trozoId], references: [id])
+  cantidadRechazo  Int          @default(0) @map("cantidad_rechazo")
+  mts3Rechazo      Decimal      @default(0) @map("mts3_rechazo") @db.Decimal(10, 3)
+
+  @@map("descortezado_detalle")
+}
+
+// Re-aserrío (tabla existente en SQL; relación mínima con máquina)
+model Reaserrio {
+  id             BigInt              @id @default(autoincrement())
+  fecha          DateTime            @db.Date
+  maquinaId      BigInt              @map("maquina_id")
+  maquina        Maquina             @relation(fields: [maquinaId], references: [id])
+  usuarioId      String?             @map("usuario_id") @db.Uuid
+  observaciones  String?
+  total          Int                 @default(0)
+  mts3           Decimal             @default(0) @db.Decimal(30, 10)
+  createdAt      DateTime            @default(now()) @map("created_at")
+  updatedAt      DateTime            @updatedAt @map("updated_at")
+  detalles       ReaserrioDetalle[]
+  paquetes       ReaserrioPaquete[]
+  entradas       ReaserrioEntrada[]
+
+  @@map("reaserrio")
+}
+
+model ReaserrioDetalle {
+  id           BigInt            @id @default(autoincrement())
+  reaserrioId  BigInt            @map("reaserrio_id")
+  reaserrio    Reaserrio         @relation(fields: [reaserrioId], references: [id], onDelete: Cascade)
+  productoId   BigInt?           @map("producto_id")
+  producto     Producto?         @relation(fields: [productoId], references: [id])
+  tipoSalida   String            @map("tipo_salida")
+  cantidad     Int
+  mts3         Decimal           @db.Decimal(30, 10)
+  createdAt    DateTime          @default(now()) @map("created_at")
+  updatedAt    DateTime          @updatedAt @map("updated_at")
+  paquetes     ReaserrioPaquete[]
+
+  @@map("reaserrio_detalle")
+}
+
+model ReaserrioPaquete {
+  id                 BigInt           @id @default(autoincrement())
+  reaserrioId        BigInt           @map("reaserrio_id")
+  reaserrio          Reaserrio        @relation(fields: [reaserrioId], references: [id], onDelete: Cascade)
+  reaserrioDetalleId BigInt?          @map("reaserrio_detalle_id")
+  reaserrioDetalle   ReaserrioDetalle? @relation(fields: [reaserrioDetalleId], references: [id], onDelete: SetNull)
+  tipoSalida         String           @map("tipo_salida")
+  cantidadPiezas     Int              @map("cantidad_piezas")
+  etiqueta           String
+  codigoQr           String           @map("codigo_qr")
+  fecha              DateTime?        @db.Date
+  hora               DateTime?        @db.Time(0)
+  createdAt          DateTime         @default(now()) @map("created_at")
+  estado             String?          @default("activo") @db.VarChar(30)
+  salidaLineas       SalidaDocumentoLinea[]
+  inventarioTomaLineas InventarioTomaLinea[]
+
+  @@map("reaserrio_paquetes")
+}
+
+model ReaserrioEntrada {
+  id               BigInt        @id @default(autoincrement())
+  reaserrioId      BigInt        @map("reaserrio_id")
+  reaserrio        Reaserrio     @relation(fields: [reaserrioId], references: [id], onDelete: Cascade)
+  aserrioPaqueteId BigInt        @map("aserrio_paquete_id")
+  aserrioPaquete   AserrioPaquete @relation(fields: [aserrioPaqueteId], references: [id], onDelete: Cascade)
+  cantidad         Int
+  mts3             Decimal       @db.Decimal(30, 10)
+  createdAt        DateTime      @default(now()) @map("created_at")
+
+  @@map("reaserrio_entrada")
+}
+
+model Remanufactura {
+  id             BigInt   @id @default(autoincrement())
+  fecha          DateTime @db.Date
+  maquinaId      BigInt   @map("maquina_id")
+  maquina        Maquina  @relation(fields: [maquinaId], references: [id])
+  usuarioId      String?  @map("usuario_id") @db.Uuid
+  observaciones  String?
+  total          Int      @default(0)
+  mts3           Decimal  @default(0) @db.Decimal(30, 10)
+  /// 1 = madera seca dimensionada/cepillada; 2 = elaborada/finger (sin impregnación en UI)
+  sector         Int      @default(1)
+  turno          String?  @db.VarChar(30)
+  correlativo    String?  @unique @db.VarChar(50)
+  /// consumo | produccion
+  movimiento     String   @default("produccion") @db.VarChar(20)
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+  entradas       RemanufacturaEntrada[]
+  detalles       RemanufacturaDetalle[]
+  paquetes       RemanufacturaPaquete[]
+
+  @@map("remanufactura")
+}
+
+model RemanufacturaEntrada {
+  id               BigInt         @id @default(autoincrement())
+  remanufacturaId  BigInt         @map("remanufactura_id")
+  remanufactura    Remanufactura  @relation(fields: [remanufacturaId], references: [id], onDelete: Cascade)
+  aserrioPaqueteId BigInt         @map("aserrio_paquete_id")
+  aserrioPaquete   AserrioPaquete @relation(fields: [aserrioPaqueteId], references: [id], onDelete: Cascade)
+  cantidad         Int
+  mts3             Decimal        @db.Decimal(30, 10)
+  createdAt        DateTime       @default(now()) @map("created_at")
+
+  @@map("remanufactura_entrada")
+}
+
+model RemanufacturaDetalle {
+  id           BigInt   @id @default(autoincrement())
+  remanufacturaId BigInt @map("remanufactura_id")
+  remanufactura Remanufactura @relation(fields: [remanufacturaId], references: [id], onDelete: Cascade)
+  productoId   BigInt?  @map("producto_id")
+  producto     Producto? @relation(fields: [productoId], references: [id])
+  tipoSalida   String   @map("tipo_salida")
+  cantidad     Int
+  mts3         Decimal  @db.Decimal(30, 10)
+  numeroPaquetes Int?   @map("numero_paquetes")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  paquetes     RemanufacturaPaquete[]
+
+  @@map("remanufactura_detalle")
+}
+
+model RemanufacturaPaquete {
+  id                   BigInt        @id @default(autoincrement())
+  remanufacturaId      BigInt        @map("remanufactura_id")
+  remanufactura        Remanufactura @relation(fields: [remanufacturaId], references: [id], onDelete: Cascade)
+  remanufacturaDetalleId BigInt?     @map("remanufactura_detalle_id")
+  remanufacturaDetalle RemanufacturaDetalle? @relation(fields: [remanufacturaDetalleId], references: [id], onDelete: SetNull)
+  tipoSalida           String        @map("tipo_salida")
+  cantidadPiezas       Int           @map("cantidad_piezas")
+  etiqueta             String
+  codigoQr             String        @unique @map("codigo_qr") @db.VarChar(255)
+  fecha                DateTime?     @db.Date
+  hora                 DateTime?     @db.Time(0)
+  createdAt            DateTime      @default(now()) @map("created_at")
+  estado               String?       @default("activo") @db.VarChar(30)
+  salidaLineas         SalidaDocumentoLinea[]
+  inventarioTomaLineas InventarioTomaLinea[]
+
+  @@map("remanufactura_paquetes")
+}
+
+model CamaraSecado {
+  id                   BigInt        @id @default(autoincrement())
+  paqueteId            BigInt        @map("paquete_id")
+  paquete              AserrioPaquete @relation(fields: [paqueteId], references: [id], onDelete: Cascade)
+  fechaIngreso         DateTime      @default(now()) @map("fecha_ingreso")
+  fechaSalidaEstimada  DateTime?     @map("fecha_salida_estimada")
+  fechaSalidaReal      DateTime?     @map("fecha_salida_real")
+  diasProgramados      Int           @default(0) @map("dias_programados")
+  diasReales           Int?          @map("dias_reales")
+  usuarioId            String?       @map("usuario_id") @db.Uuid
+  observaciones        String?
+  estado               String?       @default("en_proceso") @db.VarChar(20)
+  createdAt            DateTime      @default(now()) @map("created_at")
+  updatedAt            DateTime      @updatedAt @map("updated_at")
+
+  @@map("camara_secado")
+}
+
+model Cepillado {
+  id           BigInt         @id @default(autoincrement())
+  paqueteId    BigInt         @map("paquete_id")
+  paquete      AserrioPaquete @relation(fields: [paqueteId], references: [id], onDelete: Cascade)
+  fechaProceso DateTime       @default(now()) @map("fecha_proceso")
+  usuarioId    String?        @map("usuario_id") @db.Uuid
+  observaciones String?
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime       @updatedAt @map("updated_at")
+
+  @@map("cepillado")
+}
+
+model Impregnado {
+  id           BigInt         @id @default(autoincrement())
+  paqueteId    BigInt         @map("paquete_id")
+  paquete      AserrioPaquete @relation(fields: [paqueteId], references: [id], onDelete: Cascade)
+  fechaProceso DateTime       @default(now()) @map("fecha_proceso")
+  usuarioId    String?        @map("usuario_id") @db.Uuid
+  observaciones String?
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime       @updatedAt @map("updated_at")
+
+  @@map("impregnado")
+}
+
+model Inventario {
+  id                       BigInt         @id @default(autoincrement())
+  paqueteId                BigInt         @unique @map("paquete_id")
+  paquete                  AserrioPaquete @relation(fields: [paqueteId], references: [id], onDelete: Cascade)
+  cantidadActual           Int            @default(0) @map("cantidad_actual")
+  cantidadAnterior         Int?           @map("cantidad_anterior")
+  fechaUltimaActualizacion DateTime       @default(now()) @map("fecha_ultima_actualizacion")
+  usuarioId                String?        @map("usuario_id") @db.Uuid
+  observaciones            String?
+  createdAt                DateTime       @default(now()) @map("created_at")
+  updatedAt                DateTime       @updatedAt @map("updated_at")
+
+  @@map("inventario")
+}
+
+/// Maestro de sectores/subsectores para la toma de inventario (módulo aislado).
+model InventarioSector {
+  id         BigInt               @id @default(autoincrement())
+  nombre     String               @db.VarChar(150)
+  activo     Boolean              @default(true)
+  createdAt  DateTime             @default(now()) @map("created_at")
+  updatedAt  DateTime             @updatedAt @map("updated_at")
+
+  subsectores InventarioSubsector[]
+  tomas       InventarioToma[]
+
+  @@index([activo], map: "idx_inventario_sectores_activo")
+  @@unique([nombre], map: "ux_inventario_sectores_nombre")
+  @@map("inventario_sectores")
+}
+
+model InventarioSubsector {
+  id        BigInt           @id @default(autoincrement())
+  sectorId  BigInt           @map("sector_id")
+  sector    InventarioSector @relation(fields: [sectorId], references: [id], onDelete: Cascade)
+  nombre    String           @db.VarChar(150)
+  activo    Boolean          @default(true)
+  createdAt DateTime         @default(now()) @map("created_at")
+  updatedAt DateTime         @updatedAt @map("updated_at")
+
+  tomas     InventarioToma[]
+
+  @@index([sectorId], map: "idx_inventario_subsectores_sector_id")
+  @@index([activo], map: "idx_inventario_subsectores_activo")
+  @@unique([sectorId, nombre], map: "ux_inventario_subsectores_sector_nombre")
+  @@map("inventario_subsectores")
+}
+
+/// Cabecera de una toma de inventario (por sector/subsector).
+model InventarioToma {
+  id               BigInt              @id @default(autoincrement())
+  sectorId         BigInt              @map("sector_id")
+  sector           InventarioSector    @relation(fields: [sectorId], references: [id], onDelete: Restrict)
+  subsectorId      BigInt              @map("subsector_id")
+  subsector        InventarioSubsector @relation(fields: [subsectorId], references: [id], onDelete: Restrict)
+  fechaInventario  DateTime            @map("fecha_inventario") @db.Date
+  responsableNombre String             @map("responsable_nombre") @db.VarChar(200)
+  usuarioId        String?             @map("usuario_id") @db.Uuid
+  usuario          Usuario?            @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+  createdAt        DateTime            @default(now()) @map("created_at")
+
+  lineas           InventarioTomaLinea[]
+  consolidado      InventarioTomaConsolidado[]
+
+  @@index([sectorId, subsectorId, fechaInventario], map: "idx_inventario_tomas_sector_subsector_fecha")
+  @@index([usuarioId], map: "idx_inventario_tomas_usuario_id")
+  @@map("inventario_tomas")
+}
+
+/// Línea de toma: puede venir de QR (paquete) o manual (producto + piezas).
+model InventarioTomaLinea {
+  id                   BigInt                 @id @default(autoincrement())
+  tomaId               BigInt                 @map("toma_id")
+  toma                 InventarioToma         @relation(fields: [tomaId], references: [id], onDelete: Cascade)
+  tipo                 String                 @db.VarChar(20) // qr | manual
+  productoId           BigInt?                @map("producto_id")
+  producto             Producto?              @relation(fields: [productoId], references: [id], onDelete: SetNull)
+  cantidadPiezas       Int                    @map("cantidad_piezas")
+  codigoQr             String?                @map("codigo_qr") @db.VarChar(255)
+  origenPaquete        String?                @map("origen_paquete") @db.VarChar(40)
+  aserrioPaqueteId     BigInt?                @map("aserrio_paquete_id")
+  aserrioPaquete       AserrioPaquete?        @relation(fields: [aserrioPaqueteId], references: [id], onDelete: SetNull)
+  reaserrioPaqueteId   BigInt?                @map("reaserrio_paquete_id")
+  reaserrioPaquete     ReaserrioPaquete?      @relation(fields: [reaserrioPaqueteId], references: [id], onDelete: SetNull)
+  remanufacturaPaqueteId BigInt?              @map("remanufactura_paquete_id")
+  remanufacturaPaquete RemanufacturaPaquete?  @relation(fields: [remanufacturaPaqueteId], references: [id], onDelete: SetNull)
+  createdAt            DateTime               @default(now()) @map("created_at")
+
+  @@index([tomaId], map: "idx_inventario_toma_lineas_toma_id")
+  @@index([productoId], map: "idx_inventario_toma_lineas_producto_id")
+  @@map("inventario_toma_lineas")
+}
+
+/// Consolidado persistido al guardar (agrupado por producto).
+model InventarioTomaConsolidado {
+  id             BigInt          @id @default(autoincrement())
+  tomaId         BigInt          @map("toma_id")
+  toma           InventarioToma  @relation(fields: [tomaId], references: [id], onDelete: Cascade)
+  productoId     BigInt          @map("producto_id")
+  producto       Producto        @relation(fields: [productoId], references: [id], onDelete: Restrict)
+  piezasTotales  Int             @map("piezas_totales")
+
+  @@unique([tomaId, productoId], map: "ux_inventario_toma_consolidado_toma_producto")
+  @@index([productoId], map: "idx_inventario_toma_consolidado_producto_id")
+  @@map("inventario_toma_consolidado")
+}
+
+/// Registro operativo de salidas (venta simulada / traslado / muestra). Borrador → confirmar.
+model SalidaDocumento {
+  id              BigInt                @id @default(autoincrement())
+  fechaHora       DateTime              @map("fecha_hora")
+  cliente         String                @db.VarChar(500)
+  tipoSalida      String                @map("tipo_salida") @db.VarChar(30)
+  numeroGuia      String?               @map("numero_guia") @db.VarChar(100)
+  patenteVehiculo String?               @map("patente_vehiculo") @db.VarChar(30)
+  chofer          String?               @db.VarChar(200)
+  estado          String                @default("borrador") @db.VarChar(20)
+  observaciones   String?
+  usuarioId       String?               @map("usuario_id") @db.Uuid
+  usuario         Usuario?              @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+  createdAt       DateTime              @default(now()) @map("created_at")
+  updatedAt       DateTime              @updatedAt @map("updated_at")
+  lineas          SalidaDocumentoLinea[]
+
+  @@index([estado], map: "idx_salida_documentos_estado")
+  @@index([fechaHora], map: "idx_salida_documentos_fecha_hora")
+  @@map("salida_documentos")
+}
+
+/// Línea de documento: un paquete (aserradero/cámara, re-aserrío o remanufactura).
+model SalidaDocumentoLinea {
+  id                     BigInt             @id @default(autoincrement())
+  documentoId            BigInt             @map("documento_id")
+  documento              SalidaDocumento    @relation(fields: [documentoId], references: [id], onDelete: Cascade)
+  origenPaquete          String             @map("origen_paquete") @db.VarChar(40)
+  aserrioPaqueteId       BigInt?            @map("aserrio_paquete_id")
+  aserrioPaquete         AserrioPaquete?    @relation(fields: [aserrioPaqueteId], references: [id], onDelete: Cascade)
+  reaserrioPaqueteId     BigInt?            @map("reaserrio_paquete_id")
+  reaserrioPaquete       ReaserrioPaquete?  @relation(fields: [reaserrioPaqueteId], references: [id], onDelete: Cascade)
+  remanufacturaPaqueteId BigInt?            @map("remanufactura_paquete_id")
+  remanufacturaPaquete   RemanufacturaPaquete? @relation(fields: [remanufacturaPaqueteId], references: [id], onDelete: Cascade)
+  createdAt              DateTime           @default(now()) @map("created_at")
+
+  @@index([documentoId], map: "idx_salida_documento_lineas_documento_id")
+  @@map("salida_documento_lineas")
+}
+
+model TiempoMuerto {
+  id                   BigInt    @id @default(autoincrement())
+  maquinaId            BigInt?   @map("maquina_id")
+  maquina              Maquina?  @relation(fields: [maquinaId], references: [id])
+  fechaInicio          DateTime  @map("fecha_inicio")
+  fechaFin             DateTime? @map("fecha_fin")
+  produccionM2PorHora  Decimal   @default(0) @map("produccion_m2_por_hora") @db.Decimal(30, 10)
+  m3Perdidos           Decimal   @default(0) @map("m3_perdidos") @db.Decimal(30, 10)
+  motivo               String?
+  observaciones        String?
+  usuarioId            String?   @map("usuario_id") @db.Uuid
+  createdAt            DateTime  @default(now()) @map("created_at")
+  updatedAt            DateTime  @updatedAt @map("updated_at")
+
+  @@map("tiempos_muertos")
+}

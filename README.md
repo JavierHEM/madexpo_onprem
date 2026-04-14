@@ -1,36 +1,65 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SIGO Madexpo — on-premise
 
-## Getting Started
+Nuevo proyecto base para **PostgreSQL local**, **Prisma** y autenticación por **RUT** (no correo), sobre Next.js 14.
 
-First, run the development server:
+El código del sistema anterior (Supabase) permanece en el repo hermano **`sigo-madexpo`**. Aquí se va migrando módulo a módulo. Ver **`MIGRACION_DESDE_SIGO.md`**.
+
+## Requisitos
+
+- Node.js 20 LTS (recomendado)
+- PostgreSQL 14+ (servidor Madexpo o local)
+
+## Configuración
+
+```bash
+cp .env.example .env
+# Editar DATABASE_URL, NEXTAUTH_SECRET, NEXTAUTH_URL
+```
+
+Generar secreto NextAuth (ejemplo):
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+```
+
+## Base de datos
+
+1. Creá la base en PostgreSQL y ejecutá `db/schema_public_supabase.sql` **o** dejá que Prisma cree el esquema con `db push`.
+2. Si la tabla `usuarios` no tiene columnas de login, ejecutá `db/alter_usuarios_auth.sql` en pgAdmin.
+3. Sincronizar esquema Prisma con la BD existente:
+
+```bash
+npm install
+npx prisma generate
+npx prisma db push
+```
+
+4. Primer usuario (RUT válido en `.env`):
+
+```bash
+npm run db:seed
+```
+
+Las pantallas del panel usan **Server Actions** + Prisma (recepción, descortezado, aserradero consumo/producción y CRUD de maestros).
+
+## Desarrollo
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Abrir [http://localhost:3000](http://localhost:3000) → redirige a `/login`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Producción (borrador)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run build
+npm run start
+```
 
-## Learn More
+En Windows Server suele usarse **PM2**, **NSSM** o un contenedor con `node .next/standalone` si habilitáis output standalone en `next.config.mjs`.
 
-To learn more about Next.js, take a look at the following resources:
+## Login
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Usuario = **RUT** (con o sin puntos; se valida dígito verificador).
+- Contraseña = la definida en seed o la gestionada luego por administración.

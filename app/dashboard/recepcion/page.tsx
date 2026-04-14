@@ -1,0 +1,79 @@
+import { prisma } from '@/lib/prisma'
+import { toPlain } from '@/lib/json'
+import { getRecepcionKPIs } from '@/lib/server/recepcion-kpis'
+import { RecepcionKpiCard } from '@/components/recepcion/recepcion-kpi-card'
+import { RecepcionClient, type RecepcionRow } from './recepcion-client'
+
+export default async function RecepcionListPage() {
+  const [kpis, rows] = await Promise.all([
+    getRecepcionKPIs(),
+    prisma.recepcion.findMany({
+      orderBy: { fecha: 'desc' },
+      take: 500,
+      include: {
+        proveedor: true,
+        predio: true,
+        detalles: { include: { trozo: true } },
+      },
+    }),
+  ])
+
+  const plain = toPlain(rows) as {
+    id: number
+    numeroGuia: string
+    fecha: string
+    patente: string | null
+    chofer: string | null
+    proveedor: { nombre: string } | null
+    predio: { nombre: string } | null
+    detalles: {
+      cantidad: number
+      cantidadRechazo: number
+      mts3: string
+      mts3Rechazo: string
+      trozo: { medida: string } | null
+    }[]
+  }[]
+
+  const listRows: RecepcionRow[] = plain.map((r) => {
+    let m3Jas = 0
+    let m3Rechazo = 0
+    const detalles = r.detalles.map((d) => {
+      const ok = parseFloat(String(d.mts3))
+      const rej = parseFloat(String(d.mts3Rechazo))
+      m3Jas += ok
+      m3Rechazo += rej
+      return {
+        medida: d.trozo?.medida ?? '—',
+        cantidad: d.cantidad,
+        cantidadRechazo: d.cantidadRechazo,
+        mts3: String(d.mts3),
+        mts3Rechazo: String(d.mts3Rechazo),
+      }
+    })
+    return {
+      id: r.id,
+      numeroGuia: r.numeroGuia,
+      fecha: typeof r.fecha === 'string' ? r.fecha : (r.fecha as Date).toISOString(),
+      m3Jas,
+      m3Rechazo,
+      proveedor: r.proveedor,
+      predio: r.predio,
+      patente: r.patente,
+      chofer: r.chofer,
+      detalles,
+    }
+  })
+
+  return (
+    <div className="space-y-6">
+      <RecepcionKpiCard
+        registrosDia={kpis.registrosDia}
+        m3JasDia={kpis.m3JasDia}
+        m3JasMes={kpis.m3JasMes}
+        diametroDia={kpis.diametroDia}
+      />
+      <RecepcionClient rows={listRows} />
+    </div>
+  )
+}
