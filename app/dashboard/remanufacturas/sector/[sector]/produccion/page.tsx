@@ -89,6 +89,11 @@ export default async function RemanufacturaSectorProduccionPage({
           REMANUFACTURAS — {title.toUpperCase()}
         </h1>
         <p className="mt-1 max-w-3xl text-muted-foreground">{desc}</p>
+        <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
+          Los paquetes RM- pueden seguir a otros QR previos (aserradero, RE-, etc.). Si se emite un nuevo código de
+          producción para el mismo paquete físico, el QR anterior debe quedar inhabilitado en sistema, sin importar el
+          sector que lo hubiera generado.
+        </p>
         {machineHint && (
           <p className="mt-2 max-w-3xl rounded-md border border-border bg-muted/50 px-3 py-2 text-sm text-foreground">
             {machineHint}

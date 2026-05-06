@@ -56,6 +56,13 @@ export const DASHBOARD_HELP_ARTICLES: HelpArticle[] = [
           'Si un producto no aparece, revisa que existan movimientos previos (recepción, producción, salidas) que alimenten esa vista.',
         ],
       },
+      {
+        heading: 'Paquetes y QR entre sectores',
+        paragraphs: [
+          'Un paquete puede transitar por varios sectores (aserradero, cámara, re-aserrío, remanufactura, etc.); no está atado exclusivamente al aserradero.',
+          'Cuando un proceso de producción genera un nuevo código QR para el mismo paquete físico, el código anterior debe quedar inhabilitado en el sistema, sin importar en qué módulo se hubiera creado ese QR anterior.',
+        ],
+      },
     ],
   },
   {

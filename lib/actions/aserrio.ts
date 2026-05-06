@@ -4,6 +4,10 @@ import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { getSessionUserId } from '@/lib/server/user'
 import { generatePackageCodeMaquinaCentroCosto } from '@/lib/qr-generator'
+import {
+  inactivarPaquetesActivosDelMismoRegistroProduccion,
+  inactivarUnPaqueteSiPermitido,
+} from '@/lib/server/inactivar-paquete-qr-anterior'
 
 function rev() {
   revalidatePath('/dashboard/aserrio')
@@ -226,6 +230,7 @@ export async function saveAserrioProduccion(data: {
       partes.push(`PROD ${producto.nombre}`)
       const etiqueta = partes.join(' | ').slice(0, 100)
 
+      await inactivarPaquetesActivosDelMismoRegistroProduccion('aserrio', head.id)
       const paq = await prisma.aserrioPaquete.create({
         data: {
           aserrioId: head.id,
@@ -253,12 +258,9 @@ export async function deleteAserrio(id: string) {
   rev()
 }
 
-/** Deshabilita el paquete (misma idea que SIGO: permite generar uno nuevo sin borrar historial). */
+/** Deshabilita el QR del paquete (no borra historial). No altera paquetes ya en salida / vendido / anulado. */
 export async function disableAserrioPaquete(paqueteId: string) {
   await getSessionUserId()
-  await prisma.aserrioPaquete.update({
-    where: { id: BigInt(paqueteId) },
-    data: { estado: 'inactivo' },
-  })
+  await inactivarUnPaqueteSiPermitido('aserrio', BigInt(paqueteId))
   rev()
 }

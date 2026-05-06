@@ -24,13 +24,13 @@ export function RecepcionKpiCard({
     {
       title: 'M³ JAS día',
       value: formatNumberChile(m3JasDia, 1),
-      subtitle: 'Metros cúbicos del día',
+      subtitle: 'Metros cúbicos JAS del día',
       icon: TreePine,
     },
     {
       title: 'M³ JAS acumulado del mes',
       value: formatNumberChile(m3JasMes, 2),
-      subtitle: 'Metros cúbicos del mes en curso',
+      subtitle: 'Metros cúbicos JAS del mes en curso',
       icon: BarChart3,
     },
     {

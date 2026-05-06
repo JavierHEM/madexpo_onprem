@@ -4,6 +4,10 @@ import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { getSessionUserId } from '@/lib/server/user'
 import { generatePackageCodeMaquinaCentroCosto } from '@/lib/qr-generator'
+import {
+  inactivarPaquetesActivosDelMismoRegistroProduccion,
+  inactivarUnPaqueteSiPermitido,
+} from '@/lib/server/inactivar-paquete-qr-anterior'
 
 function rev() {
   revalidatePath('/dashboard/reaserrio/consumo')
@@ -84,10 +88,25 @@ export async function lookupPaqueteAserrioByCodigo(raw: string): Promise<LookupP
 
   if (pak.estado === 'inactivo') return { ok: false, error: 'Paquete inactivo' }
 
+  /** El bloqueo real es esta fila, no solo `aserrio_paquetes.estado` (pueden desalinearse). */
   const ya = await prisma.reaserrioEntrada.findFirst({
     where: { aserrioPaqueteId: pak.id },
+    select: { reaserrioId: true },
   })
-  if (ya) return { ok: false, error: 'Este paquete ya fue ingresado en re-aserrío' }
+  if (ya) {
+    const e = (pak.estado ?? '').toLowerCase()
+    const pareceDisponible = !e || e === 'activo'
+    if (pareceDisponible) {
+      await prisma.aserrioPaquete.update({
+        where: { id: pak.id },
+        data: { estado: 'inactivo' },
+      })
+    }
+    return {
+      ok: false,
+      error: `Este paquete ya está en un consumo de re-aserrío (registro n.º ${ya.reaserrioId}). La app usa la tabla reaserrio_entrada como vínculo; el estado del paquete debería ser «inactivo». Revise Re-aserrío → Consumo: debe quitar el paquete de ese registro o eliminar el consumo si el paquete debe volver a ingresarse.`,
+    }
+  }
 
   const m3 = m3DesdePaquete(pak)
   return {
@@ -361,6 +380,7 @@ export async function saveReaserrioProduccion(data: {
       partes.push(`PROD ${producto.nombre}`)
       const etiqueta = partes.join(' | ').slice(0, 100)
 
+      await inactivarPaquetesActivosDelMismoRegistroProduccion('reaserrio', head.id)
       await prisma.reaserrioPaquete.create({
         data: {
           reaserrioId: head.id,
@@ -375,5 +395,12 @@ export async function saveReaserrioProduccion(data: {
       })
     }
   }
+  rev()
+}
+
+/** Inhabilita el QR de un paquete RE- (misma regla que aserradero: no pisa salida / vendido / anulado). */
+export async function disableReaserrioPaquete(paqueteId: string) {
+  await getSessionUserId()
+  await inactivarUnPaqueteSiPermitido('reaserrio', BigInt(paqueteId))
   rev()
 }

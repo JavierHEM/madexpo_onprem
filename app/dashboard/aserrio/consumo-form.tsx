@@ -75,20 +75,21 @@ export function ConsumoForm({
     <form onSubmit={onSubmit} className="mx-auto max-w-4xl space-y-6">
       <div>
         <p className="mb-3 text-sm text-muted-foreground">
-          Ingrese la cantidad por cada medida. El volumen M³ JAS se calcula automáticamente.
+          Ingrese la cantidad por cada medida. El volumen en m³ JAS se calcula automáticamente (factor del maestro de
+          trozos).
         </p>
         <Label>Fecha</Label>
         <Input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} required className="max-w-xs" />
       </div>
       <p className="text-sm text-muted-foreground">
-        Total piezas: <strong>{totalPzas}</strong> · m³: <strong>{formatNumberChile(totalM3, 3)}</strong>
+        Total piezas: <strong>{totalPzas}</strong> · m³ JAS: <strong>{formatNumberChile(totalM3, 3)}</strong>
       </p>
       <div className="rounded-md border border-border">
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>Medida</TableHead>
-              <TableHead>m³</TableHead>
+              <TableHead>Factor m³ JAS</TableHead>
               <TableHead>Cantidad</TableHead>
             </TableRow>
           </TableHeader>

@@ -130,7 +130,7 @@ export function AserrioProduccionView({
     if (!reg.paqueteId) return
     if (
       !confirm(
-        '¿Seguro que deseas deshabilitar este paquete? Esto permitirá generar uno nuevo, pero no se eliminará el historial.'
+        '¿Deshabilitar este QR? Dejará de ser válido en el sistema (como al pegar una etiqueta nueva). No se borra el historial del registro. La misma regla aplica a paquetes originados en cualquier sector.'
       )
     ) {
       return

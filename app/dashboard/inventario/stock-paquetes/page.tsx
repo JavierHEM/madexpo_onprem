@@ -66,7 +66,9 @@ export default async function InventarioStockPaquetesPage({
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Stock por paquete (aserradero)</h1>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            Vista de la tabla <strong className="text-foreground">inventario</strong> ligada a paquetes de aserradero.
+            Vista de la tabla <strong className="text-foreground">inventario</strong> ligada a paquetes de aserradero
+            (stock operativo en esta tabla). En planta el mismo bien puede haber tenido otros QR en re-aserrío o
+            remanufactura; aquí solo se listan filas de inventario asociadas a códigos de paquete aserradero.
             Para{' '}
             <Link href="/dashboard/inventario" className="text-primary underline underline-offset-2">
               toma de inventario por sector

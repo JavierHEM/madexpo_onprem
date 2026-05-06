@@ -4,6 +4,10 @@ import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { getSessionUserId } from '@/lib/server/user'
 import { generatePackageCodeMaquinaCentroCosto } from '@/lib/qr-generator'
+import {
+  inactivarPaquetesActivosDelMismoRegistroProduccion,
+  inactivarUnPaqueteSiPermitido,
+} from '@/lib/server/inactivar-paquete-qr-anterior'
 import { m3DesdePaquete } from '@/lib/server/paquete-m3'
 import type { RemanufacturaSectorId } from '@/lib/remanufactura-sectors'
 
@@ -473,6 +477,7 @@ export async function saveRemanufacturaProduccion(data: {
       partes.push(`PROD ${producto.nombre}`)
       const etiqueta = partes.join(' | ').slice(0, 100)
 
+      await inactivarPaquetesActivosDelMismoRegistroProduccion('remanufactura', head.id)
       await prisma.remanufacturaPaquete.create({
         data: {
           remanufacturaId: head.id,
@@ -487,5 +492,12 @@ export async function saveRemanufacturaProduccion(data: {
       })
     }
   }
+  rev()
+}
+
+/** Inhabilita el QR de un paquete RM- (no pisa salida / vendido / anulado). */
+export async function disableRemanufacturaPaquete(paqueteId: string) {
+  await getSessionUserId()
+  await inactivarUnPaqueteSiPermitido('remanufactura', BigInt(paqueteId))
   rev()
 }

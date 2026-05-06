@@ -123,6 +123,13 @@ export function PaqueteEtiquetaDialog({
           <DialogTitle className="text-foreground">Etiqueta del paquete</DialogTitle>
         </DialogHeader>
 
+        <p className="print:hidden text-xs leading-relaxed text-muted-foreground">
+          Un mismo bien puede transitar por varios sectores; el QR que rige es el del último registro de producción
+          aplicable. Si se emite un <strong className="text-foreground">nuevo</strong> código, el anterior queda
+          inhabilitado en el sistema, sin importar si ese paquete había sido generado en aserradero, re-aserrío o
+          remanufactura.
+        </p>
+
         <div
           className="etiqueta-print-sheet etiqueta-madexpo-root flex flex-col rounded-lg border border-neutral-200 bg-white text-neutral-950 shadow-sm dark:bg-white dark:text-neutral-950"
           data-etiqueta-print

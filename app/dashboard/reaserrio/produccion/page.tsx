@@ -119,6 +119,10 @@ export default async function ReaserrioProduccionPage() {
           prefijo RE-.
         </p>
         <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
+          El ingreso puede asociar paquetes que circularon por otros sectores; al generar un nuevo QR de producción, el
+          código que reemplaza (en cualquier módulo) debe quedar inhabilitado para evitar duplicidad de lectura.
+        </p>
+        <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
           <strong className="text-foreground">Impregnación / Autoclave:</strong> la salida de producto impregnado puede
           registrarse aquí; en Remanufacturas sector 2 no se usa la Autoclave.
         </p>

@@ -132,6 +132,11 @@ export default async function AserrioProduccionPage() {
           Proceso 2: transformar los trozos ya registrados en Consumo en productos (laterales, basas, PT verde,
           paquetes con QR). Desde Producción se trabaja en m³.
         </p>
+        <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
+          Los paquetes pueden haber pasado antes por otros sectores; aquí se emite el QR de salida de aserradero. Si más
+          adelante un proceso genera <strong className="text-foreground">otro</strong> QR para el mismo paquete físico,
+          el código anterior debe quedar inhabilitado, venga de aserradero, re-aserrío o remanufactura.
+        </p>
       </header>
 
       <AserrioProduccionKPICard

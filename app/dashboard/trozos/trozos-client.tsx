@@ -90,7 +90,7 @@ export function TrozosClient({ initial }: { initial: Row[] }) {
 
   return (
     <div className="space-y-6">
-      <ListPageTitle title="Trozos" subtitle="Medidas y factor m³ por pieza" />
+      <ListPageTitle title="Trozos" subtitle="Medidas y factor m³ JAS por pieza (recepción, descortezado y consumo aserradero)" />
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative w-full sm:w-72">
@@ -114,7 +114,7 @@ export function TrozosClient({ initial }: { initial: Row[] }) {
               <TableRow>
                 <TableHead>Nombre</TableHead>
                 <TableHead>Medida</TableHead>
-                <TableHead>m³</TableHead>
+                <TableHead>m³ JAS</TableHead>
                 <TableHead>Softland</TableHead>
                 <TableHead className="text-right">Acciones</TableHead>
               </TableRow>
@@ -177,7 +177,7 @@ export function TrozosClient({ initial }: { initial: Row[] }) {
               <Input value={medida} onChange={(e) => setMedida(e.target.value)} required />
             </div>
             <div>
-              <Label>m³ por pieza</Label>
+              <Label>m³ JAS por pieza</Label>
               <Input value={mts3} onChange={(e) => setMts3(e.target.value)} required />
             </div>
             <div>

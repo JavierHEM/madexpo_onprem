@@ -336,9 +336,9 @@ export function RecepcionClient({ rows }: { rows: RecepcionRow[] }) {
                       <TableRow className="bg-muted/40">
                         <TableHead className="text-xs">Medida</TableHead>
                         <TableHead className="text-right text-xs">Cant.</TableHead>
-                        <TableHead className="text-right text-xs">M³</TableHead>
+                        <TableHead className="text-right text-xs">m³ JAS</TableHead>
                         <TableHead className="text-right text-xs">Rech.</TableHead>
-                        <TableHead className="text-right text-xs">M³ rech.</TableHead>
+                        <TableHead className="text-right text-xs">m³ JAS rech.</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>

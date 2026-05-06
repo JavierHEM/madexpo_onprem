@@ -238,24 +238,28 @@ export async function anularSalidaDocumento(documentoId: string) {
   })
   if (!doc || doc.estado !== SALIDA_DOC_ESTADO.confirmada) throw new Error('Solo se pueden anular salidas confirmadas')
 
-  const reactivo = 'activo'
-
   await prisma.$transaction(async (tx) => {
     for (const ln of doc.lineas) {
       if (ln.aserrioPaqueteId) {
+        const pid = ln.aserrioPaqueteId
+        const [enRe, enRem] = await Promise.all([
+          tx.reaserrioEntrada.findFirst({ where: { aserrioPaqueteId: pid }, select: { id: true } }),
+          tx.remanufacturaEntrada.findFirst({ where: { aserrioPaqueteId: pid }, select: { id: true } }),
+        ])
+        const estadoRestaurado = enRe || enRem ? 'inactivo' : 'activo'
         await tx.aserrioPaquete.update({
-          where: { id: ln.aserrioPaqueteId },
-          data: { estado: reactivo },
+          where: { id: pid },
+          data: { estado: estadoRestaurado },
         })
       } else if (ln.reaserrioPaqueteId) {
         await tx.reaserrioPaquete.update({
           where: { id: ln.reaserrioPaqueteId },
-          data: { estado: reactivo },
+          data: { estado: 'activo' },
         })
       } else if (ln.remanufacturaPaqueteId) {
         await tx.remanufacturaPaquete.update({
           where: { id: ln.remanufacturaPaqueteId },
-          data: { estado: reactivo },
+          data: { estado: 'activo' },
         })
       }
     }

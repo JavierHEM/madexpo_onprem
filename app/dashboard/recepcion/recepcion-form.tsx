@@ -235,19 +235,19 @@ export function RecepcionForm({
                   Medida
                 </TableHead>
                 <TableHead className="text-xs font-semibold uppercase text-muted-foreground">
-                  Factor
+                  Factor m³ JAS
                 </TableHead>
                 <TableHead className="text-center text-xs font-semibold uppercase text-muted-foreground">
                   Cantidad
                 </TableHead>
                 <TableHead className="text-center text-xs font-semibold uppercase text-muted-foreground">
-                  M³
+                  m³ JAS
                 </TableHead>
                 <TableHead className="text-center text-xs font-semibold uppercase text-muted-foreground">
                   Rechazo
                 </TableHead>
                 <TableHead className="text-center text-xs font-semibold uppercase text-muted-foreground">
-                  M³ Rechazados
+                  m³ JAS rech.
                 </TableHead>
               </TableRow>
             </TableHeader>

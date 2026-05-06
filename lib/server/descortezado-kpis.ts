@@ -5,7 +5,7 @@ function atNoon(ymd: string): Date {
   return new Date(`${ymd}T12:00:00`)
 }
 
-/** KPIs descortezado: mismo criterio que sigo-madexpo (cabecera mts3 = M³ útil del día). */
+/** KPIs descortezado: mismo criterio que sigo-madexpo (cabecera mts3 = m³ JAS útil del día). */
 export async function getDescortezadoKPIs() {
   const todayStr = getLocalDateISO()
   const now = new Date()

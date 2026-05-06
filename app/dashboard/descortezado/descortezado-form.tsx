@@ -156,16 +156,16 @@ export function DescortezadoForm({
             <TableHeader className="sticky top-0 z-10 bg-muted/95 backdrop-blur">
               <TableRow>
                 <TableHead className="text-xs font-semibold uppercase text-muted-foreground">Medida</TableHead>
-                <TableHead className="text-xs font-semibold uppercase text-muted-foreground">Factor</TableHead>
+                <TableHead className="text-xs font-semibold uppercase text-muted-foreground">Factor m³ JAS</TableHead>
                 <TableHead className="text-center text-xs font-semibold uppercase text-muted-foreground">
                   Cantidad
                 </TableHead>
-                <TableHead className="text-center text-xs font-semibold uppercase text-muted-foreground">M³</TableHead>
+                <TableHead className="text-center text-xs font-semibold uppercase text-muted-foreground">m³ JAS</TableHead>
                 <TableHead className="text-center text-xs font-semibold uppercase text-muted-foreground">
                   Cant. rechazo
                 </TableHead>
                 <TableHead className="text-center text-xs font-semibold uppercase text-muted-foreground">
-                  M³ rechazo
+                  m³ JAS rechazo
                 </TableHead>
               </TableRow>
             </TableHeader>
@@ -225,9 +225,9 @@ export function DescortezadoForm({
               <TableRow className="border-t-2 border-border bg-muted/40 font-semibold">
                 <TableCell colSpan={2}>Totales</TableCell>
                 <TableCell className="text-center">{totalCantidad}</TableCell>
-                <TableCell className="text-center">{formatNumberChile(totalM3, 1)} m³</TableCell>
+                <TableCell className="text-center">{formatNumberChile(totalM3, 1)} m³ JAS</TableCell>
                 <TableCell className="text-center">{totalRechazoPiezas}</TableCell>
-                <TableCell className="text-center">{formatNumberChile(totalM3Rechazo, 1)} m³</TableCell>
+                <TableCell className="text-center">{formatNumberChile(totalM3Rechazo, 1)} m³ JAS</TableCell>
               </TableRow>
             </TableBody>
           </Table>

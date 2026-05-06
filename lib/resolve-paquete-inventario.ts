@@ -21,6 +21,10 @@ export type ResolvePaqueteInventarioResult =
 /**
  * Busca por QR o etiqueta a través de módulos.
  * Orden: remanufactura → re-aserrío → aserradero.
+ *
+ * Un paquete físico puede haber pasado por varios sectores; cada etapa puede tener su propio registro y prefijo
+ * (RM-, RE-, o código de aserradero). Solo uno de esos códigos debe estar “vigente” para trazabilidad: al emitir un
+ * nuevo QR en producción, el anterior se marca inactivo (salvo estados de salida), cualquiera sea su origen.
  */
 export async function resolvePaqueteParaInventario(raw: string): Promise<ResolvePaqueteInventarioResult> {
   const q = raw.trim()
