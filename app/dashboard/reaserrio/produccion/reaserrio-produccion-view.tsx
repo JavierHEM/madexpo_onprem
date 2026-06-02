@@ -24,6 +24,8 @@ import { ReaserrioProduccionForm } from './reaserrio-produccion-form'
 import { formatDateCL, formatEtiquetaProduccionTimestamp, getLocalDateISO } from '@/lib/date'
 import { formatNumberChile } from '@/lib/format'
 import { deleteReaserrio } from '@/lib/actions/reaserrio'
+import { filterMaquinasByModulo } from '@/lib/maquina-sectores'
+import { useDeleteRecord } from '@/hooks/use-delete-record'
 import { useRouter } from 'next/navigation'
 import { Clock, Download, Eye, Plus, QrCode, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -46,17 +48,11 @@ export type ReaserrioProduccionRow = {
     cantidadPiezas: number
     fecha?: string | null
     hora?: string | null
+    estado?: string | null
   } | null
 }
 
 type M = { id: string; nombre: string; sector: string | null; codigo: string | null }
-type P = {
-  id: string
-  nombre: string
-  mts3: string
-  piezasPorPaquete: number | null
-  subcategoriaNombre: string | null
-}
 
 function filterByDates(rows: ReaserrioProduccionRow[], desde: string, hasta: string) {
   return rows.filter((r) => {
@@ -76,13 +72,12 @@ function filterByProduct(rows: ReaserrioProduccionRow[], q: string) {
 export function ReaserrioProduccionView({
   producciones,
   machines,
-  productos,
 }: {
   producciones: ReaserrioProduccionRow[]
   machines: M[]
-  productos: P[]
 }) {
   const router = useRouter()
+  const deleteRecord = useDeleteRecord()
   const [fechaDesde, setFechaDesde] = useState('')
   const [fechaHasta, setFechaHasta] = useState(getLocalDateISO())
   const [productoQ, setProductoQ] = useState('')
@@ -91,6 +86,15 @@ export function ReaserrioProduccionView({
   const [viewing, setViewing] = useState<ReaserrioProduccionRow | null>(null)
   const [etiquetaOpen, setEtiquetaOpen] = useState<ReaserrioProduccionRow | null>(null)
   const [tiempoMuertoOpen, setTiempoMuertoOpen] = useState(false)
+
+  const maquinasTiempoMuerto = useMemo(
+    () =>
+      filterMaquinasByModulo(machines, 'reaserrio').map((m) => ({
+        id: m.id,
+        nombre: m.nombre,
+      })),
+    [machines]
+  )
 
   const editPayload = editing
     ? {
@@ -246,7 +250,7 @@ export function ReaserrioProduccionView({
                         onClick={() => setViewing(r)}
                       >
                         <Eye className="h-4 w-4" />
-                        Ver
+                        Ver detalle
                       </Button>
                       <Button
                         type="button"
@@ -277,15 +281,14 @@ export function ReaserrioProduccionView({
                         variant="ghost"
                         size="sm"
                         className="h-8 text-destructive"
-                        onClick={async () => {
-                          if (!confirm('¿Eliminar este registro?')) return
-                          try {
-                            await deleteReaserrio(r.id)
-                            router.refresh()
-                          } catch {
-                            toast.error('No se puede eliminar.')
-                          }
-                        }}
+                        onClick={() =>
+                          void deleteRecord({
+                            title: 'Eliminar registro de producción',
+                            description:
+                              'Se eliminará este registro y sus datos asociados. Esta acción no se puede deshacer.',
+                            action: () => deleteReaserrio(r.id),
+                          })
+                        }
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>
@@ -312,7 +315,6 @@ export function ReaserrioProduccionView({
           <ReaserrioProduccionForm
             key={editing?.id ?? 'new'}
             machines={machines}
-            productos={productos}
             registro={editPayload}
             variant="modal"
             onSaved={() => {
@@ -329,25 +331,152 @@ export function ReaserrioProduccionView({
       </Dialog>
 
       <Dialog open={!!viewing} onOpenChange={(o) => !o && setViewing(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Detalle producción</DialogTitle>
+        <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
+          <DialogHeader className="shrink-0 border-b px-6 py-4">
+            <DialogTitle>Detalle de producción — re-aserrío</DialogTitle>
+            {viewing && (
+              <p className="text-sm text-muted-foreground">
+                Registro del {formatDateCL(viewing.fecha)}
+                {viewing.maquina ? ` · ${viewing.maquina}` : ''}
+              </p>
+            )}
           </DialogHeader>
           {viewing && (
-            <div className="space-y-2 text-sm">
-              <p>
-                <span className="text-muted-foreground">Producto:</span> {viewing.productoNombre ?? '—'}
-              </p>
-              <p>
-                <span className="text-muted-foreground">Piezas:</span> {viewing.totalPiezas}
-              </p>
-              <p>
-                <span className="text-muted-foreground">m³:</span>{' '}
-                {formatNumberChile(parseFloat(viewing.mts3), 4)}
-              </p>
-              {viewing.paquete && (
-                <p className="font-mono text-xs break-all">{viewing.paquete.codigoQr}</p>
-              )}
+            <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-4">
+              <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="rounded-lg border bg-muted/30 px-3 py-2.5">
+                  <dt className="text-xs font-medium text-muted-foreground">Fecha</dt>
+                  <dd className="mt-0.5 text-sm font-medium">{formatDateCL(viewing.fecha)}</dd>
+                </div>
+                <div className="rounded-lg border bg-muted/30 px-3 py-2.5">
+                  <dt className="text-xs font-medium text-muted-foreground">Máquina</dt>
+                  <dd className="mt-0.5 text-sm font-medium">{viewing.maquina ?? '—'}</dd>
+                </div>
+                <div className="rounded-lg border bg-muted/30 px-3 py-2.5 sm:col-span-2 lg:col-span-1">
+                  <dt className="text-xs font-medium text-muted-foreground">Producto</dt>
+                  <dd className="mt-0.5 text-sm font-medium leading-snug">{viewing.productoNombre ?? '—'}</dd>
+                </div>
+                <div className="rounded-lg border bg-muted/30 px-3 py-2.5">
+                  <dt className="text-xs font-medium text-muted-foreground">Piezas producidas</dt>
+                  <dd className="mt-0.5 text-sm font-medium tabular-nums">{viewing.totalPiezas}</dd>
+                </div>
+                <div className="rounded-lg border bg-muted/30 px-3 py-2.5">
+                  <dt className="text-xs font-medium text-muted-foreground">Total m³</dt>
+                  <dd className="mt-0.5 text-sm font-medium tabular-nums">
+                    {formatNumberChile(parseFloat(viewing.mts3), 4)}
+                  </dd>
+                </div>
+                <div className="rounded-lg border bg-muted/30 px-3 py-2.5">
+                  <dt className="text-xs font-medium text-muted-foreground">Piezas por paquete</dt>
+                  <dd className="mt-0.5 text-sm font-medium tabular-nums">
+                    {viewing.piezasPorPaquete ?? '—'}
+                  </dd>
+                </div>
+                {viewing.piezasPorPaquete != null && (
+                  <div
+                    className={`rounded-lg border px-3 py-2.5 sm:col-span-2 lg:col-span-3 ${
+                      viewing.diferencia != null && viewing.diferencia !== 0
+                        ? 'border-amber-500/40 bg-amber-500/10'
+                        : 'bg-muted/30'
+                    }`}
+                  >
+                    <dt className="text-xs font-medium text-muted-foreground">
+                      Diferencia (piezas por paquete − producidas)
+                    </dt>
+                    <dd className="mt-0.5 text-sm font-medium tabular-nums">
+                      {viewing.diferencia != null ? viewing.diferencia : '—'}
+                      {viewing.diferencia != null && viewing.diferencia !== 0 && (
+                        <span className="ml-2 text-xs font-normal text-muted-foreground">
+                          El paquete no está completo según el maestro de producto.
+                        </span>
+                      )}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-foreground">
+                    Paquete de salida {viewing.paquete ? '' : '(no generado)'}
+                  </h3>
+                  {viewing.paquete && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 gap-1.5"
+                      onClick={() => {
+                        setEtiquetaOpen(viewing)
+                      }}
+                    >
+                      <QrCode className="h-4 w-4" />
+                      Ver etiqueta y QR
+                    </Button>
+                  )}
+                </div>
+                {viewing.paquete ? (
+                  <div className="dashboard-table-shell overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow className="dashboard-table-header-row hover:bg-transparent">
+                          <TableHead className="w-10 text-center font-semibold text-foreground">#</TableHead>
+                          <TableHead className="min-w-[160px] font-semibold text-foreground">Código QR</TableHead>
+                          <TableHead className="min-w-[220px] font-semibold text-foreground">Etiqueta</TableHead>
+                          <TableHead className="w-24 text-right font-semibold text-foreground">Piezas</TableHead>
+                          <TableHead className="w-28 text-right font-semibold text-foreground">m³</TableHead>
+                          <TableHead className="w-24 font-semibold text-foreground">Estado</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        <TableRow>
+                          <TableCell className="text-center text-muted-foreground tabular-nums">1</TableCell>
+                          <TableCell className="font-mono text-xs leading-relaxed">
+                            {viewing.paquete.codigoQr}
+                          </TableCell>
+                          <TableCell className="max-w-[320px] text-sm leading-snug text-muted-foreground">
+                            <span className="line-clamp-4 break-words" title={viewing.paquete.etiqueta}>
+                              {viewing.paquete.etiqueta}
+                            </span>
+                          </TableCell>
+                          <TableCell className="text-right tabular-nums">
+                            {viewing.paquete.cantidadPiezas}
+                          </TableCell>
+                          <TableCell className="text-right tabular-nums">
+                            {formatNumberChile(parseFloat(viewing.mts3), 4)}
+                          </TableCell>
+                          <TableCell>
+                            {viewing.paquete.estado === 'inactivo' ? (
+                              <span className="inline-flex rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                                Inactivo
+                              </span>
+                            ) : (
+                              <span className="inline-flex rounded-md bg-emerald-500/15 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                                Activo
+                              </span>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                        <TableRow className="border-t-2 bg-muted/40 font-medium hover:bg-muted/40">
+                          <TableCell colSpan={3} className="text-right text-sm">
+                            Totales
+                          </TableCell>
+                          <TableCell className="text-right tabular-nums">{viewing.totalPiezas}</TableCell>
+                          <TableCell className="text-right tabular-nums">
+                            {formatNumberChile(parseFloat(viewing.mts3), 4)}
+                          </TableCell>
+                          <TableCell />
+                        </TableRow>
+                      </TableBody>
+                    </Table>
+                  </div>
+                ) : (
+                  <p className="rounded-lg border border-dashed px-3 py-4 text-sm text-muted-foreground">
+                    Este registro no generó paquete con QR. Suele ocurrir cuando el producto no define piezas por
+                    paquete o la cantidad supera ese límite.
+                  </p>
+                )}
+              </div>
             </div>
           )}
         </DialogContent>
@@ -373,7 +502,7 @@ export function ReaserrioProduccionView({
       <TiempoMuertoFormDialog
         open={tiempoMuertoOpen}
         onOpenChange={setTiempoMuertoOpen}
-        maquinas={machines.map((m) => ({ id: m.id, nombre: m.nombre }))}
+        maquinas={maquinasTiempoMuerto}
         editing={null}
       />
     </div>

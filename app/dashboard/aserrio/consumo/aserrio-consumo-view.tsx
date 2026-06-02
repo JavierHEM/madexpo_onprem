@@ -19,9 +19,11 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { ConsumoForm } from '../consumo-form'
+import { TiempoMuertoFormDialog } from '@/components/tiempos-muertos/tiempo-muerto-form-dialog'
 import { formatDateCL, getLocalDateISO } from '@/lib/date'
 import { formatNumberChile } from '@/lib/format'
-import { Download, Plus } from 'lucide-react'
+import { useCanEdit } from '@/hooks/use-can-edit'
+import { Clock, Download, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 
 export type ConsumoRow = {
@@ -38,6 +40,7 @@ export type ConsumoRow = {
 }
 
 type TrozoOpt = { id: string; medida: string; mts3: string }
+type MaquinaOpt = { id: string; nombre: string }
 
 function filterByDates(rows: ConsumoRow[], desde: string, hasta: string) {
   return rows.filter((r) => {
@@ -51,15 +54,19 @@ function filterByDates(rows: ConsumoRow[], desde: string, hasta: string) {
 export function AserrioConsumoView({
   trozos,
   registros,
+  maquinas,
 }: {
   trozos: TrozoOpt[]
   registros: ConsumoRow[]
+  maquinas: MaquinaOpt[]
 }) {
+  const canEdit = useCanEdit()
   const [fechaDesde, setFechaDesde] = useState('')
   const [fechaHasta, setFechaHasta] = useState(getLocalDateISO())
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editing, setEditing] = useState<ConsumoRow | null>(null)
   const [viewing, setViewing] = useState<ConsumoRow | null>(null)
+  const [tiempoMuertoOpen, setTiempoMuertoOpen] = useState(false)
 
   const filtered = useMemo(
     () => filterByDates(registros, fechaDesde, fechaHasta),
@@ -112,24 +119,34 @@ export function AserrioConsumoView({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <h2 className="text-lg font-semibold text-foreground">Historial de consumo (M³ JAS)</h2>
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={exportExcel}
-          >
+          {canEdit ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setTiempoMuertoOpen(true)}
+              className="border-border"
+              title="Registrar parada o tiempo muerto (mismo formulario que en Maestros)"
+            >
+              <Clock className="mr-2 h-4 w-4" />
+              Tiempos muertos
+            </Button>
+          ) : null}
+          <Button type="button" variant="outline" onClick={exportExcel}>
             <Download className="mr-2 h-4 w-4" />
             Exportar Excel
           </Button>
-          <Button
-            type="button"
-            onClick={() => {
-              setEditing(null)
-              setIsFormOpen((o) => !o)
-            }}
-          >
-            <Plus className="mr-2 h-4 w-4" />
-            {isFormOpen ? 'Ocultar formulario' : 'Registrar consumo'}
-          </Button>
+          {canEdit ? (
+            <Button
+              type="button"
+              onClick={() => {
+                setEditing(null)
+                setIsFormOpen((o) => !o)
+              }}
+            >
+              <Plus className="mr-2 h-4 w-4" />
+              {isFormOpen ? 'Ocultar formulario' : 'Registrar consumo'}
+            </Button>
+          ) : null}
         </div>
       </div>
 
@@ -168,7 +185,7 @@ export function AserrioConsumoView({
         <div className="ml-auto text-xs text-muted-foreground">{filtered.length} registro(s)</div>
       </div>
 
-      {isFormOpen && (
+      {canEdit && isFormOpen && (
         <div className="dashboard-panel">
           <ConsumoForm
             trozos={trozos}
@@ -217,19 +234,21 @@ export function AserrioConsumoView({
                       >
                         Ver detalle
                       </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-7 text-muted-foreground opacity-80 hover:opacity-100"
-                        onClick={() => {
-                          setEditing(reg)
-                          setIsFormOpen(true)
-                          window.scrollTo({ top: 0, behavior: 'smooth' })
-                        }}
-                      >
-                        Editar
-                      </Button>
+                      {canEdit ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-7 text-muted-foreground opacity-80 hover:opacity-100"
+                          onClick={() => {
+                            setEditing(reg)
+                            setIsFormOpen(true)
+                            window.scrollTo({ top: 0, behavior: 'smooth' })
+                          }}
+                        >
+                          Editar
+                        </Button>
+                      ) : null}
                     </div>
                   </TableCell>
                 </TableRow>
@@ -271,6 +290,13 @@ export function AserrioConsumoView({
           )}
         </DialogContent>
       </Dialog>
+
+      <TiempoMuertoFormDialog
+        open={tiempoMuertoOpen}
+        onOpenChange={setTiempoMuertoOpen}
+        maquinas={maquinas}
+        editing={null}
+      />
     </div>
   )
 }

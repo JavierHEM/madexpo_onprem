@@ -1,11 +1,18 @@
 'use client'
 
+import {
+  filterMaquinasByModulo,
+  maquinaSectorEmptyHint,
+  maquinaSectorForModulo,
+} from '@/lib/maquina-sectores'
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { ProductoSearchSelect } from '@/components/productos/producto-search-select'
 import { saveReaserrioProduccion } from '@/lib/actions/reaserrio'
+import type { ProductoSelectOption } from '@/lib/producto-select-types'
 import { getLocalDateISO } from '@/lib/date'
 import { formatNumberChile } from '@/lib/format'
 import { Loader2 } from 'lucide-react'
@@ -13,14 +20,6 @@ import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
 
 type M = { id: string; nombre: string; sector: string | null; codigo: string | null }
-type P = {
-  id: string
-  nombre: string
-  mts3: string
-  piezasPorPaquete: number | null
-  subcategoriaNombre: string | null
-}
-
 type Edit = {
   id: string
   fecha: string
@@ -31,14 +30,12 @@ type Edit = {
 
 export function ReaserrioProduccionForm({
   machines,
-  productos,
   registro,
   variant = 'page',
   onSaved,
   onCancel,
 }: {
   machines: M[]
-  productos: P[]
   registro?: Edit | null
   variant?: 'page' | 'modal'
   onSaved?: () => void
@@ -48,35 +45,25 @@ export function ReaserrioProduccionForm({
   const [fecha, setFecha] = useState(getLocalDateISO())
   const [maquinaId, setMaquinaId] = useState('')
   const [productoId, setProductoId] = useState('')
+  const [selectedProduct, setSelectedProduct] = useState<ProductoSelectOption | null>(null)
   const [cantidad, setCantidad] = useState(0)
-  const [q, setQ] = useState('')
   const [loading, setLoading] = useState(false)
 
-  const sectorAserradero = useMemo(() => {
-    const f = machines.filter((m) => (m.sector || '').toUpperCase().includes('ASERR'))
-    return f.length ? f : machines
-  }, [machines])
+  const maquinasSector = useMemo(
+    () => filterMaquinasByModulo(machines, 'reaserrio', registro?.maquinaId),
+    [machines, registro?.maquinaId]
+  )
 
-  const filtrados = useMemo(() => {
-    const s = q.trim().toLowerCase()
-    if (!s) return productos.slice(0, 80)
-    return productos
-      .filter(
-        (p) =>
-          p.nombre.toLowerCase().includes(s) || (p.id && String(p.id).toLowerCase().includes(s))
-      )
-      .slice(0, 80)
-  }, [productos, q])
-
-  const producto = productos.find((p) => p.id === productoId)
   const m3 =
-    producto && cantidad > 0 ? cantidad * parseFloat(producto.mts3.replace(',', '.')) : 0
-  const ppp = producto?.piezasPorPaquete ?? null
+    selectedProduct && cantidad > 0
+      ? cantidad * parseFloat(selectedProduct.mts3.replace(',', '.'))
+      : 0
+  const ppp = selectedProduct?.piezasPorPaquete ?? null
   const invalidoMayor = ppp != null && cantidad > ppp
 
   useEffect(() => {
     if (!registro) {
-      setMaquinaId(sectorAserradero[0]?.id || machines[0]?.id || '')
+      setMaquinaId(maquinasSector[0]?.id || '')
       setProductoId('')
       setCantidad(0)
       setFecha(getLocalDateISO())
@@ -86,7 +73,7 @@ export function ReaserrioProduccionForm({
     setMaquinaId(registro.maquinaId || '')
     setProductoId(registro.productoId || '')
     setCantidad(registro.cantidad)
-  }, [registro, machines, sectorAserradero])
+  }, [registro, machines, maquinasSector])
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -142,37 +129,32 @@ export function ReaserrioProduccionForm({
           required
         >
           {isModal && <option value="">Seleccione máquina</option>}
-          {sectorAserradero.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.nombre}
-              {m.codigo ? ` (${m.codigo})` : ''}
+          {maquinasSector.length === 0 ? (
+            <option value="" disabled>
+              {maquinaSectorEmptyHint(maquinaSectorForModulo('reaserrio'))}
             </option>
-          ))}
+          ) : (
+            maquinasSector.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.nombre}
+                {m.codigo ? ` (${m.codigo})` : ''}
+              </option>
+            ))
+          )}
         </select>
-        <p className="mt-1 text-xs text-muted-foreground">Máquinas del sector Aserradero</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Solo máquinas con sector «{maquinaSectorForModulo('reaserrio')}» en Maestros → Máquinas
+        </p>
       </div>
-      <div>
-        <Label>Producción: salida</Label>
-        <Input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Buscar producto por nombre o código..."
-          className="mb-2"
-        />
-        <select
-          className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-          value={productoId}
-          onChange={(e) => setProductoId(e.target.value)}
-          required
-        >
-          <option value="">—</option>
-          {filtrados.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.nombre}
-            </option>
-          ))}
-        </select>
-      </div>
+      <ProductoSearchSelect
+        label="Producción: salida"
+        value={productoId}
+        onValueChange={(id, product) => {
+          setProductoId(id)
+          setSelectedProduct(product)
+        }}
+        required
+      />
       <div className="space-y-2">
         <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
           <div className="flex flex-col gap-2">
@@ -189,7 +171,7 @@ export function ReaserrioProduccionForm({
           <div className="flex flex-col gap-2">
             <Label>m³</Label>
             <div className="flex h-10 items-center rounded-md border border-input bg-muted/30 px-3 text-sm">
-              {cantidad > 0 && producto ? formatNumberChile(m3, 4) : '—'}
+              {cantidad > 0 && selectedProduct ? formatNumberChile(m3, 4) : '—'}
             </div>
           </div>
         </div>

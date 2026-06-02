@@ -15,13 +15,7 @@ export default async function EditarProduccionPage({ params }: { params: { id: s
   const turno: 'dia' | 'tarde' =
     turnoRaw.includes('tarde') || turnoRaw.includes('noche') ? 'tarde' : 'dia'
 
-  const [machines, productos] = await Promise.all([
-    prisma.maquina.findMany({ orderBy: { nombre: 'asc' } }),
-    prisma.producto.findMany({
-      orderBy: { nombre: 'asc' },
-      include: { subcategoria: true },
-    }),
-  ])
+  const machines = await prisma.maquina.findMany({ orderBy: { nombre: 'asc' } })
 
   const r = toPlain(reg) as unknown as { id: string; fecha: string; maquinaId: string | null }
 
@@ -45,21 +39,6 @@ export default async function EditarProduccionPage({ params }: { params: { id: s
           sector: m.sector ?? null,
           codigo: m.codigo ?? null,
         }))}
-        productos={toPlain(productos).map(
-          (p: {
-            id: string
-            nombre: string
-            mts3: string
-            piezasPorPaquete?: number | null
-            subcategoria: { nombre: string } | null
-          }) => ({
-            id: String(p.id),
-            nombre: p.nombre,
-            mts3: String(p.mts3),
-            piezasPorPaquete: p.piezasPorPaquete ?? null,
-            subcategoriaNombre: p.subcategoria?.nombre ?? null,
-          })
-        )}
         registro={registro}
       />
     </div>

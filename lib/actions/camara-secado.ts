@@ -1,8 +1,9 @@
 'use server'
 
+import { withActionErrors } from '@/lib/action-errors'
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
-import { getSessionUserId } from '@/lib/server/user'
+import { requireCanEdit } from '@/lib/server/auth-guard'
 import { m3DesdePaquete } from '@/lib/server/paquete-m3'
 
 function rev() {
@@ -74,7 +75,7 @@ export async function saveCamaraSecadoIngreso(data: {
   observaciones?: string
   paqueteIds: string[]
 }) {
-  const uid = await getSessionUserId()
+  const { userId } = await requireCanEdit()
   const ids = Array.from(new Set(data.paqueteIds.map((x) => x.trim()).filter(Boolean)))
   if (ids.length === 0) throw new Error('Agregue al menos un paquete')
   const dias = Math.max(0, Math.floor(Number(data.diasProgramados)))
@@ -102,7 +103,7 @@ export async function saveCamaraSecadoIngreso(data: {
         fechaIngreso: fechaBase,
         fechaSalidaEstimada: fechaEstimada,
         diasProgramados: dias,
-        usuarioId: uid,
+        usuarioId: userId,
         observaciones: data.observaciones?.trim() || null,
         estado: 'en_proceso',
       },
@@ -112,7 +113,7 @@ export async function saveCamaraSecadoIngreso(data: {
 }
 
 export async function registrarSalidaCamaraSecado(data: { id: string; fechaSalidaReal: string }) {
-  await getSessionUserId()
+  await requireCanEdit()
   const id = BigInt(data.id)
   const row = await prisma.camaraSecado.findUnique({ where: { id } })
   if (!row) throw new Error('Registro no encontrado')
@@ -137,7 +138,7 @@ export async function registrarSalidaCamaraSecado(data: { id: string; fechaSalid
 }
 
 export async function deleteCamaraSecado(id: string) {
-  await getSessionUserId()
-  await prisma.camaraSecado.delete({ where: { id: BigInt(id) } })
+  await requireCanEdit()
+  await withActionErrors('delete', () => prisma.camaraSecado.delete({ where: { id: BigInt(id) } }))
   rev()
 }

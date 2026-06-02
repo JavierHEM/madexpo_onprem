@@ -5,23 +5,22 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { ProductoSearchSelect } from '@/components/productos/producto-search-select'
 import { saveRemanufacturaConsumo } from '@/lib/actions/remanufactura'
+import type { ProductoSelectOption } from '@/lib/producto-select-types'
 import { getLocalDateISO } from '@/lib/date'
 import { formatNumberChile } from '@/lib/format'
+import {
+  filterMaquinasByModulo,
+  maquinaSectorEmptyHint,
+  maquinaSectorForModulo,
+} from '@/lib/maquina-sectores'
 import { TURNOS, type RemanufacturaSectorId } from '@/lib/remanufactura-sectors'
 import { Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
 
 type M = { id: string; nombre: string; sector: string | null; codigo: string | null }
-type P = {
-  id: string
-  nombre: string
-  mts3: string
-  piezasPorPaquete: number | null
-  subcategoriaNombre: string | null
-}
-
 type Edit = {
   id: string
   fecha: string
@@ -36,7 +35,6 @@ type Edit = {
 export function RemanufacturaManualConsumoForm({
   sector,
   machines,
-  productos,
   registro,
   variant = 'page',
   onSaved,
@@ -45,7 +43,6 @@ export function RemanufacturaManualConsumoForm({
 }: {
   sector: RemanufacturaSectorId
   machines: M[]
-  productos: P[]
   registro?: Edit | null
   variant?: 'page' | 'modal'
   onSaved?: () => void
@@ -60,29 +57,23 @@ export function RemanufacturaManualConsumoForm({
   const [cantidadPiezas, setCantidadPiezas] = useState(0)
   const [numeroPaquetes, setNumeroPaquetes] = useState<number | ''>('')
   const [obs, setObs] = useState('')
-  const [q, setQ] = useState('')
+  const [selectedProduct, setSelectedProduct] = useState<ProductoSelectOption | null>(null)
   const [loading, setLoading] = useState(false)
 
-  const filtrados = useMemo(() => {
-    const s = q.trim().toLowerCase()
-    if (!s) return productos.slice(0, 80)
-    return productos
-      .filter(
-        (p) =>
-          p.nombre.toLowerCase().includes(s) || (p.id && String(p.id).toLowerCase().includes(s))
-      )
-      .slice(0, 80)
-  }, [productos, q])
-
-  const producto = productos.find((p) => p.id === productoId)
   const m3 =
-    producto && cantidadPiezas > 0
-      ? cantidadPiezas * parseFloat(String(producto.mts3).replace(',', '.'))
+    selectedProduct && cantidadPiezas > 0
+      ? cantidadPiezas * parseFloat(String(selectedProduct.mts3).replace(',', '.'))
       : 0
+
+  const moduloRm = sector === 1 ? 'remanufactura-1' : 'remanufactura-2'
+  const maquinasSector = useMemo(
+    () => filterMaquinasByModulo(machines, moduloRm, registro?.maquinaId),
+    [machines, moduloRm, registro?.maquinaId]
+  )
 
   useEffect(() => {
     if (!registro) {
-      setMaquinaId(machines[0]?.id || '')
+      setMaquinaId(maquinasSector[0]?.id || '')
       setProductoId('')
       setCantidadPiezas(0)
       setNumeroPaquetes('')
@@ -98,7 +89,7 @@ export function RemanufacturaManualConsumoForm({
     setCantidadPiezas(registro.cantidadPiezas)
     setNumeroPaquetes(registro.numeroPaquetes ?? '')
     setObs(registro.observaciones || '')
-  }, [registro, machines])
+  }, [registro, maquinasSector])
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -173,36 +164,32 @@ export function RemanufacturaManualConsumoForm({
           required
         >
           {isModal && <option value="">Seleccione máquina</option>}
-          {machines.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.nombre}
-              {m.codigo ? ` (${m.codigo})` : ''}
+          {maquinasSector.length === 0 ? (
+            <option value="" disabled>
+              {maquinaSectorEmptyHint(maquinaSectorForModulo(moduloRm))}
             </option>
-          ))}
+          ) : (
+            maquinasSector.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.nombre}
+                {m.codigo ? ` (${m.codigo})` : ''}
+              </option>
+            ))
+          )}
         </select>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Solo máquinas con sector «{maquinaSectorForModulo(moduloRm)}» en Maestros → Máquinas
+        </p>
       </div>
-      <div>
-        <Label>Producto (ingreso / madera seca bruta según maestro)</Label>
-        <Input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Buscar producto..."
-          className="mb-2"
-        />
-        <select
-          className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-          value={productoId}
-          onChange={(e) => setProductoId(e.target.value)}
-          required
-        >
-          <option value="">—</option>
-          {filtrados.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.nombre}
-            </option>
-          ))}
-        </select>
-      </div>
+      <ProductoSearchSelect
+        label="Producto (ingreso / madera seca bruta según maestro)"
+        value={productoId}
+        onValueChange={(id, product) => {
+          setProductoId(id)
+          setSelectedProduct(product)
+        }}
+        required
+      />
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <Label>Piezas</Label>
@@ -231,7 +218,7 @@ export function RemanufacturaManualConsumoForm({
       <div>
         <Label>m³ (estimado)</Label>
         <div className="flex h-10 items-center rounded-md border border-input bg-muted/30 px-3 text-sm">
-          {cantidadPiezas > 0 && producto ? formatNumberChile(m3, 4) : '—'}
+          {cantidadPiezas > 0 && selectedProduct ? formatNumberChile(m3, 4) : '—'}
         </div>
       </div>
       <div>

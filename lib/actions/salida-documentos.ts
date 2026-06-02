@@ -1,11 +1,14 @@
 'use server'
 
+import { withActionErrors } from '@/lib/action-errors'
 import { revalidatePath } from 'next/cache'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { PAQUETE_ESTADO_SALIDA, SALIDA_DOC_ESTADO, SALIDA_TIPO, type SalidaTipoKey } from '@/lib/salida-constants'
+import { canEditData } from '@/lib/roles'
 import { resolvePaqueteParaSalida } from '@/lib/resolve-paquete-salida'
+import { allocNextSalidaNumeroDocumento } from '@/lib/server/salida-numero-documento'
 
 function revalidateVentas() {
   revalidatePath('/dashboard')
@@ -18,6 +21,14 @@ async function requireUser() {
   const uid = session?.user?.id
   if (!uid) throw new Error('No autenticado')
   return { session, userId: uid }
+}
+
+async function requireCanEditUser() {
+  const auth = await requireUser()
+  if (!canEditData(auth.session.user.rolNombre)) {
+    throw new Error('Su rol solo permite consultar. No puede modificar datos.')
+  }
+  return auth
 }
 
 async function requireAdmin() {
@@ -62,19 +73,23 @@ async function paqueteOcupadoEnOtroBorrador(
 }
 
 export async function createSalidaDraft() {
-  const { userId } = await requireUser()
+  const { userId } = await requireCanEditUser()
   const now = new Date()
-  const doc = await prisma.salidaDocumento.create({
-    data: {
-      fechaHora: now,
-      cliente: '',
-      tipoSalida: SALIDA_TIPO.venta,
-      estado: SALIDA_DOC_ESTADO.borrador,
-      usuarioId: userId,
-    },
+  const doc = await prisma.$transaction(async (tx) => {
+    const numeroDocumento = await allocNextSalidaNumeroDocumento(tx, now)
+    return tx.salidaDocumento.create({
+      data: {
+        numeroDocumento,
+        fechaHora: now,
+        cliente: '',
+        tipoSalida: SALIDA_TIPO.venta,
+        estado: SALIDA_DOC_ESTADO.borrador,
+        usuarioId: userId,
+      },
+    })
   })
   revalidateVentas()
-  return { id: String(doc.id) }
+  return { id: String(doc.id), numeroDocumento: doc.numeroDocumento }
 }
 
 export async function updateSalidaDraft(data: {
@@ -87,7 +102,7 @@ export async function updateSalidaDraft(data: {
   chofer?: string
   observaciones?: string
 }) {
-  await requireUser()
+  await requireCanEditUser()
   if (!tiposValidos(data.tipoSalida)) throw new Error('Tipo de salida no válido')
   const id = BigInt(data.id)
   const doc = await prisma.salidaDocumento.findUnique({ where: { id } })
@@ -114,7 +129,7 @@ export async function updateSalidaDraft(data: {
 }
 
 export async function addLineaSalidaDraft(documentoId: string, rawCodigo: string) {
-  await requireUser()
+  await requireCanEditUser()
   const docId = BigInt(documentoId)
   const doc = await prisma.salidaDocumento.findUnique({
     where: { id: docId },
@@ -154,7 +169,7 @@ export async function addLineaSalidaDraft(documentoId: string, rawCodigo: string
 }
 
 export async function removeLineaSalidaDraft(lineaId: string) {
-  await requireUser()
+  await requireCanEditUser()
   const id = BigInt(lineaId)
   const ln = await prisma.salidaDocumentoLinea.findUnique({
     where: { id },
@@ -167,7 +182,7 @@ export async function removeLineaSalidaDraft(lineaId: string) {
 }
 
 export async function confirmarSalidaDocumento(documentoId: string) {
-  const { userId } = await requireUser()
+  const { userId } = await requireCanEditUser()
   const docId = BigInt(documentoId)
   const doc = await prisma.salidaDocumento.findUnique({
     where: { id: docId },
@@ -273,10 +288,12 @@ export async function anularSalidaDocumento(documentoId: string) {
 }
 
 export async function deleteSalidaDraft(documentoId: string) {
-  await requireUser()
+  await requireCanEditUser()
   const docId = BigInt(documentoId)
   const doc = await prisma.salidaDocumento.findUnique({ where: { id: docId } })
-  if (!doc || doc.estado !== SALIDA_DOC_ESTADO.borrador) throw new Error('Solo se pueden eliminar borradores')
-  await prisma.salidaDocumento.delete({ where: { id: docId } })
+  if (!doc || doc.estado !== SALIDA_DOC_ESTADO.borrador) {
+    throw new Error('Solo se pueden eliminar documentos en estado borrador.')
+  }
+  await withActionErrors('delete', () => prisma.salidaDocumento.delete({ where: { id: docId } }))
   revalidateVentas()
 }

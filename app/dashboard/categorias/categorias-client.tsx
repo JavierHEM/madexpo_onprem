@@ -6,11 +6,11 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { useDeleteRecord } from '@/hooks/use-delete-record'
 import { deleteCategoria, deleteSubcategoria, upsertCategoria, upsertSubcategoria } from '@/lib/actions/maestros'
 import { ChevronDown, ChevronRight, Edit, Plus, Search, Tag, Trash2 } from 'lucide-react'
 import { ListPageTitle, MasterListCard } from '@/components/dashboard/list-page'
 import { cn } from '@/lib/utils'
-import { toast } from 'sonner'
 
 type SubRow = { id: string; nombre: string }
 type CategoriaConSubs = { id: string; nombre: string; subcategorias: SubRow[] }
@@ -24,6 +24,7 @@ function subsForSearch(cat: CategoriaConSubs, q: string): SubRow[] {
 
 export function CategoriasClient({ initial }: { initial: CategoriaConSubs[] }) {
   const router = useRouter()
+  const deleteRecord = useDeleteRecord()
   const [searchTerm, setSearchTerm] = useState('')
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
 
@@ -166,15 +167,13 @@ export function CategoriasClient({ initial }: { initial: CategoriaConSubs[] }) {
                       variant="ghost"
                       size="sm"
                       className="h-8 w-8 p-0 text-red-600 hover:text-red-800"
-                      onClick={async () => {
-                        if (!confirm('¿Eliminar esta categoría?')) return
-                        try {
-                          await deleteCategoria(cat.id)
-                          router.refresh()
-                        } catch {
-                          toast.error('Hay subcategorías o productos asociados.')
-                        }
-                      }}
+                      onClick={() =>
+                        void deleteRecord({
+                          title: 'Eliminar categoría',
+                          description: `Se eliminará "${cat.nombre}" y solo es posible si no tiene subcategorías ni productos asociados.`,
+                          action: () => deleteCategoria(cat.id),
+                        })
+                      }
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -233,15 +232,13 @@ export function CategoriasClient({ initial }: { initial: CategoriaConSubs[] }) {
                               variant="ghost"
                               size="sm"
                               className="h-8 w-8 p-0 text-red-600 hover:text-red-800"
-                              onClick={async () => {
-                                if (!confirm('¿Eliminar esta subcategoría?')) return
-                                try {
-                                  await deleteSubcategoria(s.id)
-                                  router.refresh()
-                                } catch {
-                                  toast.error('Hay productos asociados.')
-                                }
-                              }}
+                              onClick={() =>
+                                void deleteRecord({
+                                  title: 'Eliminar subcategoría',
+                                  description: `Se eliminará "${s.nombre}". Si hay productos asociados, no podrá eliminarse.`,
+                                  action: () => deleteSubcategoria(s.id),
+                                })
+                              }
                             >
                               <Trash2 className="h-4 w-4" />
                             </Button>

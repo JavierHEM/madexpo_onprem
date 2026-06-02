@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { useDeleteRecord } from '@/hooks/use-delete-record'
 import { deletePredio, deleteProveedor, upsertPredio, upsertProveedor } from '@/lib/actions/maestros'
 import { ChevronDown, ChevronRight, Edit, MapPin, Plus, Search, Trash2, Truck } from 'lucide-react'
 import { ListPageTitle, MasterListCard } from '@/components/dashboard/list-page'
@@ -60,6 +61,7 @@ export function ProveedoresClient({
   comunas: Opt[]
 }) {
   const router = useRouter()
+  const deleteRecord = useDeleteRecord()
   const [searchTerm, setSearchTerm] = useState('')
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
 
@@ -261,15 +263,13 @@ export function ProveedoresClient({
                       variant="ghost"
                       size="sm"
                       className="h-8 w-8 p-0 text-red-600 hover:text-red-800"
-                      onClick={async () => {
-                        if (!confirm(`¿Eliminar proveedor ${prov.nombre}?`)) return
-                        try {
-                          await deleteProveedor(prov.id)
-                          router.refresh()
-                        } catch {
-                          toast.error('No se puede eliminar si tiene predios u otras referencias.')
-                        }
-                      }}
+                      onClick={() =>
+                        void deleteRecord({
+                          title: 'Eliminar proveedor',
+                          description: `Se eliminará "${prov.nombre}". Si tiene predios o recepciones asociadas, no podrá eliminarse.`,
+                          action: () => deleteProveedor(prov.id),
+                        })
+                      }
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -320,15 +320,13 @@ export function ProveedoresClient({
                               variant="ghost"
                               size="sm"
                               className="h-8 w-8 p-0 text-red-600 hover:text-red-800"
-                              onClick={async () => {
-                                if (!confirm('¿Eliminar predio?')) return
-                                try {
-                                  await deletePredio(pr.id)
-                                  router.refresh()
-                                } catch {
-                                  toast.error('Hay recepciones u otros datos.')
-                                }
-                              }}
+                              onClick={() =>
+                                void deleteRecord({
+                                  title: 'Eliminar predio',
+                                  description: `Se eliminará el predio "${pr.nombre}". Si tiene recepciones asociadas, no podrá eliminarse.`,
+                                  action: () => deletePredio(pr.id),
+                                })
+                              }
                             >
                               <Trash2 className="h-4 w-4" />
                             </Button>

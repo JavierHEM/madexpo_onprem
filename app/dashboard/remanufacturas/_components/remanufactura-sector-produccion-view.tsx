@@ -18,27 +18,28 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { TiempoMuertoFormDialog } from '@/components/tiempos-muertos/tiempo-muerto-form-dialog'
 import { PaqueteEtiquetaDialog } from '@/components/aserrio/paquete-etiqueta-dialog'
 import { RemanufacturaSectorProduccionForm } from '@/app/dashboard/remanufacturas/_components/remanufactura-sector-produccion-form'
+import { filterMaquinasByModulo } from '@/lib/maquina-sectores'
 import { formatDateCL, formatEtiquetaProduccionTimestamp, getLocalDateISO } from '@/lib/date'
 import { formatNumberChile } from '@/lib/format'
 import { deleteRemanufactura } from '@/lib/actions/remanufactura'
+import { useCanEdit } from '@/hooks/use-can-edit'
+import { useDeleteRecord } from '@/hooks/use-delete-record'
 import { useRouter } from 'next/navigation'
-import { Download, Eye, Plus, QrCode, Trash2 } from 'lucide-react'
-import type { RemanufacturaSectorId } from '@/lib/remanufactura-sectors'
+import { Clock, Download, Eye, Plus, QrCode, Trash2 } from 'lucide-react'
+import {
+  labelTurnoRemanufacturaProduccion,
+  normalizeTurnoProduccionValue,
+  type RemanufacturaSectorId,
+} from '@/lib/remanufactura-sectors'
 import type { RemanufacturaSectorProduccionRow } from '@/lib/types/remanufactura-rows'
 import { toast } from 'sonner'
 
 export type { RemanufacturaSectorProduccionRow }
 
 type M = { id: string; nombre: string; sector: string | null; codigo: string | null }
-type P = {
-  id: string
-  nombre: string
-  mts3: string
-  piezasPorPaquete: number | null
-  subcategoriaNombre: string | null
-}
 
 function filterByDates(rows: RemanufacturaSectorProduccionRow[], desde: string, hasta: string) {
   return rows.filter((r) => {
@@ -59,16 +60,16 @@ export function RemanufacturaSectorProduccionView({
   sector,
   producciones,
   machines,
-  productos,
   listPath,
 }: {
   sector: RemanufacturaSectorId
   producciones: RemanufacturaSectorProduccionRow[]
   machines: M[]
-  productos: P[]
   listPath: string
 }) {
   const router = useRouter()
+  const canEdit = useCanEdit()
+  const deleteRecord = useDeleteRecord()
   const [fechaDesde, setFechaDesde] = useState('')
   const [fechaHasta, setFechaHasta] = useState(getLocalDateISO())
   const [productoQ, setProductoQ] = useState('')
@@ -76,12 +77,22 @@ export function RemanufacturaSectorProduccionView({
   const [editing, setEditing] = useState<RemanufacturaSectorProduccionRow | null>(null)
   const [viewing, setViewing] = useState<RemanufacturaSectorProduccionRow | null>(null)
   const [etiquetaOpen, setEtiquetaOpen] = useState<RemanufacturaSectorProduccionRow | null>(null)
+  const [tiempoMuertoOpen, setTiempoMuertoOpen] = useState(false)
+
+  const maquinasTiempoMuerto = useMemo(
+    () =>
+      filterMaquinasByModulo(machines, sector === 1 ? 'remanufactura-1' : 'remanufactura-2').map((m) => ({
+        id: m.id,
+        nombre: m.nombre,
+      })),
+    [machines, sector]
+  )
 
   const editPayload = editing
     ? {
         id: editing.id,
         fecha: editing.fecha,
-        turno: editing.turno || '1',
+        turno: normalizeTurnoProduccionValue(editing.turno),
         maquinaId: editing.maquinaId,
         productoId: editing.productoId,
         cantidad: editing.totalPiezas,
@@ -102,7 +113,7 @@ export function RemanufacturaSectorProduccionView({
     const rows = filtered.map((r) => ({
       Correlativo: r.correlativo ?? '—',
       Fecha: formatDateCL(r.fecha),
-      Turno: r.turno ?? '—',
+      Turno: labelTurnoRemanufacturaProduccion(r.turno),
       Máquina: r.maquina ?? '—',
       Producto: r.productoNombre ?? '—',
       'Total piezas': r.totalPiezas,
@@ -124,25 +135,34 @@ export function RemanufacturaSectorProduccionView({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <h2 className="text-lg font-semibold text-foreground">Historial de producción</h2>
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={exportExcel}
-          >
+          {canEdit ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setTiempoMuertoOpen(true)}
+              className="border-border"
+              title="Registrar parada o tiempo muerto (mismo formulario que en Maestros)"
+            >
+              <Clock className="mr-2 h-4 w-4" />
+              Tiempos muertos
+            </Button>
+          ) : null}
+          <Button type="button" variant="outline" onClick={exportExcel}>
             <Download className="mr-2 h-4 w-4" />
             Exportar Excel
           </Button>
-          <Button
-            type="button"
-            onClick={() => {
-              setEditing(null)
-              setIsModalOpen(true)
-            }}
-            
-          >
-            <Plus className="mr-2 h-4 w-4" />
-            Registrar producción
-          </Button>
+          {canEdit ? (
+            <Button
+              type="button"
+              onClick={() => {
+                setEditing(null)
+                setIsModalOpen(true)
+              }}
+            >
+              <Plus className="mr-2 h-4 w-4" />
+              Registrar producción
+            </Button>
+          ) : null}
         </div>
       </div>
 
@@ -221,7 +241,7 @@ export function RemanufacturaSectorProduccionView({
                 <TableRow key={r.id} className="border-b border-border/60">
                   <TableCell className="font-mono text-xs">{r.correlativo ?? '—'}</TableCell>
                   <TableCell className="font-medium">{formatDateCL(r.fecha)}</TableCell>
-                  <TableCell>{r.turno ?? '—'}</TableCell>
+                  <TableCell>{labelTurnoRemanufacturaProduccion(r.turno)}</TableCell>
                   <TableCell>{r.maquina ?? '—'}</TableCell>
                   <TableCell className="max-w-[220px] truncate" title={r.productoNombre ?? undefined}>
                     {r.productoNombre ?? '—'}
@@ -229,8 +249,8 @@ export function RemanufacturaSectorProduccionView({
                   <TableCell>{r.totalPiezas}</TableCell>
                   <TableCell>{r.numeroPaquetes ?? '—'}</TableCell>
                   <TableCell>{formatNumberChile(parseFloat(r.mts3), 4)}</TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex flex-wrap justify-end gap-2">
+                  <TableCell className="whitespace-nowrap text-right">
+                    <div className="inline-flex flex-nowrap items-center justify-end gap-1.5">
                       <Button
                         type="button"
                         variant="outline"
@@ -253,35 +273,38 @@ export function RemanufacturaSectorProduccionView({
                         <QrCode className="h-4 w-4" />
                         Etiqueta
                       </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-8"
-                        onClick={() => {
-                          setEditing(r)
-                          setIsModalOpen(true)
-                        }}
-                      >
-                        Editar
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 text-destructive"
-                        onClick={async () => {
-                          if (!confirm('¿Eliminar este registro?')) return
-                          try {
-                            await deleteRemanufactura(r.id)
-                            router.refresh()
-                          } catch {
-                            toast.error('No se puede eliminar.')
-                          }
-                        }}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      {canEdit ? (
+                        <>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-8"
+                            onClick={() => {
+                              setEditing(r)
+                              setIsModalOpen(true)
+                            }}
+                          >
+                            Editar
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 text-destructive"
+                            onClick={() =>
+                              void deleteRecord({
+                                title: 'Eliminar registro de producción',
+                                description:
+                                  'Se eliminará este registro y sus datos asociados. Esta acción no se puede deshacer.',
+                                action: () => deleteRemanufactura(r.id),
+                              })
+                            }
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </>
+                      ) : null}
                     </div>
                   </TableCell>
                 </TableRow>
@@ -306,7 +329,6 @@ export function RemanufacturaSectorProduccionView({
             key={editing?.id ?? 'new'}
             sector={sector}
             machines={machines}
-            productos={productos}
             registro={editPayload}
             variant="modal"
             listPath={listPath}
@@ -367,6 +389,13 @@ export function RemanufacturaSectorProduccionView({
           m3={etiquetaOpen.mts3}
         />
       )}
+
+      <TiempoMuertoFormDialog
+        open={tiempoMuertoOpen}
+        onOpenChange={setTiempoMuertoOpen}
+        maquinas={maquinasTiempoMuerto}
+        editing={null}
+      />
     </div>
   )
 }

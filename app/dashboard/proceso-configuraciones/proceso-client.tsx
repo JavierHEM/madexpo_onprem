@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { useDeleteRecord } from '@/hooks/use-delete-record'
 import { deleteProcesoConfiguracion, upsertProcesoConfiguracion } from '@/lib/actions/maestros'
 import { Edit, Plus, Search, Sliders, Trash2 } from 'lucide-react'
 import { ListPageTitle, MasterListCard, masterTableHeaderProps } from '@/components/dashboard/list-page'
@@ -22,6 +23,7 @@ type Row = {
 
 export function ProcesoClient({ initial }: { initial: Row[] }) {
   const router = useRouter()
+  const deleteRecord = useDeleteRecord()
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<Row | null>(null)
   const [proceso, setProceso] = useState('')
@@ -135,11 +137,13 @@ export function ProcesoClient({ initial }: { initial: Row[] }) {
                         variant="ghost"
                         size="sm"
                         className="h-8 w-8 p-0 text-red-600 hover:text-red-800"
-                        onClick={async () => {
-                          if (!confirm('¿Eliminar?')) return
-                          await deleteProcesoConfiguracion(r.id)
-                          router.refresh()
-                        }}
+                        onClick={() =>
+                          void deleteRecord({
+                            title: 'Eliminar configuración',
+                            description: `Se eliminará la configuración "${r.nombre}" del proceso ${r.proceso}.`,
+                            action: () => deleteProcesoConfiguracion(r.id),
+                          })
+                        }
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>

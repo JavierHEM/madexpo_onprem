@@ -7,6 +7,9 @@ declare module 'next-auth' {
       rut: string
       rolNombre: string
       isAdmin: boolean
+      isViewer: boolean
+      canEdit: boolean
+      canAccessVerInventario: boolean
       permisosVistas: string[]
     } & DefaultSession['user']
   }

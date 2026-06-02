@@ -29,6 +29,8 @@ import {
   removeLineaSalidaDraft,
   updateSalidaDraft,
 } from '@/lib/actions/salida-documentos'
+import { useConfirmAction, useDeleteRecord } from '@/hooks/use-delete-record'
+import { getActionErrorMessage } from '@/lib/action-errors'
 import { formatDateTimeCL, nowDateTimeLocalValue, toDateTimeLocalValue } from '@/lib/date'
 import { SALIDA_DOC_ESTADO, SALIDA_TIPO, origenLabel, type SalidaOrigenKey } from '@/lib/salida-constants'
 import { Trash2, Package } from 'lucide-react'
@@ -42,6 +44,7 @@ export type LineaVM = {
 
 export type DocVM = {
   id: string
+  numeroDocumento: string
   fechaHora: string
   cliente: string
   tipoSalida: string
@@ -56,11 +59,15 @@ export type DocVM = {
 export function VentaSalidaDocumento({
   initial,
   isAdmin,
+  canEdit = true,
 }: {
   initial: DocVM
   isAdmin: boolean
+  canEdit?: boolean
 }) {
   const router = useRouter()
+  const deleteRecord = useDeleteRecord()
+  const confirmAction = useConfirmAction()
   const [doc, setDoc] = useState(initial)
   const [fechaHora, setFechaHora] = useState(toDateTimeLocalValue(initial.fechaHora) || nowDateTimeLocalValue())
   const [cliente, setCliente] = useState(initial.cliente)
@@ -74,6 +81,7 @@ export function VentaSalidaDocumento({
   const [err, setErr] = useState<string | null>(null)
 
   const borrador = doc.estado === SALIDA_DOC_ESTADO.borrador
+  const editable = borrador && canEdit
   const confirmada = doc.estado === SALIDA_DOC_ESTADO.confirmada
   const anulada = doc.estado === SALIDA_DOC_ESTADO.anulada
 
@@ -104,7 +112,7 @@ export function VentaSalidaDocumento({
       }))
       router.refresh()
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Error al guardar')
+      setErr(getActionErrorMessage(e, { context: 'save' }))
     } finally {
       setLoading(false)
     }
@@ -118,7 +126,7 @@ export function VentaSalidaDocumento({
       setCodigo('')
       router.refresh()
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Error al agregar')
+      setErr(getActionErrorMessage(e))
     } finally {
       setLoading(false)
     }
@@ -131,63 +139,76 @@ export function VentaSalidaDocumento({
       await removeLineaSalidaDraft(lineaId)
       router.refresh()
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Error')
+      setErr(getActionErrorMessage(e))
     } finally {
       setLoading(false)
     }
   }
 
   async function confirmar() {
-    if (!confirm('¿Confirmar salida? Los paquetes quedarán marcados como salidos del sistema.')) return
     setErr(null)
-    setLoading(true)
-    try {
-      const iso = new Date(fechaHora).toISOString()
-      await updateSalidaDraft({
-        id: doc.id,
-        fechaHora: iso,
-        cliente,
-        tipoSalida,
-        numeroGuia: numeroGuia || undefined,
-        patenteVehiculo: patente || undefined,
-        chofer: chofer || undefined,
-        observaciones: obs || undefined,
-      })
-      await confirmarSalidaDocumento(doc.id)
-      router.refresh()
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Error al confirmar')
-    } finally {
-      setLoading(false)
-    }
+    await confirmAction({
+      title: 'Confirmar salida',
+      description:
+        'Los paquetes de este documento quedarán marcados como salidos del sistema. Revise cliente, guía y líneas antes de continuar.',
+      confirmLabel: 'Confirmar salida',
+      variant: 'warning',
+      successMessage: 'Salida confirmada correctamente.',
+      action: async () => {
+        setLoading(true)
+        try {
+          const iso = new Date(fechaHora).toISOString()
+          await updateSalidaDraft({
+            id: doc.id,
+            fechaHora: iso,
+            cliente,
+            tipoSalida,
+            numeroGuia: numeroGuia || undefined,
+            patenteVehiculo: patente || undefined,
+            chofer: chofer || undefined,
+            observaciones: obs || undefined,
+          })
+          await confirmarSalidaDocumento(doc.id)
+        } finally {
+          setLoading(false)
+        }
+      },
+    })
   }
 
   async function anular() {
-    if (!confirm('¿Anular esta salida confirmada? Solo administradores. Los paquetes volverán a estado activo.')) return
     setErr(null)
-    setLoading(true)
-    try {
-      await anularSalidaDocumento(doc.id)
-      router.refresh()
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Error al anular')
-    } finally {
-      setLoading(false)
-    }
+    await confirmAction({
+      title: 'Anular salida confirmada',
+      description:
+        'Solo administradores. Los paquetes volverán a estado activo y podrán usarse de nuevo en el sistema.',
+      confirmLabel: 'Anular salida',
+      variant: 'destructive',
+      successMessage: 'Salida anulada correctamente.',
+      action: async () => {
+        setLoading(true)
+        try {
+          await anularSalidaDocumento(doc.id)
+        } finally {
+          setLoading(false)
+        }
+      },
+    })
   }
 
-  async function eliminarBorrador() {
-    if (!confirm('¿Eliminar este borrador?')) return
-    setLoading(true)
-    try {
-      await deleteSalidaDraft(doc.id)
-      router.push('/dashboard/ventas-salidas')
-      router.refresh()
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Error')
-    } finally {
-      setLoading(false)
-    }
+  function eliminarBorrador() {
+    void deleteRecord({
+      title: 'Eliminar borrador',
+      description:
+        'Se eliminará este borrador de salida y todas sus líneas. Esta acción no se puede deshacer.',
+      action: async () => {
+        await deleteSalidaDraft(doc.id)
+      },
+      onSuccess: () => {
+        router.push('/dashboard/ventas-salidas')
+        router.refresh()
+      },
+    })
   }
 
   return (
@@ -205,6 +226,7 @@ export function VentaSalidaDocumento({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Registro de salida</h1>
+          <p className="font-mono text-sm text-muted-foreground">{doc.numeroDocumento}</p>
           <p className="text-sm text-muted-foreground">
             Documento de salida de paquetes (no reemplaza al ERP). Estado:{' '}
             <strong className="text-foreground">
@@ -213,7 +235,7 @@ export function VentaSalidaDocumento({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {borrador && (
+          {editable && (
             <>
               <Button type="button" variant="outline" onClick={() => void eliminarBorrador()} disabled={loading}>
                 Eliminar borrador
@@ -245,12 +267,12 @@ export function VentaSalidaDocumento({
               type="datetime-local"
               value={fechaHora}
               onChange={(e) => setFechaHora(e.target.value)}
-              disabled={!borrador}
+              disabled={!editable}
             />
           </div>
           <div className="space-y-2">
             <Label>Tipo de salida</Label>
-            <Select value={tipoSalida} onValueChange={setTipoSalida} disabled={!borrador}>
+            <Select value={tipoSalida} onValueChange={setTipoSalida} disabled={!editable}>
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
@@ -268,28 +290,28 @@ export function VentaSalidaDocumento({
             value={cliente}
             onChange={(e) => setCliente(e.target.value)}
             placeholder="Nombre o razón social"
-            disabled={!borrador}
+            disabled={!editable}
           />
         </div>
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="space-y-2">
             <Label>N° guía (opcional)</Label>
-            <Input value={numeroGuia} onChange={(e) => setNumeroGuia(e.target.value)} disabled={!borrador} />
+            <Input value={numeroGuia} onChange={(e) => setNumeroGuia(e.target.value)} disabled={!editable} />
           </div>
           <div className="space-y-2">
             <Label>Patente (opcional)</Label>
-            <Input value={patente} onChange={(e) => setPatente(e.target.value)} disabled={!borrador} />
+            <Input value={patente} onChange={(e) => setPatente(e.target.value)} disabled={!editable} />
           </div>
           <div className="space-y-2">
             <Label>Chofer (opcional)</Label>
-            <Input value={chofer} onChange={(e) => setChofer(e.target.value)} disabled={!borrador} />
+            <Input value={chofer} onChange={(e) => setChofer(e.target.value)} disabled={!editable} />
           </div>
         </div>
         <div className="space-y-2">
           <Label>Observaciones</Label>
-          <Input value={obs} onChange={(e) => setObs(e.target.value)} disabled={!borrador} />
+          <Input value={obs} onChange={(e) => setObs(e.target.value)} disabled={!editable} />
         </div>
-        {borrador && (
+        {editable && (
           <Button type="button" variant="secondary" onClick={() => void guardarCabecera()} disabled={loading}>
             Guardar encabezado
           </Button>
@@ -302,7 +324,7 @@ export function VentaSalidaDocumento({
           <h2 className="text-lg font-semibold">Paquetes</h2>
         </div>
 
-        {borrador && (
+        {editable && (
           <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end">
             <div className="flex-1 space-y-2">
               <Label>Código QR o etiqueta</Label>
@@ -330,14 +352,14 @@ export function VentaSalidaDocumento({
               <TableHead>Origen</TableHead>
               <TableHead>Código</TableHead>
               <TableHead>Etiqueta</TableHead>
-              {borrador && <TableHead className="w-24" />}
+              {editable && <TableHead className="w-24" />}
             </TableRow>
           </TableHeader>
           <TableBody>
             {doc.lineas.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={borrador ? 4 : 3} className="text-muted-foreground">
-                  Sin líneas. {borrador && 'Agregue paquetes por QR o código.'}
+                <TableCell colSpan={editable ? 4 : 3} className="text-muted-foreground">
+                  Sin líneas. {editable && 'Agregue paquetes por QR o código.'}
                 </TableCell>
               </TableRow>
             ) : (
@@ -346,7 +368,7 @@ export function VentaSalidaDocumento({
                   <TableCell className="text-sm">{origenLabel(ln.origenPaquete as SalidaOrigenKey)}</TableCell>
                   <TableCell className="font-mono text-xs">{ln.codigoQr}</TableCell>
                   <TableCell className="max-w-xs truncate text-sm">{ln.etiqueta}</TableCell>
-                  {borrador && (
+                  {editable && (
                     <TableCell>
                       <Button
                         type="button"

@@ -5,7 +5,8 @@ import { getRemanufacturaProduccionKPIs } from '@/lib/server/remanufactura-kpis'
 import { whereRemanufacturaProduccionSector } from '@/lib/server/remanufactura-queries'
 import { mapRemanufacturaProduccionRows } from '@/lib/remanufactura-map-rows'
 import {
-  filterMaquinasByRemanufacturaSector,
+  filterMaquinasForRemanufactura,
+  remanufacturaMachineEmptyHint,
   REMANUFACTURA_SECTOR1_DESC,
   REMANUFACTURA_SECTOR2_DESC,
 } from '@/lib/remanufactura-sectors'
@@ -21,13 +22,9 @@ export default async function RemanufacturaSectorProduccionPage({
   if (sn !== 1 && sn !== 2) notFound()
   const sector = sn as 1 | 2
 
-  const [kpis, machinesRaw, productosRaw, produccionesRaw] = await Promise.all([
+  const [kpis, machinesRaw, produccionesRaw] = await Promise.all([
     getRemanufacturaProduccionKPIs(sector),
     prisma.maquina.findMany({ orderBy: { nombre: 'asc' } }),
-    prisma.producto.findMany({
-      orderBy: { nombre: 'asc' },
-      include: { subcategoria: true },
-    }),
     prisma.remanufactura.findMany({
       where: whereRemanufacturaProduccionSector(sector),
       orderBy: { fecha: 'desc' },
@@ -40,7 +37,7 @@ export default async function RemanufacturaSectorProduccionPage({
     }),
   ])
 
-  const machineOpts = filterMaquinasByRemanufacturaSector(
+  const machineOpts = filterMaquinasForRemanufactura(
     toPlain(machinesRaw).map(
       (m: { id: string; nombre: string; sector?: string | null; codigo?: string | null }) => ({
         id: String(m.id),
@@ -52,22 +49,6 @@ export default async function RemanufacturaSectorProduccionPage({
     sector
   )
 
-  const productoOpts = toPlain(productosRaw).map(
-    (p: {
-      id: string
-      nombre: string
-      mts3: string
-      piezasPorPaquete?: number | null
-      subcategoria: { nombre: string } | null
-    }) => ({
-      id: String(p.id),
-      nombre: p.nombre,
-      mts3: String(p.mts3),
-      piezasPorPaquete: p.piezasPorPaquete ?? null,
-      subcategoriaNombre: p.subcategoria?.nombre ?? null,
-    })
-  )
-
   const pRows = mapRemanufacturaProduccionRows(
     toPlain(produccionesRaw) as Parameters<typeof mapRemanufacturaProduccionRows>[0]
   )
@@ -75,12 +56,7 @@ export default async function RemanufacturaSectorProduccionPage({
   const title = sector === 1 ? 'Sector 1 — Producción' : 'Sector 2 — Producción'
   const desc = sector === 1 ? REMANUFACTURA_SECTOR1_DESC : REMANUFACTURA_SECTOR2_DESC
   const listPath = `/dashboard/remanufacturas/sector/${sector}/produccion`
-  const machineHint =
-    machineOpts.length === 0
-      ? sector === 1
-        ? 'No hay máquinas que coincidan con el listado del sector 1. Revise Maestros → Máquinas.'
-        : 'No hay máquinas que coincidan con el listado del sector 2. Revise Maestros → Máquinas.'
-      : null
+  const machineHint = machineOpts.length === 0 ? remanufacturaMachineEmptyHint(sector) : null
 
   return (
     <div className="space-y-6">
@@ -112,7 +88,6 @@ export default async function RemanufacturaSectorProduccionPage({
         sector={sector}
         producciones={pRows}
         machines={machineOpts}
-        productos={productoOpts}
         listPath={listPath}
       />
     </div>

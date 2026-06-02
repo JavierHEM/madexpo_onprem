@@ -1,15 +1,14 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { useDeleteRecord } from '@/hooks/use-delete-record'
 import { deleteTiempoMuerto } from '@/lib/actions/tiempos-muertos'
 import { formatDateTimeCL } from '@/lib/date'
 import { formatNumberChile } from '@/lib/format'
 import { Edit, Plus, Search, Timer, Trash2 } from 'lucide-react'
-import { toast } from 'sonner'
 import { ListPageTitle, MasterListCard, masterTableHeaderProps } from '@/components/dashboard/list-page'
 import {
   TiempoMuertoFormDialog,
@@ -49,7 +48,7 @@ export function TiemposMuertosClient({
   initial: Row[]
   maquinas: MaquinaOpt[]
 }) {
-  const router = useRouter()
+  const deleteRecord = useDeleteRecord()
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<TiempoMuertoEditRow | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
@@ -82,14 +81,12 @@ export function TiemposMuertosClient({
     setOpen(true)
   }
 
-  async function onDel(r: Row) {
-    if (!confirm('¿Eliminar este registro de tiempo muerto?')) return
-    try {
-      await deleteTiempoMuerto(r.id)
-      router.refresh()
-    } catch {
-      toast.error('No se pudo eliminar.')
-    }
+  function onDel(r: Row) {
+    void deleteRecord({
+      title: 'Eliminar tiempo muerto',
+      description: 'Se eliminará este registro de parada o tiempo muerto. Esta acción no se puede deshacer.',
+      action: () => deleteTiempoMuerto(r.id),
+    })
   }
 
   return (

@@ -24,6 +24,8 @@ import { ProduccionForm } from '../produccion-form'
 import { formatDateCL, formatEtiquetaProduccionTimestamp, getLocalDateISO } from '@/lib/date'
 import { formatNumberChile, labelTurnoAserraderoProduccion } from '@/lib/format'
 import { disableAserrioPaquete } from '@/lib/actions/aserrio'
+import { filterMaquinasByModulo } from '@/lib/maquina-sectores'
+import { useConfirmAction } from '@/hooks/use-delete-record'
 import { useRouter } from 'next/navigation'
 import { Clock, Download, Eye, Plus, QrCode, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -56,13 +58,6 @@ export type ProduccionRow = {
 }
 
 type M = { id: string; nombre: string; sector: string | null; codigo: string | null }
-type P = {
-  id: string
-  nombre: string
-  mts3: string
-  piezasPorPaquete: number | null
-  subcategoriaNombre: string | null
-}
 
 function filterByDates(rows: ProduccionRow[], desde: string, hasta: string) {
   return rows.filter((r) => {
@@ -82,13 +77,12 @@ function filterByProduct(rows: ProduccionRow[], q: string) {
 export function AserrioProduccionView({
   producciones,
   machines,
-  productos,
 }: {
   producciones: ProduccionRow[]
   machines: M[]
-  productos: P[]
 }) {
   const router = useRouter()
+  const confirmAction = useConfirmAction()
   const [fechaDesde, setFechaDesde] = useState('')
   const [fechaHasta, setFechaHasta] = useState(getLocalDateISO())
   const [productoQ, setProductoQ] = useState('')
@@ -102,6 +96,15 @@ export function AserrioProduccionView({
     const byDate = filterByDates(producciones, fechaDesde, fechaHasta)
     return filterByProduct(byDate, productoQ)
   }, [producciones, fechaDesde, fechaHasta, productoQ])
+
+  const maquinasTiempoMuerto = useMemo(
+    () =>
+      filterMaquinasByModulo(machines, 'aserradero').map((m) => ({
+        id: m.id,
+        nombre: m.nombre,
+      })),
+    [machines]
+  )
 
   function exportExcel() {
     if (filtered.length === 0) {
@@ -128,23 +131,26 @@ export function AserrioProduccionView({
 
   async function onDeshabilitarPaquete(reg: ProduccionRow) {
     if (!reg.paqueteId) return
-    if (
-      !confirm(
-        '¿Deshabilitar este QR? Dejará de ser válido en el sistema (como al pegar una etiqueta nueva). No se borra el historial del registro. La misma regla aplica a paquetes originados en cualquier sector.'
-      )
-    ) {
-      return
-    }
-    setEtiquetaLoading(true)
-    try {
-      await disableAserrioPaquete(reg.paqueteId)
-      setEtiquetaOpen(null)
-      router.refresh()
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'No se pudo deshabilitar el paquete')
-    } finally {
-      setEtiquetaLoading(false)
-    }
+    await confirmAction({
+      title: 'Deshabilitar código QR',
+      description:
+        'El QR dejará de ser válido en el sistema (como al pegar una etiqueta nueva). No se borra el historial del registro. La misma regla aplica a paquetes de cualquier sector.',
+      confirmLabel: 'Deshabilitar QR',
+      variant: 'warning',
+      successMessage: 'Paquete deshabilitado correctamente.',
+      onSuccess: () => {
+        setEtiquetaOpen(null)
+        router.refresh()
+      },
+      action: async () => {
+        setEtiquetaLoading(true)
+        try {
+          await disableAserrioPaquete(reg.paqueteId!)
+        } finally {
+          setEtiquetaLoading(false)
+        }
+      },
+    })
   }
 
   return (
@@ -337,7 +343,6 @@ export function AserrioProduccionView({
           </DialogHeader>
           <ProduccionForm
             machines={machines}
-            productos={productos}
             variant="modal"
             onSaved={() => {
               setIsModalOpen(false)
@@ -437,7 +442,7 @@ export function AserrioProduccionView({
       <TiempoMuertoFormDialog
         open={tiempoMuertoOpen}
         onOpenChange={setTiempoMuertoOpen}
-        maquinas={machines.map((m) => ({ id: m.id, nombre: m.nombre }))}
+        maquinas={maquinasTiempoMuerto}
         editing={null}
       />
     </div>

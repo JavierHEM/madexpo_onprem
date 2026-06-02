@@ -2,8 +2,18 @@ import { prisma } from '@/lib/prisma'
 import { getLocalDateISO } from '@/lib/date'
 import { SALIDA_DOC_ESTADO } from '@/lib/salida-constants'
 
-/** KPIs del listado de documentos de salida. */
-export async function getSalidasScorecard() {
+export type SalidasScorecardGlobal = {
+  borradores: number
+  confirmadas: number
+  anuladas: number
+  docsConfirmadosHoy: number
+  paquetesLineasHoy: number
+  docsConfirmadosMes: number
+  paquetesLineasMes: number
+}
+
+/** KPIs globales del módulo de salidas (hoy / mes / totales). */
+export async function getSalidasScorecard(): Promise<SalidasScorecardGlobal> {
   const todayStr = getLocalDateISO()
   const dayStart = new Date(`${todayStr}T00:00:00`)
   const dayEnd = new Date(`${todayStr}T23:59:59.999`)

@@ -7,15 +7,16 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { useDeleteRecord } from '@/hooks/use-delete-record'
 import { deleteCentroCosto, upsertCentroCosto } from '@/lib/actions/maestros'
 import { Edit, Plus, Search, Trash2, Wallet } from 'lucide-react'
 import { ListPageTitle, MasterListCard, masterTableHeaderProps } from '@/components/dashboard/list-page'
-import { toast } from 'sonner'
 
 type Row = { id: string; codigo: string; nombre: string; correlativoInicio: number }
 
 export function CentrosClient({ initial }: { initial: Row[] }) {
   const router = useRouter()
+  const deleteRecord = useDeleteRecord()
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<Row | null>(null)
   const [codigo, setCodigo] = useState('')
@@ -114,15 +115,13 @@ export function CentrosClient({ initial }: { initial: Row[] }) {
                         variant="ghost"
                         size="sm"
                         className="h-8 w-8 p-0 text-red-600 hover:text-red-800"
-                        onClick={async () => {
-                          if (!confirm('¿Eliminar?')) return
-                          try {
-                            await deleteCentroCosto(r.id)
-                            router.refresh()
-                          } catch {
-                            toast.error('Hay productos asociados.')
-                          }
-                        }}
+                        onClick={() =>
+                          void deleteRecord({
+                            title: 'Eliminar centro de costo',
+                            description: `Se eliminará "${r.codigo} — ${r.nombre}". Si hay productos asociados, no podrá eliminarse.`,
+                            action: () => deleteCentroCosto(r.id),
+                          })
+                        }
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>

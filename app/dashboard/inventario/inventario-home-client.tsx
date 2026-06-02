@@ -12,7 +12,13 @@ export type SectorHome = {
   subsectores: { id: string; nombre: string }[]
 }
 
-export function InventarioHomeClient({ sectors }: { sectors: SectorHome[] }) {
+export function InventarioHomeClient({
+  sectors,
+  canEdit,
+}: {
+  sectors: SectorHome[]
+  canEdit: boolean
+}) {
   const [sectorId, setSectorId] = useState<string | null>(null)
 
   const sector = sectorId ? sectors.find((s) => s.id === sectorId) : null
@@ -36,14 +42,25 @@ export function InventarioHomeClient({ sectors }: { sectors: SectorHome[] }) {
       {!sectorId ? (
         <>
           <p className="text-sm text-muted-foreground">
-            Elija el <strong className="text-foreground">sector</strong> donde se realiza la toma.
+            {canEdit
+              ? (
+                  <>
+                    Elija el <strong className="text-foreground">sector</strong> donde se realiza la toma.
+                  </>
+                )
+              : (
+                  <>
+                    Vista de sectores configurados. La toma de inventario requiere permiso de edición.
+                  </>
+                )}
           </p>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {sectors.map((s) => (
               <button
                 key={s.id}
                 type="button"
-                onClick={() => setSectorId(s.id)}
+                disabled={!canEdit}
+                onClick={() => canEdit && setSectorId(s.id)}
                 className={cn(
                   'flex min-h-[100px] flex-col items-start justify-center rounded-xl border-2 border-border bg-card p-5 text-left shadow-sm transition-colors',
                   'hover:border-primary/50 hover:bg-accent/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
@@ -60,7 +77,7 @@ export function InventarioHomeClient({ sectors }: { sectors: SectorHome[] }) {
             ))}
           </div>
         </>
-      ) : (
+      ) : canEdit ? (
         <>
           <div className="flex flex-wrap items-center gap-2">
             <Button type="button" variant="ghost" size="sm" className="-ml-2 gap-1" onClick={() => setSectorId(null)}>
@@ -97,7 +114,7 @@ export function InventarioHomeClient({ sectors }: { sectors: SectorHome[] }) {
             </div>
           )}
         </>
-      )}
+      ) : null}
     </div>
   )
 }

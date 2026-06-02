@@ -1,5 +1,10 @@
 'use client'
 
+import {
+  filterMaquinasByModulo,
+  maquinaSectorEmptyHint,
+  maquinaSectorForModulo,
+} from '@/lib/maquina-sectores'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
@@ -59,14 +64,14 @@ export function ReaserrioConsumoForm({
   const [lookupLoading, setLookupLoading] = useState(false)
   const [scanOpen, setScanOpen] = useState(false)
 
-  const sectorAserradero = useMemo(() => {
-    const f = machines.filter((m) => (m.sector || '').toUpperCase().includes('ASERR'))
-    return f.length ? f : machines
-  }, [machines])
+  const maquinasSector = useMemo(
+    () => filterMaquinasByModulo(machines, 'reaserrio', registro?.maquinaId),
+    [machines, registro?.maquinaId]
+  )
 
   useEffect(() => {
     if (!registro) {
-      setMaquinaId(sectorAserradero[0]?.id || machines[0]?.id || '')
+      setMaquinaId(maquinasSector[0]?.id || '')
       setFecha(getLocalDateISO())
       setObs('')
       setLineas([])
@@ -76,7 +81,7 @@ export function ReaserrioConsumoForm({
     setMaquinaId(registro.maquinaId)
     setObs(registro.observaciones || '')
     setLineas(registro.lineas)
-  }, [registro, machines, sectorAserradero])
+  }, [registro, machines, maquinasSector])
 
   const agregarDesdeCodigo = useCallback(
     async (raw: string) => {
@@ -153,13 +158,22 @@ export function ReaserrioConsumoForm({
               onChange={(e) => setMaquinaId(e.target.value)}
               required
             >
-              {sectorAserradero.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.nombre}
-                  {m.codigo ? ` (${m.codigo})` : ''}
+              {maquinasSector.length === 0 ? (
+                <option value="" disabled>
+                  {maquinaSectorEmptyHint(maquinaSectorForModulo('reaserrio'))}
                 </option>
-              ))}
+              ) : (
+                maquinasSector.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.nombre}
+                    {m.codigo ? ` (${m.codigo})` : ''}
+                  </option>
+                ))
+              )}
             </select>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Solo máquinas con sector «{maquinaSectorForModulo('reaserrio')}» en Maestros → Máquinas
+            </p>
           </div>
         </div>
         <div>

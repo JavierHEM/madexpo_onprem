@@ -18,12 +18,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { TiempoMuertoFormDialog } from '@/components/tiempos-muertos/tiempo-muerto-form-dialog'
 import { ReaserrioConsumoForm } from './reaserrio-consumo-form'
 import { formatDateCL, getLocalDateISO } from '@/lib/date'
 import { formatNumberChile } from '@/lib/format'
 import { deleteReaserrio } from '@/lib/actions/reaserrio'
+import { filterMaquinasByModulo } from '@/lib/maquina-sectores'
+import { useDeleteRecord } from '@/hooks/use-delete-record'
 import { useRouter } from 'next/navigation'
-import { Download, Plus } from 'lucide-react'
+import { Clock, Download, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 
 export type ReaserrioConsumoRow = {
@@ -59,22 +62,33 @@ export function ReaserrioConsumoView({
   registros: ReaserrioConsumoRow[]
 }) {
   const router = useRouter()
+  const deleteRecord = useDeleteRecord()
   const [fechaDesde, setFechaDesde] = useState('')
   const [fechaHasta, setFechaHasta] = useState(getLocalDateISO())
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editing, setEditing] = useState<ReaserrioConsumoRow | null>(null)
   const [viewing, setViewing] = useState<ReaserrioConsumoRow | null>(null)
+  const [tiempoMuertoOpen, setTiempoMuertoOpen] = useState(false)
 
   const filtered = useMemo(
     () => filterByDates(registros, fechaDesde, fechaHasta),
     [registros, fechaDesde, fechaHasta]
   )
 
+  const maquinasTiempoMuerto = useMemo(
+    () =>
+      filterMaquinasByModulo(machines, 'reaserrio').map((m) => ({
+        id: m.id,
+        nombre: m.nombre,
+      })),
+    [machines]
+  )
+
   const editPayload = editing
     ? {
         id: editing.id,
         fecha: editing.fecha,
-        maquinaId: editing.maquinaId || machines[0]?.id || '',
+        maquinaId: editing.maquinaId,
         observaciones: editing.observaciones,
         paqueteIds: editing.entradas.map((e) => e.aserrioPaqueteId),
         lineas: editing.entradas.map((e) => ({
@@ -125,6 +139,16 @@ export function ReaserrioConsumoView({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <h2 className="text-lg font-semibold text-foreground">Historial de consumo (paquetes aserradero)</h2>
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setTiempoMuertoOpen(true)}
+            className="border-border"
+            title="Registrar parada o tiempo muerto (mismo formulario que en Maestros)"
+          >
+            <Clock className="mr-2 h-4 w-4" />
+            Tiempos muertos
+          </Button>
           <Button type="button" variant="outline" onClick={exportExcel}>
             <Download className="mr-2 h-4 w-4" />
             Exportar Excel
@@ -245,15 +269,14 @@ export function ReaserrioConsumoView({
                         variant="ghost"
                         size="sm"
                         className="h-7 text-destructive hover:text-destructive"
-                        onClick={async () => {
-                          if (!confirm('¿Eliminar este registro?')) return
-                          try {
-                            await deleteReaserrio(reg.id)
-                            router.refresh()
-                          } catch {
-                            toast.error('No se puede eliminar.')
-                          }
-                        }}
+                        onClick={() =>
+                          void deleteRecord({
+                            title: 'Eliminar registro de consumo',
+                            description:
+                              'Se eliminará este registro y sus datos asociados. Esta acción no se puede deshacer.',
+                            action: () => deleteReaserrio(reg.id),
+                          })
+                        }
                       >
                         Eliminar
                       </Button>
@@ -267,41 +290,105 @@ export function ReaserrioConsumoView({
       </div>
 
       <Dialog open={!!viewing} onOpenChange={(o) => !o && setViewing(null)}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>
-              Detalle consumo re-aserrío
-              {viewing ? ` — ${formatDateCL(viewing.fecha)}` : ''}
-            </DialogTitle>
+        <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
+          <DialogHeader className="shrink-0 border-b px-6 py-4">
+            <DialogTitle>Detalle de consumo — re-aserrío</DialogTitle>
+            {viewing && (
+              <p className="text-sm text-muted-foreground">
+                Registro del {formatDateCL(viewing.fecha)}
+                {viewing.maquinaNombre ? ` · ${viewing.maquinaNombre}` : ''}
+              </p>
+            )}
           </DialogHeader>
           {viewing && (
-            <div className="space-y-3">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Código</TableHead>
-                    <TableHead className="text-right">Piezas</TableHead>
-                    <TableHead className="text-right">M³</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {viewing.entradas.map((e) => (
-                    <TableRow key={`${viewing.id}-${e.aserrioPaqueteId}`}>
-                      <TableCell>
-                        <span className="font-mono text-xs">{e.paquete.codigoQr}</span>
-                        <br />
-                        <span className="text-sm text-muted-foreground">{e.paquete.etiqueta}</span>
-                      </TableCell>
-                      <TableCell className="text-right">{e.cantidad}</TableCell>
-                      <TableCell className="text-right">{formatNumberChile(parseFloat(e.mts3), 4)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+            <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-4">
+              <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-lg border bg-muted/30 px-3 py-2.5">
+                  <dt className="text-xs font-medium text-muted-foreground">Fecha</dt>
+                  <dd className="mt-0.5 text-sm font-medium">{formatDateCL(viewing.fecha)}</dd>
+                </div>
+                <div className="rounded-lg border bg-muted/30 px-3 py-2.5">
+                  <dt className="text-xs font-medium text-muted-foreground">Máquina</dt>
+                  <dd className="mt-0.5 text-sm font-medium">{viewing.maquinaNombre ?? '—'}</dd>
+                </div>
+                <div className="rounded-lg border bg-muted/30 px-3 py-2.5">
+                  <dt className="text-xs font-medium text-muted-foreground">Total piezas</dt>
+                  <dd className="mt-0.5 text-sm font-medium tabular-nums">{viewing.totalPiezas}</dd>
+                </div>
+                <div className="rounded-lg border bg-muted/30 px-3 py-2.5">
+                  <dt className="text-xs font-medium text-muted-foreground">Total m³</dt>
+                  <dd className="mt-0.5 text-sm font-medium tabular-nums">
+                    {formatNumberChile(parseFloat(viewing.mts3), 4)}
+                  </dd>
+                </div>
+              </dl>
+
+              {viewing.observaciones?.trim() ? (
+                <div className="rounded-lg border border-dashed px-3 py-2.5">
+                  <p className="text-xs font-medium text-muted-foreground">Observaciones</p>
+                  <p className="mt-1 whitespace-pre-wrap text-sm">{viewing.observaciones.trim()}</p>
+                </div>
+              ) : null}
+
+              <div className="space-y-2">
+                <div className="flex items-baseline justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-foreground">
+                    Paquetes de aserradero ({viewing.entradas.length})
+                  </h3>
+                </div>
+                <div className="dashboard-table-shell overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="dashboard-table-header-row hover:bg-transparent">
+                        <TableHead className="w-10 text-center font-semibold text-foreground">#</TableHead>
+                        <TableHead className="min-w-[140px] font-semibold text-foreground">Código QR</TableHead>
+                        <TableHead className="min-w-[200px] font-semibold text-foreground">Etiqueta</TableHead>
+                        <TableHead className="w-24 text-right font-semibold text-foreground">Piezas</TableHead>
+                        <TableHead className="w-28 text-right font-semibold text-foreground">m³</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {viewing.entradas.map((e, i) => (
+                        <TableRow key={`${viewing.id}-${e.aserrioPaqueteId}`}>
+                          <TableCell className="text-center text-muted-foreground tabular-nums">
+                            {i + 1}
+                          </TableCell>
+                          <TableCell className="font-mono text-xs leading-relaxed">{e.paquete.codigoQr}</TableCell>
+                          <TableCell className="max-w-[280px] text-sm leading-snug text-muted-foreground">
+                            <span className="line-clamp-3 break-words" title={e.paquete.etiqueta}>
+                              {e.paquete.etiqueta}
+                            </span>
+                          </TableCell>
+                          <TableCell className="text-right tabular-nums">{e.cantidad}</TableCell>
+                          <TableCell className="text-right tabular-nums">
+                            {formatNumberChile(parseFloat(e.mts3), 4)}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                      <TableRow className="border-t-2 bg-muted/40 font-medium hover:bg-muted/40">
+                        <TableCell colSpan={3} className="text-right text-sm">
+                          Totales
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">{viewing.totalPiezas}</TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {formatNumberChile(parseFloat(viewing.mts3), 4)}
+                        </TableCell>
+                      </TableRow>
+                    </TableBody>
+                  </Table>
+                </div>
+              </div>
             </div>
           )}
         </DialogContent>
       </Dialog>
+
+      <TiempoMuertoFormDialog
+        open={tiempoMuertoOpen}
+        onOpenChange={setTiempoMuertoOpen}
+        maquinas={maquinasTiempoMuerto}
+        editing={null}
+      />
     </div>
   )
 }

@@ -3,7 +3,6 @@ import { notFound } from 'next/navigation'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { toPlain } from '@/lib/json'
 import { Button } from '@/components/ui/button'
 import { InventarioTomaClient } from './inventario-toma-client'
 
@@ -20,12 +19,11 @@ export default async function InventarioTomaPage({ params }: { params: Promise<P
     notFound()
   }
 
-  const [sub, productosRaw, session] = await Promise.all([
+  const [sub, session] = await Promise.all([
     prisma.inventarioSubsector.findUnique({
       where: { id: subPk },
       include: { sector: true },
     }),
-    prisma.producto.findMany({ orderBy: { nombre: 'asc' } }),
     getServerSession(authOptions),
   ])
 
@@ -33,12 +31,15 @@ export default async function InventarioTomaPage({ params }: { params: Promise<P
     notFound()
   }
 
-  const productos = toPlain(productosRaw).map((p: { id: string; nombre: string }) => ({
-    id: String(p.id),
-    nombre: p.nombre,
-  }))
-
-  const defaultResponsable = session?.user?.name?.trim() || ''
+  let nombreUsuario = session?.user?.name?.trim() || ''
+  if (session?.user?.id) {
+    const usuario = await prisma.usuario.findUnique({
+      where: { id: session.user.id },
+      select: { nombre: true, email: true },
+    })
+    if (usuario?.nombre?.trim()) nombreUsuario = usuario.nombre.trim()
+    else if (!nombreUsuario && usuario?.email?.trim()) nombreUsuario = usuario.email.trim()
+  }
 
   return (
     <div className="space-y-6">
@@ -66,8 +67,7 @@ export default async function InventarioTomaPage({ params }: { params: Promise<P
       <InventarioTomaClient
         sectorId={String(sub.sector.id)}
         subsectorId={String(sub.id)}
-        productos={productos}
-        defaultResponsable={defaultResponsable}
+        responsableNombre={nombreUsuario}
       />
     </div>
   )

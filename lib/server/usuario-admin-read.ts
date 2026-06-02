@@ -59,3 +59,35 @@ export async function getUsuarioForEdit(id: string) {
     permisosVistas: row.permisos_vistas ?? [],
   }
 }
+
+export async function getUsuarioForView(id: string) {
+  const rows = await prisma.$queryRaw<
+    Array<{
+      id: string
+      nombre: string
+      rut: string | null
+      activo: boolean
+      permisos_vistas: string[] | null
+      rol_nombre: string | null
+    }>
+  >(
+    Prisma.sql`
+      SELECT u.id, u.nombre, u.rut, u.activo, u.permisos_vistas,
+             r.nombre AS rol_nombre
+      FROM usuarios u
+      LEFT JOIN roles r ON r.id = u.rol_id
+      WHERE u.id = ${id}::uuid
+      LIMIT 1
+    `
+  )
+  const row = rows[0]
+  if (!row) return null
+  return {
+    id: row.id,
+    nombre: row.nombre,
+    rut: row.rut,
+    activo: row.activo,
+    permisosVistas: row.permisos_vistas ?? [],
+    rolNombre: row.rol_nombre,
+  }
+}

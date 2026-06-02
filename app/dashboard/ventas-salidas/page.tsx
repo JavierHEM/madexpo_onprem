@@ -1,33 +1,35 @@
 import Link from 'next/link'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
-import { prisma } from '@/lib/prisma'
 import { getSalidasScorecard } from '@/lib/server/salidas-scorecard'
-import { KpiScorecardStrip } from '@/components/kpi/kpi-scorecard-strip'
-import { Button } from '@/components/ui/button'
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
-import { formatDateTimeCL } from '@/lib/date'
-import { SALIDA_DOC_ESTADO } from '@/lib/salida-constants'
+  getSalidasListKpis,
+  listSalidaDocumentos,
+  salidasListKpisFromRows,
+} from '@/lib/server/salidas-list'
+import { SalidasListView } from '@/components/ventas-salidas/salidas-list-view'
+import { Button } from '@/components/ui/button'
 
-export default async function VentasSalidasListPage() {
+type SearchParams = { desde?: string; hasta?: string }
+
+export default async function VentasSalidasListPage({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParams>
+}) {
   const session = await getServerSession(authOptions)
-  const [docs, kpi] = await Promise.all([
-    prisma.salidaDocumento.findMany({
-      orderBy: { updatedAt: 'desc' },
-      take: 100,
-      include: {
-        _count: { select: { lineas: true } },
-      },
-    }),
+  const { desde, hasta } = await searchParams
+  const desdeVal = desde?.trim() || undefined
+  const hastaVal = hasta?.trim() || undefined
+
+  const [rows, globalKpi] = await Promise.all([
+    listSalidaDocumentos(desdeVal, hastaVal),
     getSalidasScorecard(),
   ])
+  const listKpis =
+    desdeVal || hastaVal
+      ? await getSalidasListKpis(desdeVal, hastaVal)
+      : salidasListKpisFromRows(rows)
 
   return (
     <div className="space-y-6">
@@ -46,104 +48,21 @@ export default async function VentasSalidasListPage() {
           <Button variant="outline" asChild>
             <Link href="/dashboard/inventario">Inventario</Link>
           </Button>
-          <Button asChild>
-            <Link href="/dashboard/ventas-salidas/nuevo">Nuevo documento</Link>
-          </Button>
+          {session?.user?.canEdit ? (
+            <Button asChild>
+              <Link href="/dashboard/ventas-salidas/nuevo">Nuevo documento</Link>
+            </Button>
+          ) : null}
         </div>
       </div>
 
-      <div className="space-y-2">
-        <h2 className="text-sm font-semibold text-muted-foreground">Indicadores</h2>
-        <KpiScorecardStrip
-          items={[
-            {
-              label: 'Borradores',
-              value: String(kpi.borradores),
-              hint: 'Documentos pendientes de confirmar',
-            },
-            {
-              label: 'Confirmadas',
-              value: String(kpi.confirmadas),
-              hint: 'Total histórico',
-              variant: 'primary',
-            },
-            {
-              label: 'Anuladas',
-              value: String(kpi.anuladas),
-              variant: 'muted',
-            },
-            {
-              label: 'Hoy · documentos',
-              value: String(kpi.docsConfirmadosHoy),
-              hint: 'Salidas confirmadas hoy',
-            },
-            {
-              label: 'Hoy · paquetes',
-              value: String(kpi.paquetesLineasHoy),
-              hint: 'Líneas en documentos confirmados hoy',
-              variant: 'primary',
-            },
-            {
-              label: 'Mes · paquetes',
-              value: String(kpi.paquetesLineasMes),
-              hint: `${kpi.docsConfirmadosMes} documentos confirmados en el mes`,
-            },
-          ]}
-        />
-      </div>
-
-      <div className="rounded-xl border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Fecha / hora</TableHead>
-              <TableHead>Cliente</TableHead>
-              <TableHead>Tipo</TableHead>
-              <TableHead>Estado</TableHead>
-              <TableHead className="text-right">Líneas</TableHead>
-              <TableHead />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {docs.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={6} className="text-muted-foreground">
-                  No hay documentos. Cree un borrador para comenzar.
-                </TableCell>
-              </TableRow>
-            ) : (
-              docs.map((d) => (
-                <TableRow key={d.id.toString()}>
-                  <TableCell className="whitespace-nowrap text-sm">
-                    {formatDateTimeCL(d.fechaHora)}
-                  </TableCell>
-                  <TableCell className="max-w-[200px] truncate">{d.cliente || '—'}</TableCell>
-                  <TableCell>{d.tipoSalida}</TableCell>
-                  <TableCell>
-                    <span
-                      className={
-                        d.estado === SALIDA_DOC_ESTADO.confirmada
-                          ? 'font-medium text-primary'
-                          : d.estado === SALIDA_DOC_ESTADO.borrador
-                            ? 'text-foreground'
-                            : 'text-muted-foreground'
-                      }
-                    >
-                      {d.estado}
-                    </span>
-                  </TableCell>
-                  <TableCell className="text-right">{d._count.lineas}</TableCell>
-                  <TableCell className="text-right">
-                    <Button variant="outline" size="sm" asChild>
-                      <Link href={`/dashboard/ventas-salidas/${d.id.toString()}`}>Abrir</Link>
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </div>
+      <SalidasListView
+        rows={rows}
+        listKpis={listKpis}
+        globalKpi={globalKpi}
+        initialDesde={desdeVal ?? ''}
+        initialHasta={hastaVal ?? ''}
+      />
     </div>
   )
 }

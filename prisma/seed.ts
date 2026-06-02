@@ -27,6 +27,26 @@ async function main() {
     update: { activo: true },
   })
 
+  await prisma.rol.upsert({
+    where: { nombre: 'viewer' },
+    create: {
+      nombre: 'viewer',
+      descripcion: 'Acceso completo en modo solo lectura (sin maestros ni edición)',
+      activo: true,
+    },
+    update: { activo: true, descripcion: 'Acceso completo en modo solo lectura (sin maestros ni edición)' },
+  })
+
+  await prisma.rol.upsert({
+    where: { nombre: 'operator' },
+    create: {
+      nombre: 'operator',
+      descripcion: 'Acceso parcial según permisos de vista asignados',
+      activo: true,
+    },
+    update: { activo: true, descripcion: 'Acceso parcial según permisos de vista asignados' },
+  })
+
   await prisma.usuario.upsert({
     where: { rut: normalized },
     create: {
@@ -41,7 +61,7 @@ async function main() {
     },
   })
 
-  console.log('Usuario administrador listo (rol admin). RUT:', normalized)
+  console.log('Roles listos: admin, viewer, operator. Usuario admin RUT:', normalized)
 }
 
 main()

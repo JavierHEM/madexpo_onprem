@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
-import * as XLSX from 'xlsx'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -13,38 +12,14 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { RecepcionInformeDialog } from '@/components/recepcion/recepcion-informe-dialog'
 import { formatDateCL, getLocalDateISO } from '@/lib/date'
 import { formatNumberChile } from '@/lib/format'
-import { ClipboardList, Download, Eye, Pencil, Plus, Search } from 'lucide-react'
+import { exportRecepcionesExcel } from '@/lib/recepcion-export'
+import type { RecepcionRow } from '@/lib/recepcion-types'
+import { Download, FileText, Pencil, Plus, Search } from 'lucide-react'
 import { RecepcionDeleteButton } from './recepcion-delete-button'
 import { toast } from 'sonner'
-
-export type RecepcionDetalleRow = {
-  medida: string
-  cantidad: number
-  cantidadRechazo: number
-  mts3: string
-  mts3Rechazo: string
-}
-
-export type RecepcionRow = {
-  id: number
-  numeroGuia: string
-  fecha: string
-  m3Jas: number
-  m3Rechazo: number
-  proveedor: { nombre: string } | null
-  predio: { nombre: string } | null
-  patente: string | null
-  chofer: string | null
-  detalles: RecepcionDetalleRow[]
-}
 
 function filterByDates(rows: RecepcionRow[], desde: string, hasta: string) {
   return rows.filter((r) => {
@@ -70,7 +45,7 @@ export function RecepcionClient({ rows }: { rows: RecepcionRow[] }) {
   const [searchTerm, setSearchTerm] = useState('')
   const [fechaDesde, setFechaDesde] = useState('')
   const [fechaHasta, setFechaHasta] = useState(getLocalDateISO())
-  const [view, setView] = useState<{ row: RecepcionRow; mode: 'resumen' | 'detalle' } | null>(null)
+  const [informeRow, setInformeRow] = useState<RecepcionRow | null>(null)
 
   const filtered = useMemo(() => {
     const byDate = filterByDates(rows, fechaDesde, fechaHasta)
@@ -92,20 +67,11 @@ export function RecepcionClient({ rows }: { rows: RecepcionRow[] }) {
       toast('No hay datos para exportar')
       return
     }
-    const sheet = filtered.map((r) => ({
-      ID: r.id,
-      Fecha: formatDateCL(r.fecha),
-      'N° Guía': r.numeroGuia,
-      Proveedor: r.proveedor?.nombre ?? '—',
-      Predio: r.predio?.nombre ?? '—',
-      'Cantidad (M³ JAS)': r.m3Jas,
-      'Rechazados (M³ JAS)': r.m3Rechazo,
-    }))
-    const wb = XLSX.utils.book_new()
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sheet), 'Recepciones')
     let name = 'recepcion_trozos'
     if (fechaDesde && fechaHasta) name += `_${fechaDesde}_${fechaHasta}`
-    XLSX.writeFile(wb, `${name}.xlsx`)
+    else if (fechaDesde) name += `_desde_${fechaDesde}`
+    else if (fechaHasta) name += `_hasta_${fechaHasta}`
+    exportRecepcionesExcel(filtered, name)
   }
 
   return (
@@ -230,21 +196,11 @@ export function RecepcionClient({ rows }: { rows: RecepcionRow[] }) {
                         type="button"
                         variant="outline"
                         size="icon"
-                        
-                        title="Detalle de trozos"
-                        onClick={() => setView({ row: r, mode: 'detalle' })}
+                        className="h-8 w-8 shrink-0"
+                        title="Ver informe / imprimir"
+                        onClick={() => setInformeRow(r)}
                       >
-                        <ClipboardList className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        className="h-8 w-8 shrink-0 border-sky-600/50 text-sky-600 hover:bg-sky-500/10 dark:text-sky-400"
-                        title="Vista general"
-                        onClick={() => setView({ row: r, mode: 'resumen' })}
-                      >
-                        <Eye className="h-4 w-4" />
+                        <FileText className="h-4 w-4" />
                       </Button>
                       <Button
                         variant="outline"
@@ -281,95 +237,11 @@ export function RecepcionClient({ rows }: { rows: RecepcionRow[] }) {
         </Table>
       </div>
 
-      <Dialog open={!!view} onOpenChange={(o) => !o && setView(null)}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>
-              {view?.mode === 'detalle' ? 'Detalle de trozos' : 'Recepción'} — N°{' '}
-              {view?.row.numeroGuia}
-            </DialogTitle>
-          </DialogHeader>
-          {view && (
-            <div className="space-y-4 text-sm">
-              <div className="grid gap-2 sm:grid-cols-2">
-                <div>
-                  <p className="text-xs text-muted-foreground">ID</p>
-                  <p className="font-medium">{view.row.id}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">Fecha</p>
-                  <p className="font-medium">{formatDateCL(view.row.fecha)}</p>
-                </div>
-                <div className="sm:col-span-2">
-                  <p className="text-xs text-muted-foreground">Proveedor</p>
-                  <p className="font-medium">{view.row.proveedor?.nombre ?? '—'}</p>
-                </div>
-                <div className="sm:col-span-2">
-                  <p className="text-xs text-muted-foreground">Predio</p>
-                  <p className="font-medium">{view.row.predio?.nombre ?? '—'}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">Patente</p>
-                  <p className="font-medium">{view.row.patente ?? '—'}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">Chofer</p>
-                  <p className="font-medium">{view.row.chofer ?? '—'}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">Cantidad (M³ JAS)</p>
-                  <p className="font-medium">{formatNumberChile(view.row.m3Jas, 4)}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">Rechazados (M³ JAS)</p>
-                  <p className="font-medium text-red-500 dark:text-red-400">
-                    {formatNumberChile(view.row.m3Rechazo, 5)}
-                  </p>
-                </div>
-              </div>
-              {view.mode === 'detalle' && (
-              <div>
-                <p className="mb-2 text-xs font-medium text-muted-foreground">Líneas por medida</p>
-                <div className="rounded-md border">
-                  <Table>
-                    <TableHeader>
-                      <TableRow className="bg-muted/40">
-                        <TableHead className="text-xs">Medida</TableHead>
-                        <TableHead className="text-right text-xs">Cant.</TableHead>
-                        <TableHead className="text-right text-xs">m³ JAS</TableHead>
-                        <TableHead className="text-right text-xs">Rech.</TableHead>
-                        <TableHead className="text-right text-xs">m³ JAS rech.</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {view.row.detalles.map((d, i) => (
-                        <TableRow key={`${view.row.id}-${i}`}>
-                          <TableCell>{fmtMedida(d.medida)}</TableCell>
-                          <TableCell className="text-right">{d.cantidad}</TableCell>
-                          <TableCell className="text-right tabular-nums">
-                            {formatNumberChile(parseFloat(d.mts3), 4)}
-                          </TableCell>
-                          <TableCell className="text-right">{d.cantidadRechazo}</TableCell>
-                          <TableCell className="text-right tabular-nums text-red-500 dark:text-red-400">
-                            {formatNumberChile(parseFloat(d.mts3Rechazo), 5)}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              </div>
-              )}
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+      <RecepcionInformeDialog
+        open={!!informeRow}
+        onOpenChange={(o) => !o && setInformeRow(null)}
+        row={informeRow}
+      />
     </div>
   )
-}
-
-function fmtMedida(m: string) {
-  const s = String(m).trim()
-  if (s.includes('"')) return s
-  return `${s}"`
 }

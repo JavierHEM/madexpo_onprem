@@ -6,7 +6,7 @@ import { ReaserrioProduccionView } from './reaserrio-produccion-view'
 import type { ReaserrioProduccionRow } from './reaserrio-produccion-view'
 
 export default async function ReaserrioProduccionPage() {
-  const [kpis, produccionesRaw, machines, productos] = await Promise.all([
+  const [kpis, produccionesRaw, machines] = await Promise.all([
     getReaserrioProduccionKPIs(),
     prisma.reaserrio.findMany({
       where: { detalles: { some: {} } },
@@ -19,10 +19,6 @@ export default async function ReaserrioProduccionPage() {
       },
     }),
     prisma.maquina.findMany({ orderBy: { nombre: 'asc' } }),
-    prisma.producto.findMany({
-      orderBy: { nombre: 'asc' },
-      include: { subcategoria: true },
-    }),
   ])
 
   const pRows: ReaserrioProduccionRow[] = toPlain(produccionesRaw).map(
@@ -46,6 +42,7 @@ export default async function ReaserrioProduccionPage() {
         codigoQr: string
         etiqueta: string
         cantidadPiezas: number
+        estado?: string | null
         fecha?: string | Date | null
         hora?: string | Date | null
       }>
@@ -78,6 +75,7 @@ export default async function ReaserrioProduccionPage() {
               codigoQr: paquete.codigoQr,
               etiqueta: paquete.etiqueta,
               cantidadPiezas: paquete.cantidadPiezas,
+              estado: paquete.estado ?? 'activo',
               fecha: paquete.fecha != null ? String(paquete.fecha) : null,
               hora: paquete.hora != null ? String(paquete.hora) : null,
             }
@@ -94,22 +92,6 @@ export default async function ReaserrioProduccionPage() {
       codigo: m.codigo ?? null,
     })
   )
-  const productoOpts = toPlain(productos).map(
-    (p: {
-      id: string
-      nombre: string
-      mts3: string
-      piezasPorPaquete?: number | null
-      subcategoria: { nombre: string } | null
-    }) => ({
-      id: String(p.id),
-      nombre: p.nombre,
-      mts3: String(p.mts3),
-      piezasPorPaquete: p.piezasPorPaquete ?? null,
-      subcategoriaNombre: p.subcategoria?.nombre ?? null,
-    })
-  )
-
   return (
     <div className="space-y-6">
       <header>
@@ -135,11 +117,7 @@ export default async function ReaserrioProduccionPage() {
         cantidadM3Mes={kpis.cantidadM3Mes}
       />
 
-      <ReaserrioProduccionView
-        producciones={pRows}
-        machines={machineOpts}
-        productos={productoOpts}
-      />
+      <ReaserrioProduccionView producciones={pRows} machines={machineOpts} />
     </div>
   )
 }

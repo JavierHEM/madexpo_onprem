@@ -652,6 +652,7 @@ model InventarioTomaConsolidado {
 /// Registro operativo de salidas (venta simulada / traslado / muestra). Borrador → confirmar.
 model SalidaDocumento {
   id              BigInt                @id @default(autoincrement())
+  numeroDocumento String                @unique @map("numero_documento") @db.VarChar(30)
   fechaHora       DateTime              @map("fecha_hora")
   cliente         String                @db.VarChar(500)
   tipoSalida      String                @map("tipo_salida") @db.VarChar(30)

@@ -1,8 +1,9 @@
 'use server'
 
+import { withActionErrors } from '@/lib/action-errors'
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
-import { getSessionUserId } from '@/lib/server/user'
+import { requireCanEdit } from '@/lib/server/auth-guard'
 
 function rev() {
   revalidatePath('/dashboard/descortezado')
@@ -20,7 +21,7 @@ export async function saveDescortezado(data: {
   maquinaId: string
   detalles: DescDetalleInput[]
 }) {
-  const uid = await getSessionUserId()
+  const { userId } = await requireCanEdit()
   const maquinaId = BigInt(data.maquinaId)
   const fecha = new Date(data.fecha + 'T12:00:00')
 
@@ -46,7 +47,7 @@ export async function saveDescortezado(data: {
       data: {
         fecha,
         maquinaId,
-        usuarioId: uid,
+        usuarioId: userId,
         total,
         mts3: String(mts3sum.toFixed(3)),
       },
@@ -72,7 +73,7 @@ export async function saveDescortezado(data: {
       data: {
         fecha,
         maquinaId,
-        usuarioId: uid,
+        usuarioId: userId,
         total,
         mts3: String(mts3sum.toFixed(3)),
         m3RechazoCurvatura: '0',
@@ -100,8 +101,11 @@ export async function saveDescortezado(data: {
 }
 
 export async function deleteDescortezado(id: string) {
-  const bid = BigInt(id)
-  await prisma.descortezadoDetalle.deleteMany({ where: { descortezadoId: bid } })
-  await prisma.descortezado.delete({ where: { id: bid } })
+  await requireCanEdit()
+  await withActionErrors('delete', async () => {
+    const bid = BigInt(id)
+    await prisma.descortezadoDetalle.deleteMany({ where: { descortezadoId: bid } })
+    await prisma.descortezado.delete({ where: { id: bid } })
+  })
   rev()
 }

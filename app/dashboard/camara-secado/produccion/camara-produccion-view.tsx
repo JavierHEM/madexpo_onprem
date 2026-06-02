@@ -19,6 +19,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { PaqueteEtiquetaCell } from '@/components/paquetes/paquete-etiqueta-cell'
 import { formatDateCL, getLocalDateISO } from '@/lib/date'
 import { formatNumberChile } from '@/lib/format'
 import { registrarSalidaCamaraSecado } from '@/lib/actions/camara-secado'
@@ -143,7 +144,7 @@ export function CamaraProduccionView({ enProceso }: { enProceso: CamaraProduccio
           <TableHeader>
             <TableRow className="dashboard-table-header-row">
               <TableHead className="font-semibold text-foreground">Ingreso</TableHead>
-              <TableHead className="font-semibold text-foreground">Paquete</TableHead>
+              <TableHead className="min-w-[14rem] font-semibold text-foreground">Paquete</TableHead>
               <TableHead className="font-semibold text-foreground">Días prog.</TableHead>
               <TableHead className="font-semibold text-foreground">Salida est.</TableHead>
               <TableHead className="text-right font-semibold text-foreground">M³ est.</TableHead>
@@ -162,9 +163,7 @@ export function CamaraProduccionView({ enProceso }: { enProceso: CamaraProduccio
                 <TableRow key={r.id} className="border-border">
                   <TableCell className="font-medium">{formatDateCL(r.fechaIngreso)}</TableCell>
                   <TableCell>
-                    <span className="font-mono text-xs text-muted-foreground">{r.paquete.codigoQr}</span>
-                    <br />
-                    <span className="line-clamp-2 text-sm">{r.paquete.etiqueta}</span>
+                    <PaqueteEtiquetaCell codigoQr={r.paquete.codigoQr} etiqueta={r.paquete.etiqueta} />
                   </TableCell>
                   <TableCell>{r.diasProgramados}</TableCell>
                   <TableCell>

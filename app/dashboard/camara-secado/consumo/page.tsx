@@ -2,17 +2,19 @@ import { prisma } from '@/lib/prisma'
 import { toPlain } from '@/lib/json'
 import { getCamaraSecadoConsumoKPIs } from '@/lib/server/camara-secado-kpis'
 import { m3DesdePaquete } from '@/lib/server/paquete-m3'
+import { filterMaquinasByModulo } from '@/lib/maquina-sectores'
 import { CamaraConsumoKPICard } from '@/components/camara-secado/camara-consumo-kpi-card'
 import { CamaraConsumoView } from './camara-consumo-view'
 
 export default async function CamaraSecadoConsumoPage() {
-  const [kpis, rows] = await Promise.all([
+  const [kpis, rows, machines] = await Promise.all([
     getCamaraSecadoConsumoKPIs(),
     prisma.camaraSecado.findMany({
       orderBy: { fechaIngreso: 'desc' },
       take: 500,
       include: { paquete: { include: { aserrioDetalle: { include: { producto: true } } } } },
     }),
+    prisma.maquina.findMany({ orderBy: { nombre: 'asc' } }),
   ])
 
   const regs = toPlain(rows).map(
@@ -41,6 +43,16 @@ export default async function CamaraSecadoConsumoPage() {
     })
   )
 
+  type MaquinaOpt = { id: string; nombre: string; sector: string | null }
+  const maquinasPlain = filterMaquinasByModulo<MaquinaOpt>(
+    toPlain(machines).map((m: { id: unknown; nombre: string; sector?: string | null }) => ({
+      id: String(m.id),
+      nombre: m.nombre,
+      sector: m.sector ?? null,
+    })),
+    'camara-secado'
+  ).map(({ id, nombre }) => ({ id, nombre }))
+
   return (
     <div className="space-y-6">
       <header>
@@ -58,7 +70,7 @@ export default async function CamaraSecadoConsumoPage() {
         m3Mes={kpis.m3Mes}
       />
 
-      <CamaraConsumoView registros={regs} />
+      <CamaraConsumoView registros={regs} maquinas={maquinasPlain} />
     </div>
   )
 }

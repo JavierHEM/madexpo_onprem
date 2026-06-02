@@ -6,7 +6,7 @@ import { AserrioProduccionView } from './aserrio-produccion-view'
 import type { ProduccionRow } from './aserrio-produccion-view'
 
 export default async function AserrioProduccionPage() {
-  const [kpis, produccionesRaw, machines, productos] = await Promise.all([
+  const [kpis, produccionesRaw, machines] = await Promise.all([
     getAserrioProduccionKPIs(),
     prisma.aserrio.findMany({
       where: {
@@ -25,10 +25,6 @@ export default async function AserrioProduccionPage() {
       },
     }),
     prisma.maquina.findMany({ orderBy: { nombre: 'asc' } }),
-    prisma.producto.findMany({
-      orderBy: { nombre: 'asc' },
-      include: { subcategoria: true },
-    }),
   ])
 
   const pRows: ProduccionRow[] = toPlain(produccionesRaw).map(
@@ -108,22 +104,6 @@ export default async function AserrioProduccionPage() {
       codigo: m.codigo ?? null,
     })
   )
-  const productoOpts = toPlain(productos).map(
-    (p: {
-      id: string
-      nombre: string
-      mts3: string
-      piezasPorPaquete?: number | null
-      subcategoria: { nombre: string } | null
-    }) => ({
-      id: String(p.id),
-      nombre: p.nombre,
-      mts3: String(p.mts3),
-      piezasPorPaquete: p.piezasPorPaquete ?? null,
-      subcategoriaNombre: p.subcategoria?.nombre ?? null,
-    })
-  )
-
   return (
     <div className="space-y-6">
       <header>
@@ -146,11 +126,7 @@ export default async function AserrioProduccionPage() {
         cantidadM3Mes={kpis.cantidadM3Mes}
       />
 
-      <AserrioProduccionView
-        producciones={pRows}
-        machines={machineOpts}
-        productos={productoOpts}
-      />
+      <AserrioProduccionView producciones={pRows} machines={machineOpts} />
     </div>
   )
 }

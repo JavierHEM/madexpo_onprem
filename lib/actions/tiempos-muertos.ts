@@ -1,8 +1,9 @@
 'use server'
 
+import { withActionErrors } from '@/lib/action-errors'
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
-import { getSessionUserId } from '@/lib/server/user'
+import { requireCanEdit } from '@/lib/server/auth-guard'
 
 function rev() {
   revalidatePath('/dashboard/tiempos-muertos')
@@ -24,7 +25,7 @@ export async function upsertTiempoMuerto(data: {
   motivo?: string | null
   observaciones?: string | null
 }) {
-  const uid = await getSessionUserId()
+  const { userId } = await requireCanEdit()
   const inicio = new Date(data.fechaInicio)
   if (Number.isNaN(inicio.getTime())) throw new Error('Fecha de inicio inválida')
   const fin = data.fechaFin?.trim() ? new Date(data.fechaFin) : null
@@ -39,7 +40,7 @@ export async function upsertTiempoMuerto(data: {
     m3Perdidos: parseNum(data.m3Perdidos),
     motivo: data.motivo?.trim() || null,
     observaciones: data.observaciones?.trim() || null,
-    usuarioId: uid,
+    usuarioId: userId,
   }
 
   if (data.id) {
@@ -54,7 +55,7 @@ export async function upsertTiempoMuerto(data: {
 }
 
 export async function deleteTiempoMuerto(id: string) {
-  await getSessionUserId()
-  await prisma.tiempoMuerto.delete({ where: { id: BigInt(id) } })
+  await requireCanEdit()
+  await withActionErrors('delete', () => prisma.tiempoMuerto.delete({ where: { id: BigInt(id) } }))
   rev()
 }

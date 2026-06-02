@@ -25,6 +25,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { formatDateCL } from '@/lib/date'
 import { formatNumberChile } from '@/lib/format'
 import { deleteDescortezado } from '@/lib/actions/descortezado'
+import { useDeleteRecord } from '@/hooks/use-delete-record'
 import { DescortezadoForm } from './descortezado-form'
 import { DescortezadoDailySummary } from '@/components/descortezado/descortezado-daily-summary'
 import { DescortezadoMonthlySummary } from '@/components/descortezado/descortezado-monthly-summary'
@@ -34,7 +35,7 @@ import { toast } from 'sonner'
 
 const ITEMS_PER_PAGE = 10
 
-type M = { id: string; nombre: string }
+type M = { id: string; nombre: string; sector: string | null; codigo?: string | null }
 type T = { id: string; nombre: string; medida: string; mts3: string }
 
 export function DescortezadoClient({
@@ -47,6 +48,7 @@ export function DescortezadoClient({
   trozos: T[]
 }) {
   const router = useRouter()
+  const deleteRecord = useDeleteRecord()
   const [searchTerm, setSearchTerm] = useState('')
   const [fechaDesde, setFechaDesde] = useState('')
   const [fechaHasta, setFechaHasta] = useState('')
@@ -136,14 +138,12 @@ export function DescortezadoClient({
     XLSX.writeFile(wb, `${fileName}.xlsx`)
   }
 
-  async function handleDelete(reg: DescortezadoProductionRow) {
-    if (!confirm(`¿Eliminar el registro de descortezado del ${formatDateCL(reg.fecha)}?`)) return
-    try {
-      await deleteDescortezado(reg.id)
-      router.refresh()
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Error al eliminar')
-    }
+  function handleDelete(reg: DescortezadoProductionRow) {
+    void deleteRecord({
+      title: 'Eliminar descortezado',
+      description: `Se eliminará el registro del ${formatDateCL(reg.fecha)} y sus detalles. Esta acción no se puede deshacer.`,
+      action: () => deleteDescortezado(reg.id),
+    })
   }
 
   const registroForm = editing

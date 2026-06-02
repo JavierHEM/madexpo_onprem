@@ -1,9 +1,9 @@
 'use server'
 
+import { withActionErrors } from '@/lib/action-errors'
 import { revalidatePath } from 'next/cache'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { requireAdmin, requireCanEdit } from '@/lib/server/auth-guard'
 
 function revalidateInventario() {
   revalidatePath('/dashboard/inventario')
@@ -11,15 +11,63 @@ function revalidateInventario() {
   revalidatePath('/dashboard/inventario/stock-paquetes')
 }
 
-async function requireUser() {
-  const session = await getServerSession(authOptions)
-  const uid = session?.user?.id
-  if (!uid) throw new Error('No autenticado')
-  return { session, userId: uid }
+function revalidateInventarioToma(tomaId: string) {
+  revalidateInventario()
+  revalidatePath(`/dashboard/inventario/stock-paquetes/${tomaId}`)
+  revalidatePath(`/dashboard/inventario/stock-paquetes/${tomaId}/editar`)
+}
+
+type LineaInput =
+  | {
+      tipo: 'qr'
+      codigoQr: string
+      origenPaquete: 'aserradero' | 're_aserrío' | 'remanufactura'
+      productoId: string
+      cantidadPiezas: number
+      aserrioPaqueteId?: string | null
+      reaserrioPaqueteId?: string | null
+      remanufacturaPaqueteId?: string | null
+    }
+  | { tipo: 'manual'; productoId: string; cantidadPiezas: number }
+
+function buildConsolidadoMap(lineas: LineaInput[]) {
+  const piezasPorProducto = new Map<string, number>()
+  for (const ln of lineas) {
+    const pid = ln.productoId
+    const piezas = Math.trunc(ln.cantidadPiezas)
+    if (!pid) throw new Error('Producto requerido')
+    if (!Number.isFinite(piezas) || piezas <= 0) throw new Error('Cantidad de piezas no válida')
+    piezasPorProducto.set(pid, (piezasPorProducto.get(pid) ?? 0) + piezas)
+  }
+  return piezasPorProducto
+}
+
+function lineasToCreateMany(tomaId: bigint, lineas: LineaInput[]) {
+  return lineas.map((ln) => {
+    if (ln.tipo === 'manual') {
+      return {
+        tomaId,
+        tipo: 'manual',
+        productoId: BigInt(ln.productoId),
+        cantidadPiezas: Math.trunc(ln.cantidadPiezas),
+      }
+    }
+    return {
+      tomaId,
+      tipo: 'qr',
+      productoId: BigInt(ln.productoId),
+      cantidadPiezas: Math.trunc(ln.cantidadPiezas),
+      codigoQr: ln.codigoQr.trim(),
+      origenPaquete: ln.origenPaquete,
+      aserrioPaqueteId: ln.aserrioPaqueteId ? BigInt(ln.aserrioPaqueteId) : null,
+      reaserrioPaqueteId: ln.reaserrioPaqueteId ? BigInt(ln.reaserrioPaqueteId) : null,
+      remanufacturaPaqueteId: ln.remanufacturaPaqueteId ? BigInt(ln.remanufacturaPaqueteId) : null,
+    }
+  })
 }
 
 export async function upsertInventarioSector(data: { id?: string; nombre: string; activo?: boolean }) {
-  await requireUser()
+  await requireAdmin()
   const nombre = data.nombre.trim()
   if (!nombre) throw new Error('Nombre requerido')
 
@@ -35,8 +83,10 @@ export async function upsertInventarioSector(data: { id?: string; nombre: string
 }
 
 export async function deleteInventarioSector(id: string) {
-  await requireUser()
-  await prisma.inventarioSector.delete({ where: { id: BigInt(id) } })
+  await requireAdmin()
+  await withActionErrors('delete', () =>
+    prisma.inventarioSector.delete({ where: { id: BigInt(id) } })
+  )
   revalidateInventario()
 }
 
@@ -46,7 +96,7 @@ export async function upsertInventarioSubsector(data: {
   nombre: string
   activo?: boolean
 }) {
-  await requireUser()
+  await requireAdmin()
   const nombre = data.nombre.trim()
   if (!nombre) throw new Error('Nombre requerido')
   const sectorId = BigInt(data.sectorId)
@@ -65,23 +115,12 @@ export async function upsertInventarioSubsector(data: {
 }
 
 export async function deleteInventarioSubsector(id: string) {
-  await requireUser()
-  await prisma.inventarioSubsector.delete({ where: { id: BigInt(id) } })
+  await requireAdmin()
+  await withActionErrors('delete', () =>
+    prisma.inventarioSubsector.delete({ where: { id: BigInt(id) } })
+  )
   revalidateInventario()
 }
-
-type LineaInput =
-  | {
-      tipo: 'qr'
-      codigoQr: string
-      origenPaquete: 'aserradero' | 're_aserrío' | 'remanufactura'
-      productoId: string
-      cantidadPiezas: number
-      aserrioPaqueteId?: string | null
-      reaserrioPaqueteId?: string | null
-      remanufacturaPaqueteId?: string | null
-    }
-  | { tipo: 'manual'; productoId: string; cantidadPiezas: number }
 
 export async function guardarInventarioToma(data: {
   sectorId: string
@@ -90,7 +129,7 @@ export async function guardarInventarioToma(data: {
   responsableNombre: string
   lineas: LineaInput[]
 }) {
-  const { userId } = await requireUser()
+  const { userId } = await requireCanEdit()
 
   const responsableNombre = data.responsableNombre.trim()
   if (!responsableNombre) throw new Error('Indique el responsable')
@@ -100,15 +139,7 @@ export async function guardarInventarioToma(data: {
 
   if (!data.lineas.length) throw new Error('Agregue al menos una línea')
 
-  // Validación y consolidado en memoria (por productoId).
-  const piezasPorProducto = new Map<string, number>()
-  for (const ln of data.lineas) {
-    const pid = ln.productoId
-    const piezas = Math.trunc(ln.cantidadPiezas)
-    if (!pid) throw new Error('Producto requerido')
-    if (!Number.isFinite(piezas) || piezas <= 0) throw new Error('Cantidad de piezas no válida')
-    piezasPorProducto.set(pid, (piezasPorProducto.get(pid) ?? 0) + piezas)
-  }
+  const piezasPorProducto = buildConsolidadoMap(data.lineas)
 
   const toma = await prisma.$transaction(async (tx) => {
     const t = await tx.inventarioToma.create({
@@ -122,27 +153,7 @@ export async function guardarInventarioToma(data: {
     })
 
     await tx.inventarioTomaLinea.createMany({
-      data: data.lineas.map((ln) => {
-        if (ln.tipo === 'manual') {
-          return {
-            tomaId: t.id,
-            tipo: 'manual',
-            productoId: BigInt(ln.productoId),
-            cantidadPiezas: Math.trunc(ln.cantidadPiezas),
-          }
-        }
-        return {
-          tomaId: t.id,
-          tipo: 'qr',
-          productoId: BigInt(ln.productoId),
-          cantidadPiezas: Math.trunc(ln.cantidadPiezas),
-          codigoQr: ln.codigoQr.trim(),
-          origenPaquete: ln.origenPaquete,
-          aserrioPaqueteId: ln.aserrioPaqueteId ? BigInt(ln.aserrioPaqueteId) : null,
-          reaserrioPaqueteId: ln.reaserrioPaqueteId ? BigInt(ln.reaserrioPaqueteId) : null,
-          remanufacturaPaqueteId: ln.remanufacturaPaqueteId ? BigInt(ln.remanufacturaPaqueteId) : null,
-        }
-      }),
+      data: lineasToCreateMany(t.id, data.lineas),
     })
 
     await tx.inventarioTomaConsolidado.createMany({
@@ -158,5 +169,53 @@ export async function guardarInventarioToma(data: {
 
   revalidateInventario()
   return { id: String(toma.id) }
+}
+
+export async function actualizarInventarioToma(data: {
+  tomaId: string
+  fechaInventario: string
+  responsableNombre: string
+  lineas: LineaInput[]
+}) {
+  await requireCanEdit()
+
+  const responsableNombre = data.responsableNombre.trim()
+  if (!responsableNombre) throw new Error('Indique el responsable')
+
+  const fecha = new Date(data.fechaInventario)
+  if (Number.isNaN(fecha.getTime())) throw new Error('Fecha no válida')
+
+  if (!data.lineas.length) throw new Error('Agregue al menos una línea')
+
+  const tomaId = BigInt(data.tomaId)
+  const existing = await prisma.inventarioToma.findUnique({
+    where: { id: tomaId },
+    select: { id: true },
+  })
+  if (!existing) throw new Error('Toma de inventario no encontrada')
+
+  const piezasPorProducto = buildConsolidadoMap(data.lineas)
+
+  await prisma.$transaction(async (tx) => {
+    await tx.inventarioToma.update({
+      where: { id: tomaId },
+      data: { fechaInventario: fecha, responsableNombre },
+    })
+    await tx.inventarioTomaLinea.deleteMany({ where: { tomaId } })
+    await tx.inventarioTomaConsolidado.deleteMany({ where: { tomaId } })
+    await tx.inventarioTomaLinea.createMany({
+      data: lineasToCreateMany(tomaId, data.lineas),
+    })
+    await tx.inventarioTomaConsolidado.createMany({
+      data: Array.from(piezasPorProducto.entries()).map(([productoId, piezasTotales]) => ({
+        tomaId,
+        productoId: BigInt(productoId),
+        piezasTotales,
+      })),
+    })
+  })
+
+  revalidateInventarioToma(data.tomaId)
+  return { id: data.tomaId }
 }
 

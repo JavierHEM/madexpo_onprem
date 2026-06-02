@@ -14,7 +14,9 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { guardarInventarioToma } from '@/lib/actions/inventario-tomas'
+import { ProductoSearchSelect } from '@/components/productos/producto-search-select'
+import { actualizarInventarioToma, guardarInventarioToma } from '@/lib/actions/inventario-tomas'
+import type { InventarioTomaUiLine } from '@/lib/inventario-tomas-map'
 import { resolveQrInventario } from '@/lib/actions/inventario-resolve-qr'
 import { Camera, Hash, Loader2, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -24,29 +26,7 @@ const PaqueteQrScanner = dynamic(
   { ssr: false }
 )
 
-type ProductoOpt = { id: string; nombre: string }
-
-type UiLine =
-  | {
-      key: string
-      tipo: 'qr'
-      codigoQr: string
-      origenPaquete: 'aserradero' | 're_aserrío' | 'remanufactura'
-      productoId: string
-      productoNombre: string
-      cantidadPiezas: number
-      aserrioPaqueteId: string | null
-      reaserrioPaqueteId: string | null
-      remanufacturaPaqueteId: string | null
-    }
-  | {
-      key: string
-      tipo: 'manual'
-      productoId: string
-      productoNombre: string
-      cantidadPiezas: number
-      q: string
-    }
+type UiLine = InventarioTomaUiLine
 
 function newKey() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 11)}`
@@ -55,35 +35,43 @@ function newKey() {
 export function InventarioTomaClient({
   sectorId,
   subsectorId,
-  productos,
-  defaultResponsable,
+  responsableNombre,
+  editTomaId,
+  initialFecha,
+  initialLineas,
+  successHref,
 }: {
   sectorId: string
   subsectorId: string
-  productos: ProductoOpt[]
-  defaultResponsable: string
+  /** Nombre del usuario autenticado (solo lectura). */
+  responsableNombre: string
+  editTomaId?: string
+  initialFecha?: string
+  initialLineas?: InventarioTomaUiLine[]
+  successHref?: string
 }) {
   const router = useRouter()
+  const isEdit = Boolean(editTomaId)
   const [scannerOpen, setScannerOpen] = useState(false)
   const [fechaInventario, setFechaInventario] = useState(() => {
+    if (initialFecha) return initialFecha.slice(0, 10)
     const d = new Date()
     const y = d.getFullYear()
     const m = String(d.getMonth() + 1).padStart(2, '0')
     const day = String(d.getDate()).padStart(2, '0')
     return `${y}-${m}-${day}`
   })
-  const [responsable, setResponsable] = useState(defaultResponsable)
-  const [lineas, setLineas] = useState<UiLine[]>([])
-  const [qrSeen, setQrSeen] = useState<Set<string>>(() => new Set())
+  const [lineas, setLineas] = useState<UiLine[]>(() => initialLineas ?? [])
+  const [, setQrSeen] = useState<Set<string>>(() => {
+    const s = new Set<string>()
+    for (const ln of initialLineas ?? []) {
+      if (ln.tipo === 'qr' && ln.codigoQr) s.add(ln.codigoQr)
+    }
+    return s
+  })
   const [codigoManual, setCodigoManual] = useState('')
   const [addingCodigo, setAddingCodigo] = useState(false)
   const [saving, setSaving] = useState(false)
-
-  function filtradosParaQ(q: string) {
-    const s = q.trim().toLowerCase()
-    if (!s) return productos.slice(0, 80)
-    return productos.filter((p) => p.nombre.toLowerCase().includes(s)).slice(0, 80)
-  }
 
   /** Resuelve QR o texto (código, etiqueta) y agrega línea tipo paquete. */
   async function addPaqueteByCodigo(raw: string): Promise<boolean> {
@@ -153,7 +141,6 @@ export function InventarioTomaClient({
         productoId: '',
         productoNombre: '',
         cantidadPiezas: 0,
-        q: '',
       },
     ])
   }
@@ -174,24 +161,19 @@ export function InventarioTomaClient({
 
   function updateManual(
     key: string,
-    patch: Partial<Pick<Extract<UiLine, { tipo: 'manual' }>, 'productoId' | 'cantidadPiezas' | 'q'>>
+    patch: Partial<Pick<Extract<UiLine, { tipo: 'manual' }>, 'productoId' | 'productoNombre' | 'cantidadPiezas'>>
   ) {
     setLineas((prev) =>
       prev.map((l) => {
         if (l.key !== key || l.tipo !== 'manual') return l
-        const next: Extract<UiLine, { tipo: 'manual' }> = { ...l, ...patch }
-        if (patch.productoId != null) {
-          const p = productos.find((x) => x.id === patch.productoId)
-          next.productoNombre = p?.nombre ?? ''
-        }
-        return next
+        return { ...l, ...patch }
       })
     )
   }
 
   async function onGuardar() {
-    if (!responsable.trim()) {
-      toast.error('Indique el responsable')
+    if (!responsableNombre.trim()) {
+      toast.error('No se pudo identificar al usuario. Vuelva a iniciar sesión.')
       return
     }
     const built: Parameters<typeof guardarInventarioToma>[0]['lineas'] = []
@@ -225,15 +207,25 @@ export function InventarioTomaClient({
     }
     setSaving(true)
     try {
-      await guardarInventarioToma({
-        sectorId,
-        subsectorId,
-        fechaInventario,
-        responsableNombre: responsable.trim(),
-        lineas: built,
-      })
-      toast.success('Inventario guardado')
-      router.push('/dashboard/inventario')
+      if (isEdit && editTomaId) {
+        await actualizarInventarioToma({
+          tomaId: editTomaId,
+          fechaInventario,
+          responsableNombre: responsableNombre.trim(),
+          lineas: built,
+        })
+        toast.success('Inventario actualizado')
+      } else {
+        await guardarInventarioToma({
+          sectorId,
+          subsectorId,
+          fechaInventario,
+          responsableNombre: responsableNombre.trim(),
+          lineas: built,
+        })
+        toast.success('Inventario guardado')
+      }
+      router.push(successHref ?? '/dashboard/inventario')
       router.refresh()
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Error al guardar')
@@ -271,14 +263,17 @@ export function InventarioTomaClient({
           />
         </div>
         <div>
-          <Label htmlFor="resp-inv">Responsable</Label>
+          <Label htmlFor="resp-inv">Usuario (toma de inventario)</Label>
           <Input
             id="resp-inv"
-            value={responsable}
-            onChange={(e) => setResponsable(e.target.value)}
-            placeholder="Nombre y apellido"
-            className="mt-1"
+            value={responsableNombre}
+            disabled
+            readOnly
+            className="mt-1 cursor-not-allowed bg-muted text-foreground"
           />
+          <p className="mt-1 text-xs text-muted-foreground">
+            Se registra automáticamente el usuario conectado.
+          </p>
         </div>
       </div>
 
@@ -372,27 +367,18 @@ export function InventarioTomaClient({
                     {ln.tipo === 'qr' ? (
                       <span className="text-sm font-medium">{ln.productoNombre}</span>
                     ) : (
-                      <div className="space-y-2">
-                        <Input
-                          value={ln.q}
-                          onChange={(e) => updateManual(ln.key, { q: e.target.value })}
-                          placeholder="Buscar producto por nombre..."
-                          className="max-w-md"
-                        />
-                        <select
-                          className="flex h-10 w-full max-w-md rounded-md border border-input bg-background px-3 text-sm"
-                          value={ln.productoId}
-                          onChange={(e) => updateManual(ln.key, { productoId: e.target.value })}
-                          required
-                        >
-                          <option value="">— Seleccione producto —</option>
-                          {filtradosParaQ(ln.q).map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {p.nombre}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
+                      <ProductoSearchSelect
+                        value={ln.productoId}
+                        onValueChange={(id, product) =>
+                          updateManual(ln.key, {
+                            productoId: id,
+                            productoNombre: product?.nombre ?? '',
+                          })
+                        }
+                        placeholder="Buscar producto por nombre o código…"
+                        className="max-w-md"
+                        required
+                      />
                     )}
                   </TableCell>
                   <TableCell className="text-right">
@@ -454,7 +440,7 @@ export function InventarioTomaClient({
               Guardando…
             </>
           ) : (
-            'Guardar inventario'
+            isEdit ? 'Guardar cambios' : 'Guardar inventario'
           )}
         </Button>
       </div>

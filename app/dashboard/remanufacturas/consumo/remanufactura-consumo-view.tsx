@@ -18,12 +18,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { TiempoMuertoFormDialog } from '@/components/tiempos-muertos/tiempo-muerto-form-dialog'
 import { RemanufacturaConsumoForm } from './remanufactura-consumo-form'
+import { filterMaquinasByModulo } from '@/lib/maquina-sectores'
+import type { RemanufacturaSectorId } from '@/lib/remanufactura-sectors'
 import { formatDateCL, getLocalDateISO } from '@/lib/date'
 import { formatNumberChile } from '@/lib/format'
 import { deleteRemanufactura } from '@/lib/actions/remanufactura'
+import { useDeleteRecord } from '@/hooks/use-delete-record'
 import { useRouter } from 'next/navigation'
-import { Download, Plus } from 'lucide-react'
+import { Clock, Download, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 
 export type RemanufacturaConsumoRow = {
@@ -54,16 +58,29 @@ function filterByDates(rows: RemanufacturaConsumoRow[], desde: string, hasta: st
 export function RemanufacturaConsumoView({
   machines,
   registros,
+  sector = 1,
 }: {
   machines: { id: string; nombre: string; sector: string | null; codigo: string | null }[]
   registros: RemanufacturaConsumoRow[]
+  sector?: RemanufacturaSectorId
 }) {
   const router = useRouter()
+  const deleteRecord = useDeleteRecord()
   const [fechaDesde, setFechaDesde] = useState('')
   const [fechaHasta, setFechaHasta] = useState(getLocalDateISO())
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editing, setEditing] = useState<RemanufacturaConsumoRow | null>(null)
   const [viewing, setViewing] = useState<RemanufacturaConsumoRow | null>(null)
+  const [tiempoMuertoOpen, setTiempoMuertoOpen] = useState(false)
+
+  const maquinasTiempoMuerto = useMemo(
+    () =>
+      filterMaquinasByModulo(machines, sector === 1 ? 'remanufactura-1' : 'remanufactura-2').map((m) => ({
+        id: m.id,
+        nombre: m.nombre,
+      })),
+    [machines, sector]
+  )
 
   const filtered = useMemo(
     () => filterByDates(registros, fechaDesde, fechaHasta),
@@ -74,7 +91,7 @@ export function RemanufacturaConsumoView({
     ? {
         id: editing.id,
         fecha: editing.fecha,
-        maquinaId: editing.maquinaId || machines[0]?.id || '',
+        maquinaId: editing.maquinaId,
         observaciones: editing.observaciones,
         paqueteIds: editing.entradas.map((e) => e.aserrioPaqueteId),
         lineas: editing.entradas.map((e) => ({
@@ -125,6 +142,16 @@ export function RemanufacturaConsumoView({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <h2 className="text-lg font-semibold text-foreground">Historial de consumo (remanufacturas)</h2>
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setTiempoMuertoOpen(true)}
+            className="border-border"
+            title="Registrar parada o tiempo muerto (mismo formulario que en Maestros)"
+          >
+            <Clock className="mr-2 h-4 w-4" />
+            Tiempos muertos
+          </Button>
           <Button type="button" variant="outline" onClick={exportExcel}>
             <Download className="mr-2 h-4 w-4" />
             Exportar Excel
@@ -245,15 +272,14 @@ export function RemanufacturaConsumoView({
                         variant="ghost"
                         size="sm"
                         className="h-7 text-destructive hover:text-destructive"
-                        onClick={async () => {
-                          if (!confirm('¿Eliminar este registro?')) return
-                          try {
-                            await deleteRemanufactura(reg.id)
-                            router.refresh()
-                          } catch {
-                            toast.error('No se puede eliminar.')
-                          }
-                        }}
+                        onClick={() =>
+                          void deleteRecord({
+                            title: 'Eliminar registro de consumo',
+                            description:
+                              'Se eliminará este registro y sus datos asociados. Esta acción no se puede deshacer.',
+                            action: () => deleteRemanufactura(reg.id),
+                          })
+                        }
                       >
                         Eliminar
                       </Button>
@@ -302,6 +328,13 @@ export function RemanufacturaConsumoView({
           )}
         </DialogContent>
       </Dialog>
+
+      <TiempoMuertoFormDialog
+        open={tiempoMuertoOpen}
+        onOpenChange={setTiempoMuertoOpen}
+        maquinas={maquinasTiempoMuerto}
+        editing={null}
+      />
     </div>
   )
 }

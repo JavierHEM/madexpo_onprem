@@ -1,7 +1,16 @@
 /**
- * Permisos por vista (whitelist). El rol `admin` ignora esta lista.
+ * Permisos por vista (whitelist) para rol `operator`.
+ * `admin` y `viewer` tienen acceso operativo completo (viewer solo lectura).
  * Códigos alineados a rutas del dashboard.
  */
+
+import {
+  canAccessVerInventarioHistorial,
+  hasFullOperationalView,
+  isAdminRole,
+  isVerInventarioStockPath,
+  normalizeRolNombre,
+} from '@/lib/roles'
 
 export type PathAccessRequirement =
   | { type: 'none' }
@@ -114,6 +123,9 @@ export function pathAccessRequirement(pathname: string): PathAccessRequirement {
   if (pathname.startsWith('/dashboard/ventas-salidas')) {
     return { type: 'one', perm: 'ventas_salidas' }
   }
+  if (isVerInventarioStockPath(pathname)) {
+    return { type: 'none' }
+  }
   if (pathname.startsWith('/dashboard/inventario')) {
     return { type: 'one', perm: 'inventario' }
   }
@@ -130,10 +142,21 @@ export function pathAccessRequirement(pathname: string): PathAccessRequirement {
 export function canAccessPath(
   pathname: string,
   permisosVistas: string[],
-  isAdmin: boolean
+  rolNombre: string
 ): boolean {
-  if (isAdmin) return true
+  const rol = normalizeRolNombre(rolNombre)
+  if (isAdminRole(rol)) return true
   if (pathname === '/dashboard' || pathname === '/dashboard/') return true
+
+  if (isVerInventarioStockPath(pathname)) {
+    return canAccessVerInventarioHistorial(rol)
+  }
+
+  if (hasFullOperationalView(rol)) {
+    const req = pathAccessRequirement(pathname)
+    if (req.type === 'deny') return false
+    return true
+  }
 
   const req = pathAccessRequirement(pathname)
   if (req.type === 'none') return true
@@ -146,8 +169,8 @@ export function canAccessPath(
 export function canSeeNavHref(
   href: string,
   permisosVistas: string[],
-  isAdmin: boolean
+  rolNombre: string
 ): boolean {
   const base = href.split('?')[0] ?? href
-  return canAccessPath(base, permisosVistas, isAdmin)
+  return canAccessPath(base, permisosVistas, rolNombre)
 }

@@ -7,7 +7,17 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { useDeleteRecord } from '@/hooks/use-delete-record'
 import { deleteMaquina, upsertMaquina } from '@/lib/actions/maestros'
+import { getActionErrorMessage } from '@/lib/action-errors'
+import { MAQUINA_SECTORES, normalizeMaquinaSector } from '@/lib/maquina-sectores'
 import { Edit, Plus, Search, Settings, Trash2 } from 'lucide-react'
 import { ListPageTitle, MasterListCard, masterTableHeaderProps } from '@/components/dashboard/list-page'
 import { toast } from 'sonner'
@@ -16,6 +26,7 @@ type Row = { id: string; nombre: string; sector: string | null; codigo: string |
 
 export function MaquinasClient({ initial }: { initial: Row[] }) {
   const router = useRouter()
+  const deleteRecord = useDeleteRecord()
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<Row | null>(null)
   const [nombre, setNombre] = useState('')
@@ -37,24 +48,29 @@ export function MaquinasClient({ initial }: { initial: Row[] }) {
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (!sector) {
+      toast.error('Seleccione un sector')
+      return
+    }
     setPending(true)
     try {
-      await upsertMaquina({ id: editing?.id, nombre, sector: sector || undefined, codigo: codigo || undefined })
+      await upsertMaquina({ id: editing?.id, nombre, sector, codigo: codigo || undefined })
       setOpen(false)
+      toast.success(editing ? 'Máquina actualizada' : 'Máquina creada')
       router.refresh()
+    } catch (e) {
+      toast.error(getActionErrorMessage(e, { context: 'save' }))
     } finally {
       setPending(false)
     }
   }
 
-  async function onDel(r: Row) {
-    if (!confirm('¿Eliminar máquina?')) return
-    try {
-      await deleteMaquina(r.id)
-      router.refresh()
-    } catch {
-      toast.error('Hay registros asociados.')
-    }
+  function onDel(r: Row) {
+    void deleteRecord({
+      title: 'Eliminar máquina',
+      description: `Se eliminará la máquina "${r.nombre}". Si tiene producción o consumos asociados, no podrá eliminarse.`,
+      action: () => deleteMaquina(r.id),
+    })
   }
 
   return (
@@ -113,7 +129,7 @@ export function MaquinasClient({ initial }: { initial: Row[] }) {
                         onClick={() => {
                           setEditing(r)
                           setNombre(r.nombre)
-                          setSector(r.sector || '')
+                          setSector(normalizeMaquinaSector(r.sector) ?? '')
                           setCodigo(r.codigo || '')
                           setOpen(true)
                         }}
@@ -157,7 +173,18 @@ export function MaquinasClient({ initial }: { initial: Row[] }) {
             </div>
             <div>
               <Label>Sector</Label>
-              <Input value={sector} onChange={(e) => setSector(e.target.value)} placeholder="ASERRADERO" />
+              <Select value={sector || undefined} onValueChange={setSector} required>
+                <SelectTrigger>
+                  <SelectValue placeholder="Seleccione sector" />
+                </SelectTrigger>
+                <SelectContent>
+                  {MAQUINA_SECTORES.map((s) => (
+                    <SelectItem key={s} value={s}>
+                      {s}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div>
               <Label>Código</Label>

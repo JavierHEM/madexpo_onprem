@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -11,9 +11,14 @@ import { getLocalDateISO } from '@/lib/date'
 import { formatNumberChile } from '@/lib/format'
 import { Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import {
+  filterMaquinasByModulo,
+  maquinaSectorEmptyHint,
+  maquinaSectorForModulo,
+} from '@/lib/maquina-sectores'
 import { toast } from 'sonner'
 
-type M = { id: string; nombre: string }
+type M = { id: string; nombre: string; sector: string | null; codigo?: string | null }
 type T = { id: string; nombre: string; medida: string; mts3: string }
 
 type Edit = {
@@ -46,7 +51,11 @@ export function DescortezadoForm({
 }) {
   const router = useRouter()
   const [fecha, setFecha] = useState(getLocalDateISO())
-  const [maquinaId, setMaquinaId] = useState(machines[0]?.id || '')
+  const maquinasSector = useMemo(
+    () => filterMaquinasByModulo(machines, 'descortezado', registro?.maquinaId),
+    [machines, registro?.maquinaId]
+  )
+  const [maquinaId, setMaquinaId] = useState(maquinasSector[0]?.id || '')
   const [cant, setCant] = useState<Record<string, { ok: number; rej: number }>>({})
   const [loading, setLoading] = useState(false)
 
@@ -59,11 +68,11 @@ export function DescortezadoForm({
         i[t.id] = { ok: 0, rej: 0 }
       })
       setCant(i)
-      if (variant === 'page') setMaquinaId(machines[0]?.id || '')
+      if (variant === 'page') setMaquinaId(maquinasSector[0]?.id || '')
       return
     }
     setFecha(registro.fecha.slice(0, 10))
-    setMaquinaId(registro.maquinaId || machines[0]?.id || '')
+    setMaquinaId(registro.maquinaId || maquinasSector[0]?.id || '')
     const m = new Map(registro.detalles.map((d) => [d.trozoId, d]))
     const i: Record<string, { ok: number; rej: number }> = {}
     trozos.forEach((t) => {
@@ -71,7 +80,7 @@ export function DescortezadoForm({
       i[t.id] = { ok: d?.cantidad ?? 0, rej: d?.cantidadRechazo ?? 0 }
     })
     setCant(i)
-  }, [registro, trozos, machines, variant])
+  }, [registro, trozos, maquinasSector, variant])
 
   const totalCantidad = sorted.reduce((s, t) => s + (cant[t.id]?.ok ?? 0), 0)
   const totalRechazoPiezas = sorted.reduce((s, t) => s + (cant[t.id]?.rej ?? 0), 0)
@@ -138,12 +147,22 @@ export function DescortezadoForm({
             onChange={(e) => setMaquinaId(e.target.value)}
             required
           >
-            {machines.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.nombre}
+            {maquinasSector.length === 0 ? (
+              <option value="" disabled>
+                {maquinaSectorEmptyHint(maquinaSectorForModulo('descortezado'))}
               </option>
-            ))}
+            ) : (
+              maquinasSector.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.nombre}
+                  {m.codigo ? ` (${m.codigo})` : ''}
+                </option>
+              ))
+            )}
           </select>
+          <p className="text-xs text-muted-foreground">
+            Solo máquinas con sector «{maquinaSectorForModulo('descortezado')}» en Maestros → Máquinas
+          </p>
         </div>
       </div>
 

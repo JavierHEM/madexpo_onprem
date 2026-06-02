@@ -1,20 +1,12 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { prisma } from '@/lib/prisma'
-import { getUsuarioForEdit } from '@/lib/server/usuario-admin-read'
-import { UsuarioEditForm } from '@/components/usuarios/usuario-edit-form'
+import { getUsuarioForView } from '@/lib/server/usuario-admin-read'
+import { UsuarioDetailView } from '@/components/usuarios/usuario-detail-view'
+import { UsuariosListActions } from '@/components/usuarios/usuarios-list-actions'
 
-export default async function UsuarioEditPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function UsuarioVerPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const [usuario, roles] = await Promise.all([
-    getUsuarioForEdit(id),
-    prisma.rol.findMany({
-      where: { activo: true },
-      orderBy: { nombre: 'asc' },
-      select: { id: true, nombre: true },
-    }),
-  ])
-
+  const usuario = await getUsuarioForView(id)
   if (!usuario) notFound()
 
   return (
@@ -24,18 +16,14 @@ export default async function UsuarioEditPage({ params }: { params: Promise<{ id
           ← Usuarios
         </Link>
       </p>
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Editar usuario</h1>
-        <p className="mt-1 text-sm text-muted-foreground">RUT: {usuario.rut ?? '—'}</p>
+
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <UsuariosListActions
+          usuario={{ id: usuario.id, nombre: usuario.nombre, activo: usuario.activo }}
+        />
       </div>
 
-      <UsuarioEditForm
-        usuario={{
-          ...usuario,
-          rolId: usuario.rolId != null ? usuario.rolId.toString() : null,
-        }}
-        roles={roles.map((r) => ({ id: r.id.toString(), nombre: r.nombre }))}
-      />
+      <UsuarioDetailView usuario={usuario} />
     </div>
   )
 }

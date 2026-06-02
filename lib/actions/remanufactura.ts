@@ -1,8 +1,9 @@
 'use server'
 
+import { withActionErrors } from '@/lib/action-errors'
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
-import { getSessionUserId } from '@/lib/server/user'
+import { requireCanEdit } from '@/lib/server/auth-guard'
 import { generatePackageCodeMaquinaCentroCosto } from '@/lib/qr-generator'
 import {
   inactivarPaquetesActivosDelMismoRegistroProduccion,
@@ -62,6 +63,7 @@ export type LookupPaqueteOk = {
 export type LookupPaqueteErr = { ok: false; error: string }
 
 export async function lookupPaqueteRemanufactura(raw: string): Promise<LookupPaqueteOk | LookupPaqueteErr> {
+  await requireCanEdit()
   const codigo = raw.trim()
   if (!codigo) return { ok: false, error: 'Ingrese un código' }
 
@@ -109,7 +111,7 @@ export async function saveRemanufacturaConsumo(data: {
   numeroPaquetes?: number | null
   observaciones?: string
 }) {
-  const uid = await getSessionUserId()
+  const { userId } = await requireCanEdit()
   const fecha = new Date(data.fecha + 'T12:00:00')
   const maquinaId = BigInt(data.maquinaId)
   const cantidad = data.cantidadPiezas
@@ -133,7 +135,7 @@ export async function saveRemanufacturaConsumo(data: {
       data: {
         fecha,
         maquinaId,
-        usuarioId: uid,
+        usuarioId: userId,
         sector: data.sector,
         turno: data.turno.trim() || null,
         observaciones: data.observaciones?.trim() || null,
@@ -172,7 +174,7 @@ export async function saveRemanufacturaConsumo(data: {
       data: {
         fecha,
         maquinaId,
-        usuarioId: uid,
+        usuarioId: userId,
         observaciones: data.observaciones?.trim() || null,
         total: cantidad,
         mts3: String(m3),
@@ -205,7 +207,7 @@ export async function saveRemanufacturaConsumoPaquetesQr(data: {
   paqueteIds: string[]
   sector?: RemanufacturaSectorId
 }) {
-  const uid = await getSessionUserId()
+  const { userId } = await requireCanEdit()
   const fecha = new Date(data.fecha + 'T12:00:00')
   const maquinaId = BigInt(data.maquinaId)
   const sector = data.sector ?? 1
@@ -251,7 +253,7 @@ export async function saveRemanufacturaConsumoPaquetesQr(data: {
         data: {
           fecha,
           maquinaId,
-          usuarioId: uid,
+          usuarioId: userId,
           observaciones: data.observaciones?.trim() || null,
           total,
           mts3: String(sumM3),
@@ -291,7 +293,7 @@ export async function saveRemanufacturaConsumoPaquetesQr(data: {
         data: {
           fecha,
           maquinaId,
-          usuarioId: uid,
+          usuarioId: userId,
           observaciones: data.observaciones?.trim() || null,
           total,
           mts3: String(sumM3),
@@ -322,21 +324,23 @@ export async function saveRemanufacturaConsumoPaquetesQr(data: {
 }
 
 export async function deleteRemanufactura(id: string) {
-  await getSessionUserId()
-  const rid = BigInt(id)
-  const entradas = await prisma.remanufacturaEntrada.findMany({
-    where: { remanufacturaId: rid },
-    select: { aserrioPaqueteId: true },
-  })
-  const paqueteIds = entradas.map((e) => e.aserrioPaqueteId)
-  await prisma.$transaction(async (tx) => {
-    await tx.remanufactura.delete({ where: { id: rid } })
-    if (paqueteIds.length > 0) {
-      await tx.aserrioPaquete.updateMany({
-        where: { id: { in: paqueteIds } },
-        data: { estado: 'activo' },
-      })
-    }
+  await requireCanEdit()
+  await withActionErrors('delete', async () => {
+    const rid = BigInt(id)
+    const entradas = await prisma.remanufacturaEntrada.findMany({
+      where: { remanufacturaId: rid },
+      select: { aserrioPaqueteId: true },
+    })
+    const paqueteIds = entradas.map((e) => e.aserrioPaqueteId)
+    await prisma.$transaction(async (tx) => {
+      await tx.remanufactura.delete({ where: { id: rid } })
+      if (paqueteIds.length > 0) {
+        await tx.aserrioPaquete.updateMany({
+          where: { id: { in: paqueteIds } },
+          data: { estado: 'activo' },
+        })
+      }
+    })
   })
   rev()
 }
@@ -351,7 +355,7 @@ export async function saveRemanufacturaProduccion(data: {
   cantidad: number
   numeroPaquetes?: number | null
 }) {
-  const uid = await getSessionUserId()
+  const { userId } = await requireCanEdit()
   const fecha = new Date(data.fecha + 'T12:00:00')
   const maquinaId = BigInt(data.maquinaId)
   const cantidad = data.cantidad
@@ -381,7 +385,7 @@ export async function saveRemanufacturaProduccion(data: {
       data: {
         fecha,
         maquinaId,
-        usuarioId: uid,
+        usuarioId: userId,
         total: cantidad,
         mts3: String(m3),
         sector: data.sector,
@@ -419,7 +423,7 @@ export async function saveRemanufacturaProduccion(data: {
       data: {
         fecha,
         maquinaId,
-        usuarioId: uid,
+        usuarioId: userId,
         total: cantidad,
         mts3: String(m3),
         sector: data.sector,
@@ -497,7 +501,7 @@ export async function saveRemanufacturaProduccion(data: {
 
 /** Inhabilita el QR de un paquete RM- (no pisa salida / vendido / anulado). */
 export async function disableRemanufacturaPaquete(paqueteId: string) {
-  await getSessionUserId()
+  await requireCanEdit()
   await inactivarUnPaqueteSiPermitido('remanufactura', BigInt(paqueteId))
   rev()
 }

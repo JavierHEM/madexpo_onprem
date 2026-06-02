@@ -1,10 +1,15 @@
 import Link from 'next/link'
+import { getServerSession } from 'next-auth'
+import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { toPlain } from '@/lib/json'
 import { Button } from '@/components/ui/button'
 import { InventarioHomeClient, type SectorHome } from './inventario-home-client'
 
 export default async function InventarioPage() {
+  const session = await getServerSession(authOptions)
+  const canVerHistorial = session?.user?.canAccessVerInventario ?? false
+
   const rows = await prisma.inventarioSector.findMany({
     where: { activo: true },
     orderBy: { nombre: 'asc' },
@@ -39,16 +44,18 @@ export default async function InventarioPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" asChild>
-            <Link href="/dashboard/inventario/stock-paquetes">Stock paquetes (aserradero)</Link>
-          </Button>
+          {canVerHistorial ? (
+            <Button variant="outline" asChild>
+              <Link href="/dashboard/inventario/stock-paquetes">Ver Inventarios</Link>
+            </Button>
+          ) : null}
           <Button variant="outline" asChild>
             <Link href="/dashboard/ventas-salidas">Salidas</Link>
           </Button>
         </div>
       </div>
 
-      <InventarioHomeClient sectors={sectors} />
+      <InventarioHomeClient sectors={sectors} canEdit={session?.user?.canEdit ?? false} />
     </div>
   )
 }

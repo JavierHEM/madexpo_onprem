@@ -7,7 +7,9 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { useDeleteRecord } from '@/hooks/use-delete-record'
 import { deleteTrozo, upsertTrozo } from '@/lib/actions/maestros'
+import { getActionErrorMessage } from '@/lib/action-errors'
 import { formatNumberChile } from '@/lib/format'
 import { Box, Edit, Plus, Search, Trash2 } from 'lucide-react'
 import { ListPageTitle, MasterListCard, masterTableHeaderProps } from '@/components/dashboard/list-page'
@@ -17,6 +19,7 @@ type Row = { id: string; nombre: string; medida: string; mts3: string; codSoftla
 
 export function TrozosClient({ initial }: { initial: Row[] }) {
   const router = useRouter()
+  const deleteRecord = useDeleteRecord()
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<Row | null>(null)
   const [nombre, setNombre] = useState('')
@@ -69,23 +72,18 @@ export function TrozosClient({ initial }: { initial: Row[] }) {
       setOpen(false)
       router.refresh()
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Error')
+      toast.error(getActionErrorMessage(err, { context: 'save' }))
     } finally {
       setPending(false)
     }
   }
 
-  async function confirmDelete(r: Row) {
-    if (!confirm('¿Eliminar trozo?')) return
-    setPending(true)
-    try {
-      await deleteTrozo(r.id)
-      router.refresh()
-    } catch {
-      toast.error('No se puede eliminar: hay datos relacionados.')
-    } finally {
-      setPending(false)
-    }
+  function confirmDelete(r: Row) {
+    void deleteRecord({
+      title: 'Eliminar trozo',
+      description: `Se eliminará el trozo "${r.medida}". Si está en recepciones o consumos, no podrá eliminarse.`,
+      action: () => deleteTrozo(r.id),
+    })
   }
 
   return (

@@ -2,7 +2,8 @@ import { prisma } from '@/lib/prisma'
 import { toPlain } from '@/lib/json'
 import { getRecepcionKPIs } from '@/lib/server/recepcion-kpis'
 import { RecepcionKpiCard } from '@/components/recepcion/recepcion-kpi-card'
-import { RecepcionClient, type RecepcionRow } from './recepcion-client'
+import { RecepcionClient } from './recepcion-client'
+import type { RecepcionRow } from '@/lib/recepcion-types'
 
 export default async function RecepcionListPage() {
   const [kpis, rows] = await Promise.all([
@@ -24,6 +25,8 @@ export default async function RecepcionListPage() {
     fecha: string
     patente: string | null
     chofer: string | null
+    tipoMadera: string | null
+    observaciones: string | null
     proveedor: { nombre: string } | null
     predio: { nombre: string } | null
     detalles: {
@@ -31,7 +34,7 @@ export default async function RecepcionListPage() {
       cantidadRechazo: number
       mts3: string
       mts3Rechazo: string
-      trozo: { medida: string } | null
+      trozo: { medida: string; nombre: string } | null
     }[]
   }[]
 
@@ -44,6 +47,7 @@ export default async function RecepcionListPage() {
       m3Jas += ok
       m3Rechazo += rej
       return {
+        nombre: d.trozo?.nombre ?? '—',
         medida: d.trozo?.medida ?? '—',
         cantidad: d.cantidad,
         cantidadRechazo: d.cantidadRechazo,
@@ -61,6 +65,8 @@ export default async function RecepcionListPage() {
       predio: r.predio,
       patente: r.patente,
       chofer: r.chofer,
+      tipoMadera: r.tipoMadera,
+      observaciones: r.observaciones,
       detalles,
     }
   })

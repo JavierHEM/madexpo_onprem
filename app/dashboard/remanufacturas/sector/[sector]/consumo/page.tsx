@@ -5,7 +5,8 @@ import { getRemanufacturaConsumoKPIs } from '@/lib/server/remanufactura-kpis'
 import { whereRemanufacturaConsumoSector } from '@/lib/server/remanufactura-queries'
 import { mapRemanufacturaConsumoRows } from '@/lib/remanufactura-map-rows'
 import {
-  filterMaquinasByRemanufacturaSector,
+  filterMaquinasForRemanufactura,
+  remanufacturaMachineEmptyHint,
   REMANUFACTURA_SECTOR1_DESC,
   REMANUFACTURA_SECTOR2_DESC,
 } from '@/lib/remanufactura-sectors'
@@ -21,13 +22,9 @@ export default async function RemanufacturaSectorConsumoPage({
   if (sn !== 1 && sn !== 2) notFound()
   const sector = sn as 1 | 2
 
-  const [kpis, machinesRaw, productosRaw, registrosRaw] = await Promise.all([
+  const [kpis, machinesRaw, registrosRaw] = await Promise.all([
     getRemanufacturaConsumoKPIs(sector),
     prisma.maquina.findMany({ orderBy: { nombre: 'asc' } }),
-    prisma.producto.findMany({
-      orderBy: { nombre: 'asc' },
-      include: { subcategoria: true },
-    }),
     prisma.remanufactura.findMany({
       where: whereRemanufacturaConsumoSector(sector),
       orderBy: { fecha: 'desc' },
@@ -40,7 +37,7 @@ export default async function RemanufacturaSectorConsumoPage({
     }),
   ])
 
-  const machineOpts = filterMaquinasByRemanufacturaSector(
+  const machineOpts = filterMaquinasForRemanufactura(
     toPlain(machinesRaw).map(
       (m: { id: string; nombre: string; sector?: string | null; codigo?: string | null }) => ({
         id: String(m.id),
@@ -52,22 +49,6 @@ export default async function RemanufacturaSectorConsumoPage({
     sector
   )
 
-  const productoOpts = toPlain(productosRaw).map(
-    (p: {
-      id: string
-      nombre: string
-      mts3: string
-      piezasPorPaquete?: number | null
-      subcategoria: { nombre: string } | null
-    }) => ({
-      id: String(p.id),
-      nombre: p.nombre,
-      mts3: String(p.mts3),
-      piezasPorPaquete: p.piezasPorPaquete ?? null,
-      subcategoriaNombre: p.subcategoria?.nombre ?? null,
-    })
-  )
-
   const regs = mapRemanufacturaConsumoRows(
     toPlain(registrosRaw) as Parameters<typeof mapRemanufacturaConsumoRows>[0]
   )
@@ -75,12 +56,7 @@ export default async function RemanufacturaSectorConsumoPage({
   const title = sector === 1 ? 'Sector 1 — Consumo' : 'Sector 2 — Consumo'
   const desc = sector === 1 ? REMANUFACTURA_SECTOR1_DESC : REMANUFACTURA_SECTOR2_DESC
   const listPath = `/dashboard/remanufacturas/sector/${sector}/consumo`
-  const machineHint =
-    machineOpts.length === 0
-      ? sector === 1
-        ? 'No hay máquinas que coincidan con: Mesa China, Cepilladora Mormack, Selectiva, Twin seco, Moldurera 2. Cree o renombre máquinas en Maestros.'
-        : 'No hay máquinas que coincidan con: Moldurera 1, Opticut, Finger. Cree o renombre máquinas en Maestros.'
-      : null
+  const machineHint = machineOpts.length === 0 ? remanufacturaMachineEmptyHint(sector) : null
 
   return (
     <div className="space-y-6">
@@ -106,7 +82,6 @@ export default async function RemanufacturaSectorConsumoPage({
       <RemanufacturaSectorConsumoView
         sector={sector}
         machines={machineOpts}
-        productos={productoOpts}
         registros={regs}
         listPath={listPath}
       />

@@ -1,8 +1,10 @@
 'use server'
 
+import { withActionErrors } from '@/lib/action-errors'
+import { parseAserrioProduccionMotivo } from '@/lib/aserrio-produccion-motivos'
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
-import { getSessionUserId } from '@/lib/server/user'
+import { requireCanEdit } from '@/lib/server/auth-guard'
 import { generatePackageCodeMaquinaCentroCosto } from '@/lib/qr-generator'
 import {
   inactivarPaquetesActivosDelMismoRegistroProduccion,
@@ -27,7 +29,7 @@ export async function saveAserrioConsumo(data: {
   fecha: string
   cantidades: { trozoId: string; cantidad: number }[]
 }) {
-  const uid = await getSessionUserId()
+  const { userId } = await requireCanEdit()
   const fecha = new Date(data.fecha + 'T12:00:00')
   const rows = data.cantidades.filter((c) => c.cantidad > 0)
   if (rows.length === 0) throw new Error('Ingrese al menos un trozo con cantidad > 0')
@@ -51,7 +53,7 @@ export async function saveAserrioConsumo(data: {
         fecha,
         tipoRegistro: 'consumo',
         maquinaId: null,
-        usuarioId: uid,
+        usuarioId: userId,
         total,
         mts3: String(sumM3),
       },
@@ -74,7 +76,7 @@ export async function saveAserrioConsumo(data: {
         fecha,
         tipoRegistro: 'consumo',
         maquinaId: null,
-        usuarioId: uid,
+        usuarioId: userId,
         total,
         mts3: String(sumM3),
       },
@@ -103,7 +105,7 @@ export async function saveAserrioProduccion(data: {
   cantidad: number
   motivo?: string
 }) {
-  const uid = await getSessionUserId()
+  const { userId } = await requireCanEdit()
   const fecha = new Date(data.fecha + 'T12:00:00')
   const maquinaId = BigInt(data.maquinaId)
   const cantidad = data.cantidad
@@ -121,12 +123,13 @@ export async function saveAserrioProduccion(data: {
   const turnoLabel = data.turno === 'tarde' ? 'Noche' : 'Día'
 
   const piezasPorPaquete = producto.piezasPorPaquete
-  const motivo =
-    piezasPorPaquete != null && cantidad > 0 && cantidad < piezasPorPaquete && data.motivo?.trim()
-      ? data.motivo.trim()
-      : null
-  if (piezasPorPaquete != null && cantidad > 0 && cantidad < piezasPorPaquete && !motivo) {
-    throw new Error('Indique el motivo cuando la cantidad es menor que piezas por paquete')
+  const cantidadMenorPaquete =
+    piezasPorPaquete != null && cantidad > 0 && cantidad < piezasPorPaquete
+  const motivo = cantidadMenorPaquete ? parseAserrioProduccionMotivo(data.motivo) : null
+  if (cantidadMenorPaquete && !motivo) {
+    throw new Error(
+      'Seleccione un motivo cuando la cantidad es menor que piezas por paquete: Pedido especial, No hay madera o Maquina detenida'
+    )
   }
   if (piezasPorPaquete != null && cantidad > piezasPorPaquete) {
     throw new Error('La cantidad no puede superar piezas por paquete')
@@ -139,7 +142,7 @@ export async function saveAserrioProduccion(data: {
       data: {
         fecha,
         maquinaId,
-        usuarioId: uid,
+        usuarioId: userId,
         tipoRegistro: 'produccion',
         turno: turnoLabel,
         total: cantidad,
@@ -175,7 +178,7 @@ export async function saveAserrioProduccion(data: {
       data: {
         fecha,
         maquinaId,
-        usuarioId: uid,
+        usuarioId: userId,
         tipoRegistro: 'produccion',
         turno: turnoLabel,
         total: cantidad,
@@ -254,13 +257,14 @@ export async function saveAserrioProduccion(data: {
 }
 
 export async function deleteAserrio(id: string) {
-  await prisma.aserrio.delete({ where: { id: BigInt(id) } })
+  await requireCanEdit()
+  await withActionErrors('delete', () => prisma.aserrio.delete({ where: { id: BigInt(id) } }))
   rev()
 }
 
 /** Deshabilita el QR del paquete (no borra historial). No altera paquetes ya en salida / vendido / anulado. */
 export async function disableAserrioPaquete(paqueteId: string) {
-  await getSessionUserId()
+  await requireCanEdit()
   await inactivarUnPaqueteSiPermitido('aserrio', BigInt(paqueteId))
   rev()
 }

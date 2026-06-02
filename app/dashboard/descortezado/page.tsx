@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma'
 import { toPlain } from '@/lib/json'
 import { getDescortezadoKPIs } from '@/lib/server/descortezado-kpis'
 import { DescortezadoKpiCard } from '@/components/descortezado/descortezado-kpi-card'
+import { filterMaquinasByModulo } from '@/lib/maquina-sectores'
 import { DescortezadoClient } from './descortezado-client'
 import type { DescortezadoProductionRow } from '@/components/descortezado/types'
 
@@ -62,10 +63,18 @@ export default async function DescortezadoPage() {
       })),
   }))
 
-  const machineOpts = toPlain(machines).map((m: { id: string; nombre: string }) => ({
-    id: String(m.id),
-    nombre: m.nombre,
-  }))
+  type MachineOpt = { id: string; nombre: string; sector: string | null; codigo: string | null }
+  const machineOpts = filterMaquinasByModulo<MachineOpt>(
+    toPlain(machines).map(
+      (m: { id: string; nombre: string; sector?: string | null; codigo?: string | null }) => ({
+        id: String(m.id),
+        nombre: m.nombre,
+        sector: m.sector ?? null,
+        codigo: m.codigo ?? null,
+      })
+    ),
+    'descortezado'
+  )
   const trozoOpts = toPlain(trozos).map(
     (t: { id: string; nombre: string; medida: string; mts3: string }) => ({
       id: String(t.id),

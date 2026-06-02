@@ -124,6 +124,7 @@ export function DashboardSidebar({ className }: DashboardSidebarProps) {
   const { data: session, status } = useSession()
   const isLoading = status === 'loading'
   const isAdmin = session?.user?.isAdmin ?? false
+  const rolNombre = session?.user?.rolNombre ?? ''
   const perms = session?.user?.permisosVistas ?? []
 
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
@@ -142,7 +143,7 @@ export function DashboardSidebar({ className }: DashboardSidebarProps) {
     if (isLoading) return true
     if (isAdmin) return true
     if (item.href === '/dashboard' && item.exact) return true
-    return canSeeNavHref(item.href, perms, false)
+    return canSeeNavHref(item.href, perms, rolNombre)
   }
 
   return (

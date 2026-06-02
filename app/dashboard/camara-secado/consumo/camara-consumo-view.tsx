@@ -12,12 +12,15 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { PaqueteEtiquetaCell } from '@/components/paquetes/paquete-etiqueta-cell'
 import { CamaraConsumoForm } from './camara-consumo-form'
+import { TiempoMuertoFormDialog } from '@/components/tiempos-muertos/tiempo-muerto-form-dialog'
 import { formatDateCL, getLocalDateISO } from '@/lib/date'
 import { formatNumberChile } from '@/lib/format'
 import { deleteCamaraSecado } from '@/lib/actions/camara-secado'
+import { useDeleteRecord } from '@/hooks/use-delete-record'
 import { useRouter } from 'next/navigation'
-import { Download, Plus } from 'lucide-react'
+import { Clock, Download, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 
 export type CamaraConsumoRow = {
@@ -40,11 +43,21 @@ function filterByDates(rows: CamaraConsumoRow[], desde: string, hasta: string) {
   })
 }
 
-export function CamaraConsumoView({ registros }: { registros: CamaraConsumoRow[] }) {
+type MaquinaOpt = { id: string; nombre: string }
+
+export function CamaraConsumoView({
+  registros,
+  maquinas,
+}: {
+  registros: CamaraConsumoRow[]
+  maquinas: MaquinaOpt[]
+}) {
   const router = useRouter()
+  const deleteRecord = useDeleteRecord()
   const [fechaDesde, setFechaDesde] = useState('')
   const [fechaHasta, setFechaHasta] = useState(getLocalDateISO())
   const [isFormOpen, setIsFormOpen] = useState(false)
+  const [tiempoMuertoOpen, setTiempoMuertoOpen] = useState(false)
 
   const filtered = useMemo(
     () => filterByDates(registros, fechaDesde, fechaHasta),
@@ -75,6 +88,16 @@ export function CamaraConsumoView({ registros }: { registros: CamaraConsumoRow[]
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <h2 className="text-lg font-semibold text-foreground">Historial de ingresos a cámara</h2>
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setTiempoMuertoOpen(true)}
+            className="border-border"
+            title="Registrar parada o tiempo muerto (mismo formulario que en Maestros)"
+          >
+            <Clock className="mr-2 h-4 w-4" />
+            Tiempos muertos
+          </Button>
           <Button
             type="button"
             variant="outline"
@@ -145,7 +168,7 @@ export function CamaraConsumoView({ registros }: { registros: CamaraConsumoRow[]
           <TableHeader>
             <TableRow className="dashboard-table-header-row">
               <TableHead className="font-semibold text-foreground">Ingreso</TableHead>
-              <TableHead className="font-semibold text-foreground">Paquete</TableHead>
+              <TableHead className="min-w-[14rem] font-semibold text-foreground">Paquete</TableHead>
               <TableHead className="font-semibold text-foreground">Días prog.</TableHead>
               <TableHead className="font-semibold text-foreground">Salida est.</TableHead>
               <TableHead className="font-semibold text-foreground">Estado</TableHead>
@@ -165,9 +188,7 @@ export function CamaraConsumoView({ registros }: { registros: CamaraConsumoRow[]
                 <TableRow key={r.id} className="border-border">
                   <TableCell className="font-medium">{formatDateCL(r.fechaIngreso)}</TableCell>
                   <TableCell>
-                    <span className="font-mono text-xs text-muted-foreground">{r.paquete.codigoQr}</span>
-                    <br />
-                    <span className="line-clamp-2 text-sm">{r.paquete.etiqueta}</span>
+                    <PaqueteEtiquetaCell codigoQr={r.paquete.codigoQr} etiqueta={r.paquete.etiqueta} />
                   </TableCell>
                   <TableCell>{r.diasProgramados}</TableCell>
                   <TableCell>
@@ -182,15 +203,14 @@ export function CamaraConsumoView({ registros }: { registros: CamaraConsumoRow[]
                         variant="ghost"
                         size="sm"
                         className="text-destructive"
-                        onClick={async () => {
-                          if (!confirm('¿Eliminar este ingreso? Solo si fue un error de carga.')) return
-                          try {
-                            await deleteCamaraSecado(r.id)
-                            router.refresh()
-                          } catch {
-                            toast.error('No se puede eliminar.')
-                          }
-                        }}
+                        onClick={() =>
+                          void deleteRecord({
+                            title: 'Eliminar ingreso a cámara',
+                            description:
+                              'Solo use esta opción si el ingreso fue un error de carga. Se eliminará el registro en proceso.',
+                            action: () => deleteCamaraSecado(r.id),
+                          })
+                        }
                       >
                         Eliminar
                       </Button>
@@ -202,6 +222,13 @@ export function CamaraConsumoView({ registros }: { registros: CamaraConsumoRow[]
           </TableBody>
         </Table>
       </div>
+
+      <TiempoMuertoFormDialog
+        open={tiempoMuertoOpen}
+        onOpenChange={setTiempoMuertoOpen}
+        maquinas={maquinas}
+        editing={null}
+      />
     </div>
   )
 }

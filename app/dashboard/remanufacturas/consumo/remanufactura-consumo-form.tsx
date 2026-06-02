@@ -1,5 +1,11 @@
 'use client'
 
+import {
+  filterMaquinasByModulo,
+  maquinaSectorEmptyHint,
+  maquinaSectorForModulo,
+  maquinaSectorForRemanufactura,
+} from '@/lib/maquina-sectores'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
@@ -62,14 +68,15 @@ export function RemanufacturaConsumoForm({
   const [lookupLoading, setLookupLoading] = useState(false)
   const [scanOpen, setScanOpen] = useState(false)
 
-  const sectorAserradero = useMemo(() => {
-    const f = machines.filter((m) => (m.sector || '').toUpperCase().includes('ASERR'))
-    return f.length ? f : machines
-  }, [machines])
+  const moduloRm = sector === 1 ? 'remanufactura-1' : 'remanufactura-2'
+  const maquinasSector = useMemo(
+    () => filterMaquinasByModulo(machines, moduloRm, registro?.maquinaId),
+    [machines, moduloRm, registro?.maquinaId]
+  )
 
   useEffect(() => {
     if (!registro) {
-      setMaquinaId(sectorAserradero[0]?.id || machines[0]?.id || '')
+      setMaquinaId(maquinasSector[0]?.id || '')
       setFecha(getLocalDateISO())
       setObs('')
       setLineas([])
@@ -79,7 +86,7 @@ export function RemanufacturaConsumoForm({
     setMaquinaId(registro.maquinaId)
     setObs(registro.observaciones || '')
     setLineas(registro.lineas)
-  }, [registro, machines, sectorAserradero])
+  }, [registro, machines, maquinasSector])
 
   const agregarDesdeCodigo = useCallback(
     async (raw: string) => {
@@ -157,13 +164,22 @@ export function RemanufacturaConsumoForm({
               onChange={(e) => setMaquinaId(e.target.value)}
               required
             >
-              {sectorAserradero.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.nombre}
-                  {m.codigo ? ` (${m.codigo})` : ''}
+              {maquinasSector.length === 0 ? (
+                <option value="" disabled>
+                  {maquinaSectorEmptyHint(maquinaSectorForModulo(moduloRm))}
                 </option>
-              ))}
+              ) : (
+                maquinasSector.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.nombre}
+                    {m.codigo ? ` (${m.codigo})` : ''}
+                  </option>
+                ))
+              )}
             </select>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Solo máquinas con sector «{maquinaSectorForRemanufactura(sector)}» en Maestros → Máquinas
+            </p>
           </div>
         </div>
         <div>

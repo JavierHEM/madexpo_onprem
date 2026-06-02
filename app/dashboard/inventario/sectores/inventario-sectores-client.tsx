@@ -19,6 +19,7 @@ import {
   upsertInventarioSector,
   upsertInventarioSubsector,
 } from '@/lib/actions/inventario-tomas'
+import { useDeleteRecord } from '@/hooks/use-delete-record'
 import { ChevronDown, ChevronRight, Edit, MapPinned, Plus, Search, Trash2 } from 'lucide-react'
 import { ListPageTitle, MasterListCard } from '@/components/dashboard/list-page'
 import { cn } from '@/lib/utils'
@@ -36,6 +37,7 @@ function subsForSearch(cat: SectorRow, q: string): SubRow[] {
 
 export function InventarioSectoresClient({ initial }: { initial: SectorRow[] }) {
   const router = useRouter()
+  const deleteRecord = useDeleteRecord()
   const [searchTerm, setSearchTerm] = useState('')
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
 
@@ -201,15 +203,13 @@ export function InventarioSectoresClient({ initial }: { initial: SectorRow[] }) 
                       variant="ghost"
                       size="sm"
                       className="h-8 w-8 p-0 text-red-600 hover:text-red-800"
-                      onClick={async () => {
-                        if (!confirm('¿Eliminar este sector y sus subsectores?')) return
-                        try {
-                          await deleteInventarioSector(cat.id)
-                          router.refresh()
-                        } catch {
-                          toast.error('Hay tomas de inventario u otros datos asociados.')
-                        }
-                      }}
+                      onClick={() =>
+                        void deleteRecord({
+                          title: 'Eliminar sector de inventario',
+                          description: `Se eliminará "${cat.nombre}" y todos sus subsectores. No es posible si hay tomas de inventario asociadas.`,
+                          action: () => deleteInventarioSector(cat.id),
+                        })
+                      }
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -277,15 +277,13 @@ export function InventarioSectoresClient({ initial }: { initial: SectorRow[] }) 
                               variant="ghost"
                               size="sm"
                               className="h-8 w-8 p-0 text-red-600 hover:text-red-800"
-                              onClick={async () => {
-                                if (!confirm('¿Eliminar este subsector?')) return
-                                try {
-                                  await deleteInventarioSubsector(s.id)
-                                  router.refresh()
-                                } catch {
-                                  toast.error('Hay tomas de inventario asociadas.')
-                                }
-                              }}
+                              onClick={() =>
+                                void deleteRecord({
+                                  title: 'Eliminar subsector',
+                                  description: `Se eliminará "${s.nombre}". Si hay tomas de inventario en este subsector, no podrá eliminarse.`,
+                                  action: () => deleteInventarioSubsector(s.id),
+                                })
+                              }
                             >
                               <Trash2 className="h-4 w-4" />
                             </Button>

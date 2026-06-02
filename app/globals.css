@@ -199,3 +199,52 @@
     object-fit: contain;
   }
 }
+
+/** Informe de recepción de trozos (A4). */
+@media print {
+  body.printing-recepcion-informe [data-radix-dialog-overlay] {
+    display: none !important;
+  }
+
+  body.printing-recepcion-informe .recepcion-informe-dialog {
+    position: fixed !important;
+    inset: 0 !important;
+    transform: none !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 12mm !important;
+    border: none !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    background: white !important;
+  }
+
+  body.printing-recepcion-informe .recepcion-informe-dialog > button:last-child {
+    display: none !important;
+  }
+
+  body.printing-recepcion-informe * {
+    visibility: hidden;
+  }
+
+  body.printing-recepcion-informe .recepcion-informe-sheet,
+  body.printing-recepcion-informe .recepcion-informe-sheet * {
+    visibility: visible !important;
+  }
+
+  body.printing-recepcion-informe .recepcion-informe-sheet {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    background: white;
+    color: black;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

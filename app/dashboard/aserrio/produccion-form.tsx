@@ -1,25 +1,29 @@
 'use client'
 
+import {
+  filterMaquinasByModulo,
+  maquinaSectorEmptyHint,
+  maquinaSectorForModulo,
+} from '@/lib/maquina-sectores'
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { ProductoSearchSelect } from '@/components/productos/producto-search-select'
 import { saveAserrioProduccion } from '@/lib/actions/aserrio'
+import {
+  ASERRIO_PRODUCCION_MOTIVOS,
+  isAserrioProduccionMotivo,
+} from '@/lib/aserrio-produccion-motivos'
 import { getLocalDateISO } from '@/lib/date'
 import { formatNumberChile } from '@/lib/format'
+import type { ProductoSelectOption } from '@/lib/producto-select-types'
 import { Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
 
 type M = { id: string; nombre: string; sector: string | null; codigo: string | null }
-type P = {
-  id: string
-  nombre: string
-  mts3: string
-  piezasPorPaquete: number | null
-  subcategoriaNombre: string | null
-}
 
 type Edit = {
   id: string
@@ -33,14 +37,12 @@ type Edit = {
 
 export function ProduccionForm({
   machines,
-  productos,
   registro,
   variant = 'page',
   onSaved,
   onCancel,
 }: {
   machines: M[]
-  productos: P[]
   registro?: Edit | null
   variant?: 'page' | 'modal'
   onSaved?: () => void
@@ -51,42 +53,38 @@ export function ProduccionForm({
   const [turno, setTurno] = useState<'dia' | 'tarde'>('dia')
   const [maquinaId, setMaquinaId] = useState('')
   const [productoId, setProductoId] = useState('')
+  const [selectedProduct, setSelectedProduct] = useState<ProductoSelectOption | null>(null)
   const [cantidad, setCantidad] = useState(0)
   const [motivo, setMotivo] = useState('')
-  const [q, setQ] = useState('')
   const [loading, setLoading] = useState(false)
 
-  const sectorAserradero = useMemo(() => {
-    const f = machines.filter((m) => (m.sector || '').toUpperCase().includes('ASERR'))
-    return f.length ? f : machines
-  }, [machines])
+  const maquinasSector = useMemo(
+    () => filterMaquinasByModulo(machines, 'aserradero', registro?.maquinaId),
+    [machines, registro?.maquinaId]
+  )
 
-  const filtrados = useMemo(() => {
-    const s = q.trim().toLowerCase()
-    if (!s) return productos.slice(0, 80)
-    return productos
-      .filter(
-        (p) =>
-          p.nombre.toLowerCase().includes(s) ||
-          (p.id && String(p.id).toLowerCase().includes(s))
-      )
-      .slice(0, 80)
-  }, [productos, q])
-
-  const producto = productos.find((p) => p.id === productoId)
   const m3 =
-    producto && cantidad > 0 ? cantidad * parseFloat(producto.mts3.replace(',', '.')) : 0
-  const ppp = producto?.piezasPorPaquete ?? null
+    selectedProduct && cantidad > 0
+      ? cantidad * parseFloat(selectedProduct.mts3.replace(',', '.'))
+      : 0
+  const ppp = selectedProduct?.piezasPorPaquete ?? null
   const requiereMotivo = ppp != null && cantidad > 0 && cantidad < ppp
   const invalidoMayor = ppp != null && cantidad > ppp
+  const motivoValido = !requiereMotivo || isAserrioProduccionMotivo(motivo)
+
+  useEffect(() => {
+    if (!requiereMotivo) setMotivo('')
+  }, [requiereMotivo])
 
   useEffect(() => {
     if (!registro) {
       if (variant === 'modal') {
         setMaquinaId('')
       } else {
-        setMaquinaId(sectorAserradero[0]?.id || machines[0]?.id || '')
+        setMaquinaId(maquinasSector[0]?.id || '')
       }
+      setProductoId('')
+      setSelectedProduct(null)
       return
     }
     setFecha(registro.fecha.slice(0, 10))
@@ -94,8 +92,9 @@ export function ProduccionForm({
     setMaquinaId(registro.maquinaId || '')
     setProductoId(registro.productoId || '')
     setCantidad(registro.cantidad)
-    setMotivo(registro.motivo || '')
-  }, [registro, machines, sectorAserradero, variant])
+    const m = registro.motivo?.trim() ?? ''
+    setMotivo(m && isAserrioProduccionMotivo(m) ? m : '')
+  }, [registro, machines, maquinasSector, variant])
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -103,7 +102,7 @@ export function ProduccionForm({
       toast.error('Seleccione máquina y producto')
       return
     }
-    if (invalidoMayor || (requiereMotivo && !motivo.trim())) return
+    if (invalidoMayor || (requiereMotivo && !isAserrioProduccionMotivo(motivo))) return
     setLoading(true)
     try {
       await saveAserrioProduccion({
@@ -165,42 +164,33 @@ export function ProduccionForm({
           onChange={(e) => setMaquinaId(e.target.value)}
           required
         >
-          {isModal && (
-            <option value="">
-              Seleccione máquina
+          {isModal && <option value="">Seleccione máquina</option>}
+          {maquinasSector.length === 0 ? (
+            <option value="" disabled>
+              {maquinaSectorEmptyHint(maquinaSectorForModulo('aserradero'))}
             </option>
+          ) : (
+            maquinasSector.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.nombre}
+                {m.codigo ? ` (${m.codigo})` : ''}
+              </option>
+            ))
           )}
-          {sectorAserradero.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.nombre}
-              {m.codigo ? ` (${m.codigo})` : ''}
-            </option>
-          ))}
         </select>
-        <p className="mt-1 text-xs text-muted-foreground">Máquinas del sector Aserradero</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Solo máquinas con sector «{maquinaSectorForModulo('aserradero')}» en Maestros → Máquinas
+        </p>
       </div>
-      <div>
-        <Label>Producción: salida</Label>
-        <Input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Buscar producto por nombre o código..."
-          className="mb-2"
-        />
-        <select
-          className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-          value={productoId}
-          onChange={(e) => setProductoId(e.target.value)}
-          required
-        >
-          <option value="">—</option>
-          {filtrados.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.nombre}
-            </option>
-          ))}
-        </select>
-      </div>
+      <ProductoSearchSelect
+        label="Producción: salida"
+        value={productoId}
+        onValueChange={(id, product) => {
+          setProductoId(id)
+          setSelectedProduct(product)
+        }}
+        required
+      />
       <div className="space-y-2">
         <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
           <div className="flex flex-col gap-2">
@@ -217,7 +207,7 @@ export function ProduccionForm({
           <div className="flex flex-col gap-2">
             <Label>m³</Label>
             <div className="flex h-10 items-center rounded-md border border-input bg-muted/30 px-3 text-sm">
-              {cantidad > 0 && producto ? formatNumberChile(m3, 4) : '—'}
+              {cantidad > 0 && selectedProduct ? formatNumberChile(m3, 4) : '—'}
             </div>
           </div>
         </div>
@@ -229,7 +219,7 @@ export function ProduccionForm({
         <p className="text-sm text-muted-foreground">
           Piezas por paquete estándar: <strong>{ppp}</strong>
           {requiereMotivo && (
-            <span className="block text-destructive">Debe indicar motivo si la cantidad es menor.</span>
+            <span className="block text-destructive">Debe seleccionar un motivo si la cantidad es menor.</span>
           )}
           {invalidoMayor && (
             <span className="block text-destructive">La cantidad no puede superar {ppp}.</span>
@@ -239,7 +229,19 @@ export function ProduccionForm({
       {requiereMotivo && (
         <div>
           <Label>Motivo</Label>
-          <Input value={motivo} onChange={(e) => setMotivo(e.target.value)} required={requiereMotivo} />
+          <select
+            className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            value={motivo}
+            onChange={(e) => setMotivo(e.target.value)}
+            required
+          >
+            <option value="">— Seleccione motivo —</option>
+            {ASERRIO_PRODUCCION_MOTIVOS.map((opcion) => (
+              <option key={opcion} value={opcion}>
+                {opcion}
+              </option>
+            ))}
+          </select>
         </div>
       )}
       {!isModal && (
@@ -253,7 +255,7 @@ export function ProduccionForm({
         </Button>
         <Button
           type="submit"
-          disabled={loading || invalidoMayor || (requiereMotivo && !motivo.trim())}
+          disabled={loading || invalidoMayor || !motivoValido}
           className={cn(isModal && 'bg-primary text-primary-foreground hover:bg-primary/90')}
         >
           {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

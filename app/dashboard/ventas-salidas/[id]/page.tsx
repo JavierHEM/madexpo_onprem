@@ -51,6 +51,7 @@ export default async function VentaSalidaDetailPage({ params }: { params: Promis
 
   const initial: DocVM = {
     id: doc.id.toString(),
+    numeroDocumento: doc.numeroDocumento,
     fechaHora: doc.fechaHora.toISOString(),
     cliente: doc.cliente,
     tipoSalida: doc.tipoSalida,
@@ -63,6 +64,10 @@ export default async function VentaSalidaDetailPage({ params }: { params: Promis
   }
 
   return (
-    <VentaSalidaDocumento initial={initial} isAdmin={session?.user?.isAdmin ?? false} />
+    <VentaSalidaDocumento
+      initial={initial}
+      isAdmin={session?.user?.isAdmin ?? false}
+      canEdit={session?.user?.canEdit ?? false}
+    />
   )
 }

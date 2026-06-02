@@ -1,8 +1,9 @@
 'use server'
 
+import { withActionErrors } from '@/lib/action-errors'
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
-import { getSessionUserId } from '@/lib/server/user'
+import { requireCanEdit } from '@/lib/server/auth-guard'
 
 function rev() {
   revalidatePath('/dashboard/recepcion')
@@ -28,7 +29,7 @@ export async function saveRecepcion(data: {
   observaciones?: string
   detalles: RecepcionDetalleInput[]
 }) {
-  const uid = await getSessionUserId()
+  const { userId } = await requireCanEdit()
   const proveedorId = BigInt(data.proveedorId)
   const predioId = BigInt(data.predioId)
   let cantidadM3 = 0
@@ -51,7 +52,7 @@ export async function saveRecepcion(data: {
         tipoMadera: data.tipoMadera?.trim() || null,
         observaciones: data.observaciones?.trim() || null,
         cantidadM3: String(cantidadM3),
-        usuarioId: uid,
+        usuarioId: userId,
       },
     })
     await prisma.recepcionDetalle.deleteMany({ where: { recepcionId: id } })
@@ -80,7 +81,7 @@ export async function saveRecepcion(data: {
         tipoMadera: data.tipoMadera?.trim() || null,
         observaciones: data.observaciones?.trim() || null,
         cantidadM3: String(cantidadM3),
-        usuarioId: uid,
+        usuarioId: userId,
       },
     })
     for (const d of data.detalles) {
@@ -101,6 +102,7 @@ export async function saveRecepcion(data: {
 }
 
 export async function deleteRecepcion(id: string) {
-  await prisma.recepcion.delete({ where: { id: parseInt(id, 10) } })
+  await requireCanEdit()
+  await withActionErrors('delete', () => prisma.recepcion.delete({ where: { id: parseInt(id, 10) } }))
   rev()
 }

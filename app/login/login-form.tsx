@@ -18,31 +18,38 @@ import { Loader2 } from 'lucide-react'
 
 export function LoginForm() {
   const router = useRouter()
-  const [rut, setRut] = useState('')
-  const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(false)
+  const [pending, setPending] = useState(false)
 
-  async function onSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    setPending(true)
     setError(null)
-    setLoading(true)
-    try {
-      const res = await signIn('rut-password', {
-        rut,
-        password,
-        redirect: false,
-        callbackUrl: '/dashboard',
-      })
-      if (res?.error) {
-        setError('RUT o contraseña incorrectos.')
-        return
-      }
-      router.push('/dashboard')
-      router.refresh()
-    } finally {
-      setLoading(false)
+
+    const formData = new FormData(e.currentTarget)
+    const rut = String(formData.get('rut') ?? '')
+    const password = String(formData.get('password') ?? '')
+
+    const res = await signIn('rut-password', {
+      rut,
+      password,
+      redirect: false,
+      callbackUrl: '/dashboard',
+    })
+
+    if (res?.error) {
+      setPending(false)
+      setError('RUT o contraseña incorrectos.')
+      return
     }
+
+    if (res?.ok && res.url) {
+      router.push(res.url)
+      router.refresh()
+      return
+    }
+
+    setPending(false)
   }
 
   return (
@@ -53,10 +60,13 @@ export function LoginForm() {
           Usa tu <strong>RUT</strong> (no correo electrónico) y tu contraseña.
         </CardDescription>
       </CardHeader>
-      <form onSubmit={onSubmit}>
+      <form onSubmit={handleSubmit}>
         <CardContent className="space-y-4">
           {error && (
-            <div className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            <div
+              className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+              role="alert"
+            >
               {error}
             </div>
           )}
@@ -67,8 +77,6 @@ export function LoginForm() {
               name="rut"
               autoComplete="username"
               placeholder="12.345.678-9"
-              value={rut}
-              onChange={(e) => setRut(e.target.value)}
               required
             />
           </div>
@@ -79,15 +87,13 @@ export function LoginForm() {
               name="password"
               type="password"
               autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
               required
             />
           </div>
         </CardContent>
         <CardFooter className="flex justify-end gap-2">
-          <Button type="submit" disabled={loading} className="min-w-[120px]">
-            {loading ? (
+          <Button type="submit" disabled={pending} className="min-w-[120px]">
+            {pending ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
                 Entrando…

@@ -9,23 +9,38 @@ function clientHasRemanufactura(c: PrismaClient | undefined): boolean {
   return typeof d?.findMany === 'function'
 }
 
+function clientHasSalidaNumeroDocumento(c: PrismaClient): boolean {
+  const runtime = (
+    c as unknown as {
+      _runtimeDataModel?: { models?: Record<string, { fields?: { name: string }[] }> }
+    }
+  )._runtimeDataModel
+  const fields = runtime?.models?.SalidaDocumento?.fields
+  return fields?.some((f) => f.name === 'numeroDocumento') ?? false
+}
+
+function clientIsUsable(c: PrismaClient | undefined): boolean {
+  if (!c || !clientHasRemanufactura(c)) return false
+  return clientHasSalidaNumeroDocumento(c)
+}
+
 /**
  * En desarrollo, el singleton global puede quedar con un PrismaClient viejo (sin delegates nuevos)
  * tras `prisma generate` sin reiniciar el servidor. Recreamos el cliente si falta un modelo esperado.
  */
 function getPrisma(): PrismaClient {
   const existing = globalForPrisma.prisma
-  if (clientHasRemanufactura(existing)) {
-    return existing!
+  if (existing && clientIsUsable(existing)) {
+    return existing
   }
   if (existing) {
     void existing.$disconnect().catch(() => {})
     globalForPrisma.prisma = undefined
   }
   const client = new PrismaClient()
-  if (!clientHasRemanufactura(client)) {
+  if (!clientIsUsable(client)) {
     throw new Error(
-      'Prisma Client sin modelo remanufactura. Detenga npm run dev, ejecute npx prisma generate y npx prisma db push, y reinicie.'
+      'Prisma Client desactualizado. Detenga npm run dev, ejecute npx prisma generate (y migraciones si aplica) y reinicie.'
     )
   }
   if (process.env.NODE_ENV !== 'production') {
