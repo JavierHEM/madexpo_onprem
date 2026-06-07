@@ -171,7 +171,7 @@ export function ProductoSearchSelect({
             className="absolute left-0 right-0 top-full z-50 mt-1 max-h-56 overflow-auto rounded-md border border-border bg-popover py-1 text-popover-foreground shadow-md"
           >
             {results.map((p) => (
-              <li key={p.id} role="option">
+              <li key={p.id} role="option" aria-selected={value === p.id}>
                 <button
                   type="button"
                   className="w-full px-3 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground"

@@ -5,6 +5,8 @@ export type DescortezadoProductionRow = {
   maquinaId: string | null
   total: number
   mts3: string
+  /** Rechazo manual (m³ JAS) sin detalle por trozo — columna m3_rechazo_otros. */
+  m3RechazoManual: string
   maquina: { nombre: string } | null
   detalles: {
     trozoId: string

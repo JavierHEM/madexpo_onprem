@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/dialog'
 import { formatNumberChile } from '@/lib/format'
 import { parseEtiquetaPaquete } from '@/lib/parse-etiqueta-paquete'
+import { cn } from '@/lib/utils'
 
 export type PaqueteEtiquetaDialogProps = {
   open: boolean
@@ -66,9 +67,11 @@ export function PaqueteEtiquetaDialog({
   useEffect(() => {
     if (!open) return
     const onBeforePrint = () => {
+      document.documentElement.classList.add('printing-etiqueta')
       document.body.classList.add('printing-etiqueta')
     }
     const onAfterPrint = () => {
+      document.documentElement.classList.remove('printing-etiqueta')
       document.body.classList.remove('printing-etiqueta')
     }
     window.addEventListener('beforeprint', onBeforePrint)
@@ -76,6 +79,7 @@ export function PaqueteEtiquetaDialog({
     return () => {
       window.removeEventListener('beforeprint', onBeforePrint)
       window.removeEventListener('afterprint', onAfterPrint)
+      document.documentElement.classList.remove('printing-etiqueta')
       document.body.classList.remove('printing-etiqueta')
     }
   }, [open])
@@ -178,8 +182,8 @@ export function PaqueteEtiquetaDialog({
               </div>
             </div>
 
-            <div className="rounded-md border-2 border-slate-300 bg-slate-50/80 px-3 py-2 text-center print:rounded-[1.5mm] print:border-[0.35mm] print:px-[2mm] print:py-[1.5mm]">
-              <p className="text-sm font-bold leading-tight text-black print:text-[9pt]">
+            <div className="etiqueta-madexpo-producto rounded-md border-2 border-slate-300 bg-slate-50/80 px-3 py-2.5 text-center print:rounded-[1.5mm] print:border-[0.35mm] print:px-[2mm] print:py-[2mm]">
+              <p className="text-lg font-bold leading-snug text-black print:text-[13pt] print:leading-tight">
                 {prod || '—'}
               </p>
             </div>
@@ -209,7 +213,7 @@ export function PaqueteEtiquetaDialog({
                   value={cc || '—'}
                 />
                 <EtiquetaPill label="Máquina" value={mq || '—'} />
-                <EtiquetaPill label="Nombre Producto" value={prod || '—'} />
+                <EtiquetaPill label="Nombre Producto" value={prod || '—'} emphasize />
               </div>
             </div>
           </div>
@@ -228,11 +232,26 @@ export function PaqueteEtiquetaDialog({
   )
 }
 
-function EtiquetaPill({ label, value }: { label: string; value: string }) {
+function EtiquetaPill({
+  label,
+  value,
+  emphasize,
+}: {
+  label: string
+  value: string
+  emphasize?: boolean
+}) {
   return (
     <div className="rounded-md border border-neutral-300 bg-white px-2 py-1.5 text-right text-[11px] leading-tight text-neutral-950 shadow-sm print:rounded-[1mm] print:border-[0.25mm] print:px-[2mm] print:py-[1mm] print:text-[6.5pt]">
       <span className="text-neutral-600 print:text-neutral-600">{label} </span>
-      <span className="break-words font-semibold text-neutral-950 print:text-neutral-950">{value}</span>
+      <span
+        className={cn(
+          'break-words font-semibold text-neutral-950 print:text-neutral-950',
+          emphasize && 'text-sm print:text-[8pt] print:font-bold'
+        )}
+      >
+        {value}
+      </span>
     </div>
   )
 }

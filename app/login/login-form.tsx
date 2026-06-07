@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import { signIn } from 'next-auth/react'
-import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -16,8 +15,21 @@ import {
 } from '@/components/ui/card'
 import { Loader2 } from 'lucide-react'
 
+const DEFAULT_CALLBACK = '/dashboard'
+
+function loginErrorMessage(error: string | undefined): string {
+  if (!error) return 'RUT o contraseña incorrectos.'
+  if (error.includes('Demasiados intentos')) return error
+  if (error === 'CredentialsSignin') return 'RUT o contraseña incorrectos.'
+  return 'No se pudo iniciar sesión. Intente de nuevo.'
+}
+
+/** Navegación completa: la cookie de sesión viaja en la siguiente petición (evita race con middleware). */
+function navigateAfterLogin(url: string) {
+  window.location.assign(url)
+}
+
 export function LoginForm() {
-  const router = useRouter()
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
 
@@ -30,26 +42,33 @@ export function LoginForm() {
     const rut = String(formData.get('rut') ?? '')
     const password = String(formData.get('password') ?? '')
 
-    const res = await signIn('rut-password', {
-      rut,
-      password,
-      redirect: false,
-      callbackUrl: '/dashboard',
-    })
+    try {
+      const res = await signIn('rut-password', {
+        rut,
+        password,
+        redirect: false,
+        callbackUrl: DEFAULT_CALLBACK,
+      })
 
-    if (res?.error) {
+      if (res?.error) {
+        setPending(false)
+        setError(loginErrorMessage(res.error))
+        return
+      }
+
+      if (res?.ok) {
+        const target =
+          res.url && !res.url.includes('/login') ? res.url : DEFAULT_CALLBACK
+        navigateAfterLogin(target)
+        return
+      }
+
       setPending(false)
-      setError('RUT o contraseña incorrectos.')
-      return
+      setError('No se pudo iniciar sesión. Intente de nuevo.')
+    } catch {
+      setPending(false)
+      setError('Error de conexión. Verifique que el servidor esté activo.')
     }
-
-    if (res?.ok && res.url) {
-      router.push(res.url)
-      router.refresh()
-      return
-    }
-
-    setPending(false)
   }
 
   return (
@@ -78,6 +97,7 @@ export function LoginForm() {
               autoComplete="username"
               placeholder="12.345.678-9"
               required
+              disabled={pending}
             />
           </div>
           <div className="space-y-2">
@@ -88,6 +108,7 @@ export function LoginForm() {
               type="password"
               autoComplete="current-password"
               required
+              disabled={pending}
             />
           </div>
         </CardContent>

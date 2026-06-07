@@ -77,7 +77,7 @@ export function maquinaSectorEmptyHint(sector: MaquinaSector): string {
   return `No hay máquinas con sector «${sector}» en Maestros → Máquinas. Asigne el sector correcto a cada equipo.`
 }
 
-type MaquinaConSector = { id: string; sector: string | null }
+export type MaquinaConSector = { id: string; nombre: string; sector?: string | null | undefined }
 
 /**
  * Filtra máquinas por el campo sector de maestros (coincidencia exacta tras normalizar).
@@ -101,4 +101,18 @@ export function filterMaquinasByModulo<T extends MaquinaConSector>(
   selectedMaquinaId?: string | null
 ): T[] {
   return filterMaquinasByMaquinaSector(machines, maquinaSectorForModulo(modulo), selectedMaquinaId)
+}
+
+export type MaquinaOptTiempoMuerto = { id: string; nombre: string }
+
+/** Listado de máquinas para el formulario de tiempos muertos (opcionalmente filtrado por sector del módulo). */
+export function maquinasParaTiempoMuerto<T extends MaquinaConSector>(
+  machines: T[],
+  modulo?: ModuloMaquina,
+  selectedMaquinaId?: string | null
+): MaquinaOptTiempoMuerto[] {
+  const list = modulo
+    ? filterMaquinasByModulo(machines, modulo, selectedMaquinaId)
+    : machines
+  return list.map(({ id, nombre }) => ({ id, nombre }))
 }

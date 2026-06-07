@@ -2,7 +2,6 @@ import { prisma } from '@/lib/prisma'
 import { toPlain } from '@/lib/json'
 import { getCamaraSecadoConsumoKPIs } from '@/lib/server/camara-secado-kpis'
 import { m3DesdePaquete } from '@/lib/server/paquete-m3'
-import { filterMaquinasByModulo } from '@/lib/maquina-sectores'
 import { CamaraConsumoKPICard } from '@/components/camara-secado/camara-consumo-kpi-card'
 import { CamaraConsumoView } from './camara-consumo-view'
 
@@ -43,15 +42,11 @@ export default async function CamaraSecadoConsumoPage() {
     })
   )
 
-  type MaquinaOpt = { id: string; nombre: string; sector: string | null }
-  const maquinasPlain = filterMaquinasByModulo<MaquinaOpt>(
-    toPlain(machines).map((m: { id: unknown; nombre: string; sector?: string | null }) => ({
-      id: String(m.id),
-      nombre: m.nombre,
-      sector: m.sector ?? null,
-    })),
-    'camara-secado'
-  ).map(({ id, nombre }) => ({ id, nombre }))
+  const maquinasPlain = toPlain(machines).map((m: { id: unknown; nombre: string; sector?: string | null }) => ({
+    id: String(m.id),
+    nombre: m.nombre,
+    sector: m.sector ?? null,
+  }))
 
   return (
     <div className="space-y-6">

@@ -27,6 +27,7 @@ export default async function DescortezadoPage() {
     maquinaId: string | null
     total: number
     mts3: string
+    m3RechazoOtros: string
     maquina: { nombre: string } | null
     detalles: {
       trozoId: string | null
@@ -44,6 +45,7 @@ export default async function DescortezadoPage() {
     maquinaId: r.maquinaId != null ? String(r.maquinaId) : null,
     total: r.total,
     mts3: String(r.mts3),
+    m3RechazoManual: String(r.m3RechazoOtros ?? '0'),
     maquina: r.maquina,
     detalles: r.detalles
       .filter((d) => d.trozoId != null)
@@ -64,17 +66,15 @@ export default async function DescortezadoPage() {
   }))
 
   type MachineOpt = { id: string; nombre: string; sector: string | null; codigo: string | null }
-  const machineOpts = filterMaquinasByModulo<MachineOpt>(
-    toPlain(machines).map(
-      (m: { id: string; nombre: string; sector?: string | null; codigo?: string | null }) => ({
-        id: String(m.id),
-        nombre: m.nombre,
-        sector: m.sector ?? null,
-        codigo: m.codigo ?? null,
-      })
-    ),
-    'descortezado'
+  const allMachines = toPlain(machines).map(
+    (m: { id: string; nombre: string; sector?: string | null; codigo?: string | null }) => ({
+      id: String(m.id),
+      nombre: m.nombre,
+      sector: m.sector ?? null,
+      codigo: m.codigo ?? null,
+    })
   )
+  const machineOpts = filterMaquinasByModulo<MachineOpt>(allMachines, 'descortezado')
   const trozoOpts = toPlain(trozos).map(
     (t: { id: string; nombre: string; medida: string; mts3: string }) => ({
       id: String(t.id),
@@ -101,7 +101,12 @@ export default async function DescortezadoPage() {
         medidaTrozoMayorRecepcionDia={kpis.medidaTrozoMayorRecepcionDia}
       />
 
-      <DescortezadoClient production={production} machines={machineOpts} trozos={trozoOpts} />
+      <DescortezadoClient
+        production={production}
+        machines={machineOpts}
+        allMachines={allMachines}
+        trozos={trozoOpts}
+      />
     </div>
   )
 }

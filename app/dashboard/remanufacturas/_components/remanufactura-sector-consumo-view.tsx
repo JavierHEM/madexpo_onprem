@@ -22,7 +22,6 @@ import { TiempoMuertoFormDialog } from '@/components/tiempos-muertos/tiempo-muer
 import { PaqueteEtiquetaCell } from '@/components/paquetes/paquete-etiqueta-cell'
 import { RemanufacturaManualConsumoForm } from '@/app/dashboard/remanufacturas/_components/remanufactura-manual-consumo-form'
 import { RemanufacturaConsumoForm } from '@/app/dashboard/remanufacturas/consumo/remanufactura-consumo-form'
-import { filterMaquinasByModulo } from '@/lib/maquina-sectores'
 import { parseEtiquetaPaquete } from '@/lib/parse-etiqueta-paquete'
 import { formatDateCL, getLocalDateISO } from '@/lib/date'
 import { formatNumberChile } from '@/lib/format'
@@ -115,14 +114,7 @@ export function RemanufacturaSectorConsumoView({
   const [viewing, setViewing] = useState<RemanufacturaSectorConsumoRow | null>(null)
   const [tiempoMuertoOpen, setTiempoMuertoOpen] = useState(false)
 
-  const maquinasTiempoMuerto = useMemo(
-    () =>
-      filterMaquinasByModulo(machines, sector === 1 ? 'remanufactura-1' : 'remanufactura-2').map((m) => ({
-        id: m.id,
-        nombre: m.nombre,
-      })),
-    [machines, sector]
-  )
+  const moduloTiempoMuerto = sector === 1 ? 'remanufactura-1' : 'remanufactura-2'
 
   const maquinasEnHistorial = useMemo(() => {
     const map = new Map<string, string>()
@@ -563,7 +555,8 @@ export function RemanufacturaSectorConsumoView({
       <TiempoMuertoFormDialog
         open={tiempoMuertoOpen}
         onOpenChange={setTiempoMuertoOpen}
-        maquinas={maquinasTiempoMuerto}
+        maquinas={machines}
+        modulo={moduloTiempoMuerto}
         editing={null}
       />
     </div>

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -9,9 +9,19 @@ import { Textarea } from '@/components/ui/textarea'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { upsertTiempoMuerto } from '@/lib/actions/tiempos-muertos'
 import { nowDateTimeLocalValue, toDateTimeLocalValue } from '@/lib/date'
+import {
+  type ModuloMaquina,
+  type MaquinaConSector,
+  maquinaSectorEmptyHint,
+  maquinaSectorForModulo,
+  maquinasParaTiempoMuerto,
+  type MaquinaOptTiempoMuerto,
+} from '@/lib/maquina-sectores'
 import { toast } from 'sonner'
 
-export type MaquinaOpt = { id: string; nombre: string }
+export type MaquinaOpt = MaquinaOptTiempoMuerto
+
+export type MaquinaConSectorOpt = MaquinaConSector
 
 /** Datos para edición; en alta nueva se pasa `null`. */
 export type TiempoMuertoEditRow = {
@@ -29,11 +39,15 @@ export function TiempoMuertoFormDialog({
   open,
   onOpenChange,
   maquinas,
+  modulo,
   editing,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  maquinas: MaquinaOpt[]
+  /** Máquinas con sector (recomendado) para filtrar por módulo. */
+  maquinas: MaquinaConSectorOpt[]
+  /** Si se indica, solo se listan máquinas del sector operativo del módulo. */
+  modulo?: ModuloMaquina
   editing: TiempoMuertoEditRow | null
 }) {
   const router = useRouter()
@@ -45,6 +59,13 @@ export function TiempoMuertoFormDialog({
   const [motivo, setMotivo] = useState('')
   const [observaciones, setObservaciones] = useState('')
   const [pending, setPending] = useState(false)
+
+  const maquinasFiltradas = useMemo(
+    () => maquinasParaTiempoMuerto(maquinas, modulo, editing?.maquinaId),
+    [maquinas, modulo, editing?.maquinaId]
+  )
+
+  const sectorLabel = modulo ? maquinaSectorForModulo(modulo) : null
 
   useEffect(() => {
     if (!open) return
@@ -98,19 +119,33 @@ export function TiempoMuertoFormDialog({
         </DialogHeader>
         <form onSubmit={onSubmit} className="space-y-3">
           <div>
-            <Label>Máquina</Label>
+            <Label>
+              Máquina
+              {sectorLabel ? (
+                <span className="ml-1 font-normal text-muted-foreground">(sector {sectorLabel})</span>
+              ) : null}
+            </Label>
             <select
               className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               value={maquinaId}
               onChange={(e) => setMaquinaId(e.target.value)}
             >
-              <option value="">— Sin máquina —</option>
-              {maquinas.map((m) => (
+              <option value="">
+                {maquinasFiltradas.length === 0 && modulo
+                  ? `— ${maquinaSectorEmptyHint(maquinaSectorForModulo(modulo))} —`
+                  : '— Sin máquina —'}
+              </option>
+              {maquinasFiltradas.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.nombre}
                 </option>
               ))}
             </select>
+            {modulo && maquinasFiltradas.length === 0 ? (
+              <p className="mt-1 text-xs text-muted-foreground">
+                {maquinaSectorEmptyHint(maquinaSectorForModulo(modulo))}
+              </p>
+            ) : null}
           </div>
           <div>
             <Label>Fecha y hora inicio</Label>

@@ -24,7 +24,6 @@ import { ProduccionForm } from '../produccion-form'
 import { formatDateCL, formatEtiquetaProduccionTimestamp, getLocalDateISO } from '@/lib/date'
 import { formatNumberChile, labelTurnoAserraderoProduccion } from '@/lib/format'
 import { disableAserrioPaquete } from '@/lib/actions/aserrio'
-import { filterMaquinasByModulo } from '@/lib/maquina-sectores'
 import { useConfirmAction } from '@/hooks/use-delete-record'
 import { useRouter } from 'next/navigation'
 import { Clock, Download, Eye, Plus, QrCode, Trash2 } from 'lucide-react'
@@ -96,15 +95,6 @@ export function AserrioProduccionView({
     const byDate = filterByDates(producciones, fechaDesde, fechaHasta)
     return filterByProduct(byDate, productoQ)
   }, [producciones, fechaDesde, fechaHasta, productoQ])
-
-  const maquinasTiempoMuerto = useMemo(
-    () =>
-      filterMaquinasByModulo(machines, 'aserradero').map((m) => ({
-        id: m.id,
-        nombre: m.nombre,
-      })),
-    [machines]
-  )
 
   function exportExcel() {
     if (filtered.length === 0) {
@@ -442,7 +432,8 @@ export function AserrioProduccionView({
       <TiempoMuertoFormDialog
         open={tiempoMuertoOpen}
         onOpenChange={setTiempoMuertoOpen}
-        maquinas={maquinasTiempoMuerto}
+        maquinas={machines}
+        modulo="aserradero"
         editing={null}
       />
     </div>

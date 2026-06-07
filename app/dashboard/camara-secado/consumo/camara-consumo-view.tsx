@@ -43,7 +43,7 @@ function filterByDates(rows: CamaraConsumoRow[], desde: string, hasta: string) {
   })
 }
 
-type MaquinaOpt = { id: string; nombre: string }
+type MaquinaOpt = { id: string; nombre: string; sector?: string | null }
 
 export function CamaraConsumoView({
   registros,
@@ -227,6 +227,7 @@ export function CamaraConsumoView({
         open={tiempoMuertoOpen}
         onOpenChange={setTiempoMuertoOpen}
         maquinas={maquinas}
+        modulo="camara-secado"
         editing={null}
       />
     </div>

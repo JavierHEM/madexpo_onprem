@@ -27,5 +27,7 @@ declare module 'next-auth/jwt' {
     rut: string
     rolNombre: string
     permisosVistas: string[]
+    /** Marca de tiempo (ms) del último refresh de permisos desde la BD. */
+    authRefreshedAt?: number
   }
 }

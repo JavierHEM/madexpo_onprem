@@ -20,6 +20,7 @@ export default async function EditarDescPage({ params }: { params: { id: string 
     id: string
     fecha: string
     maquinaId: string | null
+    m3RechazoOtros: string
     detalles: { trozoId: string | null; cantidad: number; cantidadRechazo: number }[]
   }
 
@@ -27,6 +28,7 @@ export default async function EditarDescPage({ params }: { params: { id: string 
     id: String(r.id),
     fecha: r.fecha,
     maquinaId: r.maquinaId != null ? String(r.maquinaId) : null,
+    m3RechazoManual: String(r.m3RechazoOtros ?? '0'),
     detalles: r.detalles
       .filter((d) => d.trozoId != null)
       .map((d) => ({

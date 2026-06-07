@@ -24,7 +24,6 @@ import { ReaserrioProduccionForm } from './reaserrio-produccion-form'
 import { formatDateCL, formatEtiquetaProduccionTimestamp, getLocalDateISO } from '@/lib/date'
 import { formatNumberChile } from '@/lib/format'
 import { deleteReaserrio } from '@/lib/actions/reaserrio'
-import { filterMaquinasByModulo } from '@/lib/maquina-sectores'
 import { useDeleteRecord } from '@/hooks/use-delete-record'
 import { useRouter } from 'next/navigation'
 import { Clock, Download, Eye, Plus, QrCode, Trash2 } from 'lucide-react'
@@ -86,15 +85,6 @@ export function ReaserrioProduccionView({
   const [viewing, setViewing] = useState<ReaserrioProduccionRow | null>(null)
   const [etiquetaOpen, setEtiquetaOpen] = useState<ReaserrioProduccionRow | null>(null)
   const [tiempoMuertoOpen, setTiempoMuertoOpen] = useState(false)
-
-  const maquinasTiempoMuerto = useMemo(
-    () =>
-      filterMaquinasByModulo(machines, 'reaserrio').map((m) => ({
-        id: m.id,
-        nombre: m.nombre,
-      })),
-    [machines]
-  )
 
   const editPayload = editing
     ? {
@@ -502,7 +492,8 @@ export function ReaserrioProduccionView({
       <TiempoMuertoFormDialog
         open={tiempoMuertoOpen}
         onOpenChange={setTiempoMuertoOpen}
-        maquinas={maquinasTiempoMuerto}
+        maquinas={machines}
+        modulo="reaserrio"
         editing={null}
       />
     </div>

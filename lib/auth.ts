@@ -7,6 +7,29 @@ import { normalizeRut } from '@/lib/rut'
 import { buildSessionUserFlags } from '@/lib/session-user'
 
 export const SESSION_MAX_AGE = 60 * 60 * 8 // 8 h
+/** Revalidar rol/permisos desde la BD como máximo cada 5 min (evita 2 queries por request). */
+const AUTH_DB_REFRESH_MS = 5 * 60 * 1000
+
+function applyAuthUserToToken(
+  token: Record<string, unknown>,
+  db: {
+    id: string
+    name: string
+    email: string
+    rut: string
+    rolNombre: string
+    permisosVistas: string[]
+  }
+) {
+  token.id = db.id
+  token.sub = db.id
+  token.name = db.name
+  token.email = db.email
+  token.rut = db.rut
+  token.rolNombre = db.rolNombre
+  token.permisosVistas = db.permisosVistas
+  token.authRefreshedAt = Date.now()
+}
 
 export const authOptions: NextAuthOptions = {
   session: {
@@ -46,55 +69,46 @@ export const authOptions: NextAuthOptions = {
     }),
   ],
   callbacks: {
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger }) {
       if (user) {
-        token.id = user.id
-        token.sub = user.id
-        token.name = user.name
-        token.email = user.email
-        token.rut = (user as { rut?: string }).rut ?? ''
-        token.rolNombre = (user as { rolNombre?: string }).rolNombre ?? ''
-        token.permisosVistas = (user as { permisosVistas?: string[] }).permisosVistas ?? []
+        applyAuthUserToToken(token as Record<string, unknown>, {
+          id: user.id,
+          name: user.name ?? '',
+          email: user.email ?? '',
+          rut: (user as { rut?: string }).rut ?? '',
+          rolNombre: (user as { rolNombre?: string }).rolNombre ?? '',
+          permisosVistas: (user as { permisosVistas?: string[] }).permisosVistas ?? [],
+        })
         return token
       }
 
       const userId = (token.id as string | undefined) ?? (token.sub as string | undefined)
       if (!userId) return token
 
-      const db = await loadAuthUserById(userId)
-      if (!db) return token
+      const lastRefresh = (token.authRefreshedAt as number | undefined) ?? 0
+      const shouldRefreshFromDb =
+        trigger === 'update' || Date.now() - lastRefresh > AUTH_DB_REFRESH_MS
 
-      token.id = db.id
-      token.sub = db.id
-      token.name = db.name
-      token.email = db.email
-      token.rut = db.rut
-      token.rolNombre = db.rolNombre
-      token.permisosVistas = db.permisosVistas
+      if (shouldRefreshFromDb) {
+        const db = await loadAuthUserById(userId)
+        if (db) {
+          applyAuthUserToToken(token as Record<string, unknown>, db)
+        }
+      }
+
       return token
     },
     async session({ session, token }) {
       if (!session.user) return session
 
-      const userId = (token.id as string | undefined) ?? (token.sub as string | undefined)
-      const db = userId ? await loadAuthUserById(userId) : null
-
-      const rolNombre = db?.rolNombre ?? (token.rolNombre as string) ?? ''
+      const rolNombre = (token.rolNombre as string) ?? ''
       const flags = buildSessionUserFlags(rolNombre)
 
-      if (db) {
-        session.user.id = db.id
-        session.user.name = db.name
-        session.user.rut = db.rut
-        session.user.email = db.email
-        session.user.permisosVistas = db.permisosVistas
-      } else {
-        session.user.id = (token.id as string) ?? (token.sub as string) ?? ''
-        session.user.rut = (token.rut as string) ?? ''
-        session.user.permisosVistas = (token.permisosVistas as string[] | undefined) ?? []
-        if (token.name) session.user.name = token.name as string
-        if (token.email) session.user.email = token.email as string
-      }
+      session.user.id = (token.id as string) ?? (token.sub as string) ?? ''
+      session.user.rut = (token.rut as string) ?? ''
+      session.user.permisosVistas = (token.permisosVistas as string[] | undefined) ?? []
+      if (token.name) session.user.name = token.name as string
+      if (token.email) session.user.email = token.email as string
 
       session.user.rolNombre = flags.rolNombre
       session.user.isAdmin = flags.isAdmin

@@ -19,13 +19,16 @@ export async function saveDescortezado(data: {
   id?: string
   fecha: string
   maquinaId: string
+  /** Rechazo manual (m³ JAS) sin trozos — se guarda en m3_rechazo_otros. */
+  m3RechazoManual?: number
   detalles: DescDetalleInput[]
 }) {
   const { userId } = await requireCanEdit()
   const maquinaId = BigInt(data.maquinaId)
   const fecha = new Date(data.fecha + 'T12:00:00')
+  const m3RechazoManual = Math.max(0, data.m3RechazoManual ?? 0)
 
-  /** Cabecera alineada a SIGO: total piezas buenas y M³ JAS útil; rechazo solo en detalle. */
+  /** Cabecera alineada a SIGO: total piezas buenas y M³ JAS útil; rechazo por sistema en detalle. */
   let total = 0
   let mts3sum = 0
   const trozos = await prisma.trozo.findMany({
@@ -40,17 +43,27 @@ export async function saveDescortezado(data: {
     mts3sum += d.cantidad * m
   }
 
+  const hasDetalle = data.detalles.some((d) => d.cantidad > 0 || d.cantidadRechazo > 0)
+  if (!hasDetalle && m3RechazoManual <= 0) {
+    throw new Error('Ingrese al menos cantidad, rechazo por sistema o rechazo manual (m³ JAS).')
+  }
+
+  const headerData = {
+    fecha,
+    maquinaId,
+    usuarioId: userId,
+    total,
+    mts3: String(mts3sum.toFixed(3)),
+    m3RechazoCurvatura: '0',
+    m3RechazoSobreDiametro: '0',
+    m3RechazoOtros: String(m3RechazoManual.toFixed(3)),
+  }
+
   if (data.id) {
     const id = BigInt(data.id)
     await prisma.descortezado.update({
       where: { id },
-      data: {
-        fecha,
-        maquinaId,
-        usuarioId: userId,
-        total,
-        mts3: String(mts3sum.toFixed(3)),
-      },
+      data: headerData,
     })
     await prisma.descortezadoDetalle.deleteMany({ where: { descortezadoId: id } })
     for (const d of data.detalles) {
@@ -70,16 +83,7 @@ export async function saveDescortezado(data: {
     }
   } else {
     const head = await prisma.descortezado.create({
-      data: {
-        fecha,
-        maquinaId,
-        usuarioId: userId,
-        total,
-        mts3: String(mts3sum.toFixed(3)),
-        m3RechazoCurvatura: '0',
-        m3RechazoSobreDiametro: '0',
-        m3RechazoOtros: '0',
-      },
+      data: headerData,
     })
     for (const d of data.detalles) {
       if (d.cantidad <= 0 && d.cantidadRechazo <= 0) continue

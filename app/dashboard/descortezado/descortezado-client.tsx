@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import * as XLSX from 'xlsx'
+import { exportDescortezadoRegistrosExcel } from '@/lib/descortezado-export'
+import { exportDescortezadoReportPdf } from '@/lib/descortezado-export-pdf'
 import { useRouter } from 'next/navigation'
-import { Plus, Search, Edit, Eye, Trash2, Download, Clock } from 'lucide-react'
+import { Plus, Search, Edit, Eye, Trash2, Download, Clock, FileText } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -41,10 +42,13 @@ type T = { id: string; nombre: string; medida: string; mts3: string }
 export function DescortezadoClient({
   production,
   machines,
+  allMachines,
   trozos,
 }: {
   production: DescortezadoProductionRow[]
   machines: M[]
+  /** Todas las máquinas (con sector) para tiempos muertos filtrados por módulo. */
+  allMachines: M[]
   trozos: T[]
 }) {
   const router = useRouter()
@@ -96,46 +100,20 @@ export function DescortezadoClient({
     setCurrentPage(1)
   }, [searchTerm, fechaDesde, fechaHasta])
 
-  function handleExportToExcel() {
+  function handleExportRegistrosExcel() {
     if (filteredProduction.length === 0) {
       toast('No hay datos para exportar')
       return
     }
-    const excelData: Record<string, string | number>[] = []
-    filteredProduction.forEach((item) => {
-      if (item.detalles?.length) {
-        item.detalles.forEach((detalle) => {
-          excelData.push({
-            Fecha: formatDateCL(item.fecha),
-            Máquina: item.maquina?.nombre || 'N/A',
-            Medida: detalle.trozo?.medida ? `${detalle.trozo.medida}"` : 'N/A',
-            'Nombre Trozo': detalle.trozo?.nombre || 'N/A',
-            Cantidad: detalle.cantidad || 0,
-            'Factor (M³ JAS)': detalle.trozo ? formatNumberChile(parseFloat(detalle.trozo.mts3)) : '0',
-            'Total (M³ JAS)': formatNumberChile(parseFloat(detalle.mts3 || '0')),
-          })
-        })
-      } else {
-        excelData.push({
-          Fecha: formatDateCL(item.fecha),
-          Máquina: item.maquina?.nombre || 'N/A',
-          Medida: '-',
-          'Nombre Trozo': '-',
-          Cantidad: item.total || 0,
-          'Factor (M³ JAS)': '-',
-          'Total (M³ JAS)': formatNumberChile(parseFloat(item.mts3)),
-        })
-      }
-    })
-    const ws = XLSX.utils.json_to_sheet(excelData)
-    const wb = XLSX.utils.book_new()
-    XLSX.utils.book_append_sheet(wb, ws, 'Descortezado')
-    ws['!cols'] = [{ wch: 12 }, { wch: 25 }, { wch: 12 }, { wch: 30 }, { wch: 12 }, { wch: 15 }, { wch: 15 }]
-    let fileName = 'descortezado'
-    if (fechaDesde && fechaHasta) fileName += `_${fechaDesde}_${fechaHasta}`
-    else if (fechaDesde) fileName += `_desde_${fechaDesde}`
-    else if (fechaHasta) fileName += `_hasta_${fechaHasta}`
-    XLSX.writeFile(wb, `${fileName}.xlsx`)
+    exportDescortezadoRegistrosExcel(filteredProduction, fechaDesde, fechaHasta)
+  }
+
+  function handleExportReportePdf() {
+    if (filteredProduction.length === 0) {
+      toast('No hay datos para exportar')
+      return
+    }
+    exportDescortezadoReportPdf(filteredProduction, fechaDesde, fechaHasta)
   }
 
   function handleDelete(reg: DescortezadoProductionRow) {
@@ -151,6 +129,7 @@ export function DescortezadoClient({
         id: editing.id,
         fecha: editing.fecha,
         maquinaId: editing.maquinaId,
+        m3RechazoManual: editing.m3RechazoManual,
         detalles: editing.detalles.map((d) => ({
           trozoId: d.trozoId,
           cantidad: d.cantidad,
@@ -233,11 +212,20 @@ export function DescortezadoClient({
           <Button
             type="button"
             variant="outline"
-            onClick={handleExportToExcel}
-            
+            onClick={handleExportRegistrosExcel}
+            title="Exportar tabla de registros a Excel"
           >
             <Download className="mr-2 h-4 w-4" />
             Exportar Excel
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleExportReportePdf}
+            title="Reporte agregado por diámetro (formato cliente)"
+          >
+            <FileText className="mr-2 h-4 w-4" />
+            Reporte PDF
           </Button>
           <Button asChild className="bg-primary text-primary-foreground hover:bg-primary/90">
             <Link href="/dashboard/descortezado/nuevo">
@@ -296,10 +284,12 @@ export function DescortezadoClient({
                       (sum, d) => sum + (d.cantidadRechazo || 0),
                       0
                     )
-                    const totalRechazoM3 = item.detalles.reduce(
+                    const totalRechazoM3Sistema = item.detalles.reduce(
                       (sum, d) => sum + parseFloat(d.mts3Rechazo?.toString() || '0'),
                       0
                     )
+                    const totalRechazoM3Manual = parseFloat(item.m3RechazoManual || '0') || 0
+                    const totalRechazoM3 = totalRechazoM3Sistema + totalRechazoM3Manual
                     return (
                       <TableRow key={item.id} className="border-b border-border/60">
                         <TableCell>{formatDateCL(item.fecha)}</TableCell>
@@ -441,6 +431,12 @@ export function DescortezadoClient({
                   <p className="text-xs text-muted-foreground">Total (M³ JAS)</p>
                   <p className="font-medium">{formatNumberChile(parseFloat(viewing.mts3))}</p>
                 </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Rechazo manual (M³ JAS)</p>
+                  <p className="font-medium">
+                    {formatNumberChile(parseFloat(viewing.m3RechazoManual || '0'))}
+                  </p>
+                </div>
               </div>
               <div>
                 <h3 className="mb-2 font-semibold">Detalle de mediciones</h3>
@@ -450,8 +446,10 @@ export function DescortezadoClient({
                       <TableRow className="bg-muted/40">
                         <TableHead className="text-xs">Medida</TableHead>
                         <TableHead className="text-right text-xs">Cantidad</TableHead>
+                        <TableHead className="text-right text-xs">Rechazo (sist.)</TableHead>
                         <TableHead className="text-right text-xs">Factor (M³ JAS)</TableHead>
                         <TableHead className="text-right text-xs">Total (M³ JAS)</TableHead>
+                        <TableHead className="text-right text-xs">Rechazo (M³ JAS)</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -471,6 +469,7 @@ export function DescortezadoClient({
                               )}
                             </TableCell>
                             <TableCell className="text-right">{detalle.cantidad}</TableCell>
+                            <TableCell className="text-right">{detalle.cantidadRechazo || 0}</TableCell>
                             <TableCell className="text-right">
                               {detalle.trozo
                                 ? formatNumberChile(parseFloat(detalle.trozo.mts3))
@@ -479,12 +478,15 @@ export function DescortezadoClient({
                             <TableCell className="text-right font-medium">
                               {formatNumberChile(parseFloat(detalle.mts3?.toString() || '0'))}
                             </TableCell>
+                            <TableCell className="text-right font-medium">
+                              {formatNumberChile(parseFloat(detalle.mts3Rechazo?.toString() || '0'))}
+                            </TableCell>
                           </TableRow>
                         ))
                       ) : (
                         <TableRow>
-                          <TableCell colSpan={4} className="text-center text-muted-foreground">
-                            No hay detalles
+                          <TableCell colSpan={6} className="text-center text-muted-foreground">
+                            No hay detalles por trozo
                           </TableCell>
                         </TableRow>
                       )}
@@ -492,9 +494,21 @@ export function DescortezadoClient({
                         <TableRow className="bg-muted/50 font-semibold">
                           <TableCell>Totales</TableCell>
                           <TableCell className="text-right">{viewing.total}</TableCell>
+                          <TableCell className="text-right">
+                            {viewing.detalles.reduce((s, d) => s + (d.cantidadRechazo || 0), 0)}
+                          </TableCell>
                           <TableCell className="text-right">—</TableCell>
                           <TableCell className="text-right">
                             {formatNumberChile(parseFloat(viewing.mts3), 1)}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {formatNumberChile(
+                              viewing.detalles.reduce(
+                                (s, d) => s + parseFloat(d.mts3Rechazo?.toString() || '0'),
+                                0
+                              ),
+                              1
+                            )}
                           </TableCell>
                         </TableRow>
                       ) : null}
@@ -515,7 +529,8 @@ export function DescortezadoClient({
       <TiempoMuertoFormDialog
         open={tiempoMuertoOpen}
         onOpenChange={setTiempoMuertoOpen}
-        maquinas={machines.map((m) => ({ id: m.id, nombre: m.nombre }))}
+        maquinas={allMachines}
+        modulo="descortezado"
         editing={null}
       />
     </div>

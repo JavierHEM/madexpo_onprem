@@ -120,9 +120,28 @@
  * `printing-etiqueta` se añade en `beforeprint` mientras el diálogo está abierto.
  */
 @media print {
-  @page {
+  @page etiqueta-madexpo {
     size: 100mm 100mm;
     margin: 0;
+  }
+
+  html.printing-etiqueta,
+  body.printing-etiqueta {
+    width: 100mm !important;
+    height: 100mm !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    background: white !important;
+  }
+
+  /* Ocultar layout de la app (sigue ocupando páginas aunque visibility:hidden) */
+  body.printing-etiqueta .flex.min-h-screen,
+  body.printing-etiqueta aside,
+  body.printing-etiqueta header,
+  body.printing-etiqueta main,
+  body.printing-etiqueta .consulta-qr-print {
+    display: none !important;
   }
 
   body.printing-etiqueta [data-radix-dialog-overlay] {
@@ -143,25 +162,23 @@
     margin: 0 !important;
     border: none !important;
     box-shadow: none !important;
-    overflow: visible !important;
+    overflow: hidden !important;
     background: white !important;
-  }
-
-  body.printing-etiqueta .etiqueta-print-dialog > button:last-child {
-    display: none !important;
-  }
-
-  body.printing-etiqueta * {
-    visibility: hidden;
-  }
-
-  body.printing-etiqueta .etiqueta-print-sheet,
-  body.printing-etiqueta .etiqueta-print-sheet * {
+    display: block !important;
     visibility: visible !important;
   }
 
+  body.printing-etiqueta .etiqueta-print-dialog > button {
+    display: none !important;
+  }
+
+  body.printing-etiqueta .etiqueta-print-dialog > *:not([data-etiqueta-print]) {
+    display: none !important;
+  }
+
   body.printing-etiqueta .etiqueta-print-sheet {
-    position: absolute;
+    page: etiqueta-madexpo;
+    position: relative;
     left: 0;
     top: 0;
     box-sizing: border-box;
@@ -172,12 +189,21 @@
     background: white;
     color: black;
     font-family: ui-sans-serif, system-ui, sans-serif;
-    display: flex;
+    display: flex !important;
     flex-direction: column;
     align-items: stretch;
     gap: 0;
+    visibility: visible !important;
+    overflow: hidden;
+    page-break-after: avoid;
+    page-break-inside: avoid;
+    break-inside: avoid;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+
+  body.printing-etiqueta .etiqueta-print-sheet * {
+    visibility: visible !important;
   }
 
   body.printing-etiqueta .etiqueta-madexpo-upper {
@@ -246,5 +272,36 @@
     color: black;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+}
+
+/** Ficha de consulta QR / trazabilidad (A4). */
+@media print {
+  @page consulta-ficha {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  body.printing-consulta-qr aside,
+  body.printing-consulta-qr header {
+    display: none !important;
+  }
+
+  body.printing-consulta-qr main {
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  body.printing-consulta-qr .consulta-qr-print {
+    page: consulta-ficha;
+    display: block !important;
+    color: black;
+    background: white;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body.printing-consulta-qr .print\\:hidden {
+    display: none !important;
   }
 }

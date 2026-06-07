@@ -34,7 +34,7 @@ export function DescortezadoMonthlySummary({ production }: { production: Descort
     }
   }, [])
 
-  const { monthlySummary, totals } = useMemo(() => {
+  const { monthlySummary, totals, rechazoManualM3Total } = useMemo(() => {
     const monthRecords = production.filter((item) => {
       const d = normalizeDateInput(item.fecha)
       return d >= firstDayStr && d <= lastDayStr
@@ -53,7 +53,10 @@ export function DescortezadoMonthlySummary({ production }: { production: Descort
       }
     >()
 
+    let rechazoManualM3Total = 0
+
     monthRecords.forEach((record) => {
+      rechazoManualM3Total += parseFloat(record.m3RechazoManual || '0') || 0
       if (!record.detalles?.length) return
       record.detalles.forEach((detalle) => {
         if (!detalle.trozo) return
@@ -94,7 +97,7 @@ export function DescortezadoMonthlySummary({ production }: { production: Descort
       { cantidadTotal: 0, m3Total: 0, rechazoCantidadTotal: 0, rechazoM3Total: 0 }
     )
 
-    return { monthlySummary, totals }
+    return { monthlySummary, totals, rechazoManualM3Total }
   }, [production, firstDayStr, lastDayStr])
 
   return (
@@ -146,8 +149,18 @@ export function DescortezadoMonthlySummary({ production }: { production: Descort
                 <TableCell className="text-right">{totals.cantidadTotal}</TableCell>
                 <TableCell className="text-right">{totals.rechazoCantidadTotal}</TableCell>
                 <TableCell className="text-right">{formatNumberChile(totals.m3Total)}</TableCell>
-                <TableCell className="text-right">{formatNumberChile(totals.rechazoM3Total)}</TableCell>
+                <TableCell className="text-right">
+                  {formatNumberChile(totals.rechazoM3Total + rechazoManualM3Total)}
+                </TableCell>
               </TableRow>
+              {rechazoManualM3Total > 0 ? (
+                <TableRow className="text-sm text-muted-foreground">
+                  <TableCell colSpan={5} className="text-right">
+                    Incluye rechazo manual (m³ JAS)
+                  </TableCell>
+                  <TableCell className="text-right">{formatNumberChile(rechazoManualM3Total)}</TableCell>
+                </TableRow>
+              ) : null}
             </>
           )}
         </TableBody>

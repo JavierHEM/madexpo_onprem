@@ -35,10 +35,13 @@ export default async function TiemposMuertosPage() {
     observaciones: r.observaciones ?? null,
   }))
 
-  const maquinasPlain = (toPlain(maquinas) as Array<{ id: string; nombre: string }>).map((m) => ({
-    id: String(m.id),
-    nombre: m.nombre,
-  }))
+  const maquinasPlain = (toPlain(maquinas) as Array<{ id: string; nombre: string; sector?: string | null }>).map(
+    (m) => ({
+      id: String(m.id),
+      nombre: m.nombre,
+      sector: m.sector ?? null,
+    })
+  )
 
   return <TiemposMuertosClient initial={initial} maquinas={maquinasPlain} />
 }

@@ -26,6 +26,7 @@ import {
   Warehouse,
   Users,
   BookOpen,
+  QrCode,
   MapPinned,
 } from 'lucide-react'
 
@@ -50,6 +51,7 @@ const menuSections: MenuSection[] = [
       { title: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, exact: true },
       { title: 'Inventario', href: '/dashboard/inventario', icon: Warehouse },
       { title: 'Salidas', href: '/dashboard/ventas-salidas', icon: PackageOpen },
+      { title: 'Consulta QR', href: '/dashboard/consulta-qr', icon: QrCode },
       { title: 'Ayuda', href: '/dashboard/ayuda', icon: BookOpen },
     ],
   },

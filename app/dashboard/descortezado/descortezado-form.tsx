@@ -25,6 +25,7 @@ type Edit = {
   id: string
   fecha: string
   maquinaId: string | null
+  m3RechazoManual?: string
   detalles: { trozoId: string; cantidad: number; cantidadRechazo: number }[]
 }
 
@@ -57,6 +58,7 @@ export function DescortezadoForm({
   )
   const [maquinaId, setMaquinaId] = useState(maquinasSector[0]?.id || '')
   const [cant, setCant] = useState<Record<string, { ok: number; rej: number }>>({})
+  const [m3RechazoManual, setM3RechazoManual] = useState('')
   const [loading, setLoading] = useState(false)
 
   const sorted = [...trozos].sort((a, b) => parseFloat(a.medida) - parseFloat(b.medida))
@@ -68,11 +70,13 @@ export function DescortezadoForm({
         i[t.id] = { ok: 0, rej: 0 }
       })
       setCant(i)
+      setM3RechazoManual('')
       if (variant === 'page') setMaquinaId(maquinasSector[0]?.id || '')
       return
     }
     setFecha(registro.fecha.slice(0, 10))
     setMaquinaId(registro.maquinaId || maquinasSector[0]?.id || '')
+    setM3RechazoManual(registro.m3RechazoManual ?? '')
     const m = new Map(registro.detalles.map((d) => [d.trozoId, d]))
     const i: Record<string, { ok: number; rej: number }> = {}
     trozos.forEach((t) => {
@@ -89,11 +93,13 @@ export function DescortezadoForm({
     const m = parseFloat(t.mts3.replace(',', '.'))
     return s + c.ok * m
   }, 0)
-  const totalM3Rechazo = sorted.reduce((s, t) => {
+  const totalM3RechazoSistema = sorted.reduce((s, t) => {
     const c = cant[t.id] || { ok: 0, rej: 0 }
     const m = parseFloat(t.mts3.replace(',', '.'))
     return s + c.rej * m
   }, 0)
+  const m3RechazoManualNum = parseFloat(m3RechazoManual.replace(',', '.')) || 0
+  const totalM3Rechazo = totalM3RechazoSistema + m3RechazoManualNum
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -101,8 +107,8 @@ export function DescortezadoForm({
       const c = cant[t.id] || { ok: 0, rej: 0 }
       return { trozoId: t.id, cantidad: c.ok, cantidadRechazo: c.rej }
     })
-    if (!detalles.some((d) => d.cantidad > 0 || d.cantidadRechazo > 0)) {
-      toast.error('Ingrese al menos cantidad o rechazo')
+    if (!detalles.some((d) => d.cantidad > 0 || d.cantidadRechazo > 0) && m3RechazoManualNum <= 0) {
+      toast.error('Ingrese al menos cantidad, rechazo por sistema o rechazo manual (m³ JAS)')
       return
     }
     setLoading(true)
@@ -111,6 +117,7 @@ export function DescortezadoForm({
         id: registro?.id,
         fecha,
         maquinaId,
+        m3RechazoManual: m3RechazoManualNum,
         detalles,
       })
       if (onSaved) onSaved()
@@ -181,7 +188,7 @@ export function DescortezadoForm({
                 </TableHead>
                 <TableHead className="text-center text-xs font-semibold uppercase text-muted-foreground">m³ JAS</TableHead>
                 <TableHead className="text-center text-xs font-semibold uppercase text-muted-foreground">
-                  Cant. rechazo
+                  Cant. rechazo (sistema)
                 </TableHead>
                 <TableHead className="text-center text-xs font-semibold uppercase text-muted-foreground">
                   m³ JAS rechazo
@@ -227,7 +234,7 @@ export function DescortezadoForm({
                             [t.id]: { ...c, rej: parseInt(e.target.value, 10) || 0 },
                           }))
                         }
-                        title="Rechazo (curvatura, sobre diámetro u otro)"
+                        title="Rechazo por sistema (curvatura, sobre diámetro, etc.)"
                       />
                     </TableCell>
                     <TableCell
@@ -246,10 +253,40 @@ export function DescortezadoForm({
                 <TableCell className="text-center">{totalCantidad}</TableCell>
                 <TableCell className="text-center">{formatNumberChile(totalM3, 1)} m³ JAS</TableCell>
                 <TableCell className="text-center">{totalRechazoPiezas}</TableCell>
-                <TableCell className="text-center">{formatNumberChile(totalM3Rechazo, 1)} m³ JAS</TableCell>
+                <TableCell className="text-center">{formatNumberChile(totalM3RechazoSistema, 1)} m³ JAS</TableCell>
               </TableRow>
             </TableBody>
           </Table>
+        </div>
+      </div>
+
+      <div className="rounded-lg border border-border bg-muted/20 p-4 space-y-3">
+        <div>
+          <h2 className="text-base font-semibold text-foreground">Rechazo manual</h2>
+          <p className="text-sm text-muted-foreground mt-1">
+            Ingrese m³ JAS rechazados sin detallar cantidad de trozos ni diámetro (complementa el rechazo por
+            sistema).
+          </p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 max-w-xl">
+          <div className="space-y-2">
+            <Label htmlFor="m3RechazoManual">Rechazo manual (m³ JAS)</Label>
+            <Input
+              id="m3RechazoManual"
+              type="number"
+              min={0}
+              step="0.001"
+              placeholder="0"
+              value={m3RechazoManual}
+              onChange={(e) => setM3RechazoManual(e.target.value)}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label>Total rechazo (sistema + manual)</Label>
+            <p className="flex h-10 items-center text-sm font-semibold tabular-nums">
+              {formatNumberChile(totalM3Rechazo, 3)} m³ JAS
+            </p>
+          </div>
         </div>
       </div>
 
@@ -259,7 +296,10 @@ export function DescortezadoForm({
         </Button>
         <Button
           type="submit"
-          disabled={loading || (totalCantidad === 0 && totalRechazoPiezas === 0)}
+          disabled={
+            loading ||
+            (totalCantidad === 0 && totalRechazoPiezas === 0 && m3RechazoManualNum <= 0)
+          }
           className="bg-primary text-primary-foreground hover:bg-primary/90"
         >
           {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

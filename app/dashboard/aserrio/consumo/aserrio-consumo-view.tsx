@@ -40,7 +40,7 @@ export type ConsumoRow = {
 }
 
 type TrozoOpt = { id: string; medida: string; mts3: string }
-type MaquinaOpt = { id: string; nombre: string }
+type MaquinaOpt = { id: string; nombre: string; sector?: string | null }
 
 function filterByDates(rows: ConsumoRow[], desde: string, hasta: string) {
   return rows.filter((r) => {
@@ -295,6 +295,7 @@ export function AserrioConsumoView({
         open={tiempoMuertoOpen}
         onOpenChange={setTiempoMuertoOpen}
         maquinas={maquinas}
+        modulo="aserradero"
         editing={null}
       />
     </div>

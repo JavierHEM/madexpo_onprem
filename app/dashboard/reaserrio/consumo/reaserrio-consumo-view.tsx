@@ -23,7 +23,6 @@ import { ReaserrioConsumoForm } from './reaserrio-consumo-form'
 import { formatDateCL, getLocalDateISO } from '@/lib/date'
 import { formatNumberChile } from '@/lib/format'
 import { deleteReaserrio } from '@/lib/actions/reaserrio'
-import { filterMaquinasByModulo } from '@/lib/maquina-sectores'
 import { useDeleteRecord } from '@/hooks/use-delete-record'
 import { useRouter } from 'next/navigation'
 import { Clock, Download, Plus } from 'lucide-react'
@@ -73,15 +72,6 @@ export function ReaserrioConsumoView({
   const filtered = useMemo(
     () => filterByDates(registros, fechaDesde, fechaHasta),
     [registros, fechaDesde, fechaHasta]
-  )
-
-  const maquinasTiempoMuerto = useMemo(
-    () =>
-      filterMaquinasByModulo(machines, 'reaserrio').map((m) => ({
-        id: m.id,
-        nombre: m.nombre,
-      })),
-    [machines]
   )
 
   const editPayload = editing
@@ -386,7 +376,8 @@ export function ReaserrioConsumoView({
       <TiempoMuertoFormDialog
         open={tiempoMuertoOpen}
         onOpenChange={setTiempoMuertoOpen}
-        maquinas={maquinasTiempoMuerto}
+        maquinas={machines}
+        modulo="reaserrio"
         editing={null}
       />
     </div>

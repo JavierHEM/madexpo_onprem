@@ -75,6 +75,7 @@ export function pathAccessRequirement(pathname: string): PathAccessRequirement {
   if (pathname === '/dashboard' || pathname === '/dashboard/') return { type: 'none' }
   /** Manual de ayuda: visible para cualquier usuario con sesión. */
   if (pathname.startsWith('/dashboard/ayuda')) return { type: 'none' }
+  if (pathname.startsWith('/dashboard/consulta-qr')) return { type: 'none' }
 
   if (pathname === '/dashboard/aserrio' || pathname === '/dashboard/aserrio/') {
     return { type: 'any', perms: ['aserrio_consumo', 'aserrio_produccion'] }

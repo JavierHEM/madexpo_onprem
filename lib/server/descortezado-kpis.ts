@@ -16,11 +16,11 @@ export async function getDescortezadoKPIs() {
   const [diaRows, mesRows] = await Promise.all([
     prisma.descortezado.findMany({
       where: { fecha: todayMid },
-      select: { id: true, mts3: true },
+      select: { id: true, mts3: true, m3RechazoOtros: true },
     }),
     prisma.descortezado.findMany({
       where: { fecha: { gte: monthStart, lte: todayMid } },
-      select: { id: true, mts3: true },
+      select: { id: true, mts3: true, m3RechazoOtros: true },
     }),
   ])
 
@@ -32,21 +32,21 @@ export async function getDescortezadoKPIs() {
   const idsDia = diaRows.map((r) => r.id)
   const idsMes = mesRows.map((r) => r.id)
 
-  let rechazoM3Dia = 0
-  let rechazoM3Mes = 0
+  let rechazoM3Dia = diaRows.reduce((s, r) => s + parseFloat(r.m3RechazoOtros?.toString() ?? '0'), 0)
+  let rechazoM3Mes = mesRows.reduce((s, r) => s + parseFloat(r.m3RechazoOtros?.toString() ?? '0'), 0)
   if (idsDia.length > 0) {
     const agg = await prisma.descortezadoDetalle.aggregate({
       where: { descortezadoId: { in: idsDia } },
       _sum: { mts3Rechazo: true },
     })
-    rechazoM3Dia = parseFloat(agg._sum.mts3Rechazo?.toString() ?? '0')
+    rechazoM3Dia += parseFloat(agg._sum.mts3Rechazo?.toString() ?? '0')
   }
   if (idsMes.length > 0) {
     const agg = await prisma.descortezadoDetalle.aggregate({
       where: { descortezadoId: { in: idsMes } },
       _sum: { mts3Rechazo: true },
     })
-    rechazoM3Mes = parseFloat(agg._sum.mts3Rechazo?.toString() ?? '0')
+    rechazoM3Mes += parseFloat(agg._sum.mts3Rechazo?.toString() ?? '0')
   }
 
   let medidaTrozoMayorRecepcionDia: string | null = null

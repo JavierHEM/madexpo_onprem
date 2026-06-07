@@ -2,7 +2,6 @@ import { prisma } from '@/lib/prisma'
 import { toPlain } from '@/lib/json'
 import { getAserrioConsumoKPIs } from '@/lib/server/aserrio-kpis'
 import { AserrioConsumoKPICard } from '@/components/aserrio/aserrio-consumo-kpi-card'
-import { filterMaquinasByModulo } from '@/lib/maquina-sectores'
 import { AserrioConsumoView } from './aserrio-consumo-view'
 
 export default async function AserrioConsumoPage() {
@@ -50,15 +49,11 @@ export default async function AserrioConsumoPage() {
     })
   )
 
-  type MaquinaOpt = { id: string; nombre: string; sector: string | null }
-  const maquinasPlain = filterMaquinasByModulo<MaquinaOpt>(
-    toPlain(maquinas).map((m: { id: unknown; nombre: string; sector?: string | null }) => ({
-      id: String(m.id),
-      nombre: m.nombre,
-      sector: m.sector ?? null,
-    })),
-    'aserradero'
-  ).map(({ id, nombre }) => ({ id, nombre }))
+  const maquinasPlain = toPlain(maquinas).map((m: { id: unknown; nombre: string; sector?: string | null }) => ({
+    id: String(m.id),
+    nombre: m.nombre,
+    sector: m.sector ?? null,
+  }))
 
   return (
     <div className="space-y-6">

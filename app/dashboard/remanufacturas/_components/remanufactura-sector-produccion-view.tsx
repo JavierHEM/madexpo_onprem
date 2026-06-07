@@ -21,7 +21,6 @@ import {
 import { TiempoMuertoFormDialog } from '@/components/tiempos-muertos/tiempo-muerto-form-dialog'
 import { PaqueteEtiquetaDialog } from '@/components/aserrio/paquete-etiqueta-dialog'
 import { RemanufacturaSectorProduccionForm } from '@/app/dashboard/remanufacturas/_components/remanufactura-sector-produccion-form'
-import { filterMaquinasByModulo } from '@/lib/maquina-sectores'
 import { formatDateCL, formatEtiquetaProduccionTimestamp, getLocalDateISO } from '@/lib/date'
 import { formatNumberChile } from '@/lib/format'
 import { deleteRemanufactura } from '@/lib/actions/remanufactura'
@@ -79,14 +78,7 @@ export function RemanufacturaSectorProduccionView({
   const [etiquetaOpen, setEtiquetaOpen] = useState<RemanufacturaSectorProduccionRow | null>(null)
   const [tiempoMuertoOpen, setTiempoMuertoOpen] = useState(false)
 
-  const maquinasTiempoMuerto = useMemo(
-    () =>
-      filterMaquinasByModulo(machines, sector === 1 ? 'remanufactura-1' : 'remanufactura-2').map((m) => ({
-        id: m.id,
-        nombre: m.nombre,
-      })),
-    [machines, sector]
-  )
+  const moduloTiempoMuerto = sector === 1 ? 'remanufactura-1' : 'remanufactura-2'
 
   const editPayload = editing
     ? {
@@ -393,7 +385,8 @@ export function RemanufacturaSectorProduccionView({
       <TiempoMuertoFormDialog
         open={tiempoMuertoOpen}
         onOpenChange={setTiempoMuertoOpen}
-        maquinas={maquinasTiempoMuerto}
+        maquinas={machines}
+        modulo={moduloTiempoMuerto}
         editing={null}
       />
     </div>
