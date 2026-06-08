@@ -36,6 +36,15 @@ export function canAccessVerInventarioHistorial(rolNombre: string | undefined | 
   return isAdminRole(rolNombre) || isViewerRole(rolNombre)
 }
 
+/** Módulo de reportes: solo admin y viewer. */
+export function canAccessReportes(rolNombre: string | undefined | null): boolean {
+  return isAdminRole(rolNombre) || isViewerRole(rolNombre)
+}
+
+export function isReportesPath(pathname: string): boolean {
+  return pathname === '/dashboard/reportes' || pathname.startsWith('/dashboard/reportes/')
+}
+
 export function isVerInventarioStockPath(pathname: string): boolean {
   return (
     pathname === '/dashboard/inventario/stock-paquetes' ||

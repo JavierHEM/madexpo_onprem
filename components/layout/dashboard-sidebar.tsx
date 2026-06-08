@@ -28,7 +28,9 @@ import {
   BookOpen,
   QrCode,
   MapPinned,
+  BarChart3,
 } from 'lucide-react'
+import { canAccessReportes } from '@/lib/roles'
 
 interface MenuItem {
   title: string
@@ -52,6 +54,7 @@ const menuSections: MenuSection[] = [
       { title: 'Inventario', href: '/dashboard/inventario', icon: Warehouse },
       { title: 'Salidas', href: '/dashboard/ventas-salidas', icon: PackageOpen },
       { title: 'Consulta QR', href: '/dashboard/consulta-qr', icon: QrCode },
+      { title: 'Reportes', href: '/dashboard/reportes', icon: BarChart3 },
       { title: 'Ayuda', href: '/dashboard/ayuda', icon: BookOpen },
     ],
   },
@@ -143,6 +146,9 @@ export function DashboardSidebar({ className }: DashboardSidebarProps) {
 
   function canShowItem(item: MenuItem): boolean {
     if (isLoading) return true
+    if (item.href === '/dashboard/reportes' || item.href.startsWith('/dashboard/reportes/')) {
+      return canAccessReportes(rolNombre)
+    }
     if (isAdmin) return true
     if (item.href === '/dashboard' && item.exact) return true
     return canSeeNavHref(item.href, perms, rolNombre)

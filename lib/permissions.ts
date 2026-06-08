@@ -5,9 +5,11 @@
  */
 
 import {
+  canAccessReportes,
   canAccessVerInventarioHistorial,
   hasFullOperationalView,
   isAdminRole,
+  isReportesPath,
   isVerInventarioStockPath,
   normalizeRolNombre,
 } from '@/lib/roles'
@@ -136,6 +138,9 @@ export function pathAccessRequirement(pathname: string): PathAccessRequirement {
   if (pathname.startsWith('/dashboard/descortezado')) {
     return { type: 'one', perm: 'descortezado' }
   }
+  if (isReportesPath(pathname)) {
+    return { type: 'none' }
+  }
 
   return { type: 'deny' }
 }
@@ -151,6 +156,10 @@ export function canAccessPath(
 
   if (isVerInventarioStockPath(pathname)) {
     return canAccessVerInventarioHistorial(rol)
+  }
+
+  if (isReportesPath(pathname)) {
+    return canAccessReportes(rol)
   }
 
   if (hasFullOperationalView(rol)) {
