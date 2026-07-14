@@ -4,9 +4,14 @@ import { withActionErrors } from '@/lib/action-errors'
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { requireCanEdit } from '@/lib/server/auth-guard'
+import {
+  recalcStockCanchaForDates,
+  revalidateStockCanchaPath,
+} from '@/lib/server/stock-cancha'
 
 function rev() {
   revalidatePath('/dashboard/recepcion')
+  revalidateStockCanchaPath()
 }
 
 export type RecepcionDetalleInput = {
@@ -40,6 +45,7 @@ export async function saveRecepcion(data: {
 
   if (data.id) {
     const id = parseInt(data.id, 10)
+    const prev = await prisma.recepcion.findUnique({ where: { id }, select: { fecha: true } })
     await prisma.recepcion.update({
       where: { id },
       data: {
@@ -69,6 +75,7 @@ export async function saveRecepcion(data: {
         },
       })
     }
+    await recalcStockCanchaForDates([prev?.fecha, data.fecha])
   } else {
     const r = await prisma.recepcion.create({
       data: {
@@ -97,12 +104,16 @@ export async function saveRecepcion(data: {
         },
       })
     }
+    await recalcStockCanchaForDates([data.fecha])
   }
   rev()
 }
 
 export async function deleteRecepcion(id: string) {
   await requireCanEdit()
-  await withActionErrors('delete', () => prisma.recepcion.delete({ where: { id: parseInt(id, 10) } }))
+  const rid = parseInt(id, 10)
+  const prev = await prisma.recepcion.findUnique({ where: { id: rid }, select: { fecha: true } })
+  await withActionErrors('delete', () => prisma.recepcion.delete({ where: { id: rid } }))
+  if (prev) await recalcStockCanchaForDates([prev.fecha])
   rev()
 }

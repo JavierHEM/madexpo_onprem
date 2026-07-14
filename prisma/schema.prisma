@@ -85,6 +85,7 @@ model CentroCosto {
   nombre             String     @db.VarChar(80)
   correlativoInicio  Int        @default(1) @map("correlativo_inicio")
   productos          Producto[]
+  mermas             Merma[]
 
   @@map("centro_costo")
 }
@@ -138,6 +139,7 @@ model Maquina {
   reaserrrios    Reaserrio[]
   remanufacturas Remanufactura[]
   tiemposMuertos TiempoMuerto[]
+  mermas         Merma[]
 
   @@map("maquinas")
 }
@@ -705,4 +707,38 @@ model TiempoMuerto {
   updatedAt            DateTime  @updatedAt @map("updated_at")
 
   @@map("tiempos_muertos")
+}
+
+/// Registro de merma (m³) por máquina y centro de costo.
+model Merma {
+  id            BigInt       @id @default(autoincrement())
+  centroCostoId BigInt?      @map("centro_costo_id")
+  centroCosto   CentroCosto? @relation(fields: [centroCostoId], references: [id], onDelete: SetNull)
+  maquinaId     BigInt?      @map("maquina_id")
+  maquina       Maquina?     @relation(fields: [maquinaId], references: [id], onDelete: SetNull)
+  fecha         DateTime     @db.Date
+  totalM3       Decimal      @default(0) @map("total_m3") @db.Decimal(30, 10)
+  usuarioId     String?      @map("usuario_id") @db.Uuid
+  createdAt     DateTime     @default(now()) @map("created_at")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
+
+  @@index([fecha], map: "idx_mermas_fecha")
+  @@index([maquinaId], map: "idx_mermas_maquina_id")
+  @@index([centroCostoId], map: "idx_mermas_centro_costo_id")
+  @@map("mermas")
+}
+
+/// Snapshot diario de stock en cancha (recepción − descortezado). Solo lectura en UI; se recalcula al cambiar orígenes.
+model StockCanchaDiario {
+  id                BigInt   @id @default(autoincrement())
+  fecha             DateTime @unique @db.Date
+  m3Recepcion       Decimal  @default(0) @map("m3_recepcion") @db.Decimal(30, 10)
+  m3Descortezado    Decimal  @default(0) @map("m3_descortezado") @db.Decimal(30, 10)
+  /// Informativo: no entra en stock_cancha.
+  m3AserrioConsumo  Decimal  @default(0) @map("m3_aserrio_consumo") @db.Decimal(30, 10)
+  m3StockCancha     Decimal  @default(0) @map("m3_stock_cancha") @db.Decimal(30, 10)
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@index([fecha], map: "idx_stock_cancha_diario_fecha")
+  @@map("stock_cancha_diario")
 }

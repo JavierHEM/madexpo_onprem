@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { exportDescortezadoRegistrosExcel } from '@/lib/descortezado-export'
 import { exportDescortezadoReportPdf } from '@/lib/descortezado-export-pdf'
 import { useRouter } from 'next/navigation'
-import { Plus, Search, Edit, Eye, Trash2, Download, Clock, FileText } from 'lucide-react'
+import { Plus, Search, Edit, Eye, Trash2, Download, Clock, FileText, PackageX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -32,6 +32,7 @@ import { DescortezadoDailySummary } from '@/components/descortezado/descortezado
 import { DescortezadoMonthlySummary } from '@/components/descortezado/descortezado-monthly-summary'
 import type { DescortezadoProductionRow } from '@/components/descortezado/types'
 import { TiempoMuertoFormDialog } from '@/components/tiempos-muertos/tiempo-muerto-form-dialog'
+import { MermaFormDialog } from '@/components/mermas/merma-form-dialog'
 import { toast } from 'sonner'
 
 const ITEMS_PER_PAGE = 10
@@ -47,7 +48,7 @@ export function DescortezadoClient({
 }: {
   production: DescortezadoProductionRow[]
   machines: M[]
-  /** Todas las máquinas (con sector) para tiempos muertos filtrados por módulo. */
+  /** Todas las máquinas (con sector) para tiempos muertos / mermas filtrados por módulo. */
   allMachines: M[]
   trozos: T[]
 }) {
@@ -60,6 +61,7 @@ export function DescortezadoClient({
   const [editing, setEditing] = useState<DescortezadoProductionRow | null>(null)
   const [viewing, setViewing] = useState<DescortezadoProductionRow | null>(null)
   const [tiempoMuertoOpen, setTiempoMuertoOpen] = useState(false)
+  const [mermaOpen, setMermaOpen] = useState(false)
 
   const validateDateRange = (desde: string, hasta: string): boolean => {
     if (!desde || !hasta) return true
@@ -208,6 +210,16 @@ export function DescortezadoClient({
           >
             <Clock className="mr-2 h-4 w-4" />
             Tiempos muertos
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setMermaOpen(true)}
+            className="border-border"
+            title="Registrar merma por máquina (mismo formulario que en Maestros)"
+          >
+            <PackageX className="mr-2 h-4 w-4" />
+            Mermas
           </Button>
           <Button
             type="button"
@@ -529,6 +541,14 @@ export function DescortezadoClient({
       <TiempoMuertoFormDialog
         open={tiempoMuertoOpen}
         onOpenChange={setTiempoMuertoOpen}
+        maquinas={allMachines}
+        modulo="descortezado"
+        editing={null}
+      />
+
+      <MermaFormDialog
+        open={mermaOpen}
+        onOpenChange={setMermaOpen}
         maquinas={allMachines}
         modulo="descortezado"
         editing={null}

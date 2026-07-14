@@ -19,6 +19,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { TiempoMuertoFormDialog } from '@/components/tiempos-muertos/tiempo-muerto-form-dialog'
+import { MermaFormDialog } from '@/components/mermas/merma-form-dialog'
 import { PaqueteEtiquetaDialog } from '@/components/aserrio/paquete-etiqueta-dialog'
 import { RemanufacturaSectorProduccionForm } from '@/app/dashboard/remanufacturas/_components/remanufactura-sector-produccion-form'
 import { formatDateCL, formatEtiquetaProduccionTimestamp, getLocalDateISO } from '@/lib/date'
@@ -27,7 +28,7 @@ import { deleteRemanufactura } from '@/lib/actions/remanufactura'
 import { useCanEdit } from '@/hooks/use-can-edit'
 import { useDeleteRecord } from '@/hooks/use-delete-record'
 import { useRouter } from 'next/navigation'
-import { Clock, Download, Eye, Plus, QrCode, Trash2 } from 'lucide-react'
+import { Clock, Download, Eye, PackageX, Plus, QrCode, Trash2 } from 'lucide-react'
 import {
   labelTurnoRemanufacturaProduccion,
   normalizeTurnoProduccionValue,
@@ -77,6 +78,7 @@ export function RemanufacturaSectorProduccionView({
   const [viewing, setViewing] = useState<RemanufacturaSectorProduccionRow | null>(null)
   const [etiquetaOpen, setEtiquetaOpen] = useState<RemanufacturaSectorProduccionRow | null>(null)
   const [tiempoMuertoOpen, setTiempoMuertoOpen] = useState(false)
+  const [mermaOpen, setMermaOpen] = useState(false)
 
   const moduloTiempoMuerto = sector === 1 ? 'remanufactura-1' : 'remanufactura-2'
 
@@ -128,16 +130,28 @@ export function RemanufacturaSectorProduccionView({
         <h2 className="text-lg font-semibold text-foreground">Historial de producción</h2>
         <div className="flex flex-wrap items-center gap-2">
           {canEdit ? (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setTiempoMuertoOpen(true)}
-              className="border-border"
-              title="Registrar parada o tiempo muerto (mismo formulario que en Maestros)"
-            >
-              <Clock className="mr-2 h-4 w-4" />
-              Tiempos muertos
-            </Button>
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setTiempoMuertoOpen(true)}
+                className="border-border"
+                title="Registrar parada o tiempo muerto (mismo formulario que en Maestros)"
+              >
+                <Clock className="mr-2 h-4 w-4" />
+                Tiempos muertos
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setMermaOpen(true)}
+                className="border-border"
+                title="Registrar merma por máquina (mismo formulario que en Maestros)"
+              >
+                <PackageX className="mr-2 h-4 w-4" />
+                Mermas
+              </Button>
+            </>
           ) : null}
           <Button type="button" variant="outline" onClick={exportExcel}>
             <Download className="mr-2 h-4 w-4" />
@@ -385,6 +399,14 @@ export function RemanufacturaSectorProduccionView({
       <TiempoMuertoFormDialog
         open={tiempoMuertoOpen}
         onOpenChange={setTiempoMuertoOpen}
+        maquinas={machines}
+        modulo={moduloTiempoMuerto}
+        editing={null}
+      />
+
+      <MermaFormDialog
+        open={mermaOpen}
+        onOpenChange={setMermaOpen}
         maquinas={machines}
         modulo={moduloTiempoMuerto}
         editing={null}

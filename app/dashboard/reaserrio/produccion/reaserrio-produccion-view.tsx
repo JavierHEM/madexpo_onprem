@@ -20,13 +20,14 @@ import {
 } from '@/components/ui/dialog'
 import { PaqueteEtiquetaDialog } from '@/components/aserrio/paquete-etiqueta-dialog'
 import { TiempoMuertoFormDialog } from '@/components/tiempos-muertos/tiempo-muerto-form-dialog'
+import { MermaFormDialog } from '@/components/mermas/merma-form-dialog'
 import { ReaserrioProduccionForm } from './reaserrio-produccion-form'
 import { formatDateCL, formatEtiquetaProduccionTimestamp, getLocalDateISO } from '@/lib/date'
 import { formatNumberChile } from '@/lib/format'
 import { deleteReaserrio } from '@/lib/actions/reaserrio'
 import { useDeleteRecord } from '@/hooks/use-delete-record'
 import { useRouter } from 'next/navigation'
-import { Clock, Download, Eye, Plus, QrCode, Trash2 } from 'lucide-react'
+import { Clock, Download, Eye, PackageX, Plus, QrCode, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 
 export type ReaserrioProduccionRow = {
@@ -85,6 +86,7 @@ export function ReaserrioProduccionView({
   const [viewing, setViewing] = useState<ReaserrioProduccionRow | null>(null)
   const [etiquetaOpen, setEtiquetaOpen] = useState<ReaserrioProduccionRow | null>(null)
   const [tiempoMuertoOpen, setTiempoMuertoOpen] = useState(false)
+  const [mermaOpen, setMermaOpen] = useState(false)
 
   const editPayload = editing
     ? {
@@ -137,6 +139,16 @@ export function ReaserrioProduccionView({
           >
             <Clock className="mr-2 h-4 w-4" />
             Tiempos muertos
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setMermaOpen(true)}
+            className="border-border"
+            title="Registrar merma por máquina (mismo formulario que en Maestros)"
+          >
+            <PackageX className="mr-2 h-4 w-4" />
+            Mermas
           </Button>
           <Button type="button" variant="outline" onClick={exportExcel}>
             <Download className="mr-2 h-4 w-4" />
@@ -492,6 +504,14 @@ export function ReaserrioProduccionView({
       <TiempoMuertoFormDialog
         open={tiempoMuertoOpen}
         onOpenChange={setTiempoMuertoOpen}
+        maquinas={machines}
+        modulo="reaserrio"
+        editing={null}
+      />
+
+      <MermaFormDialog
+        open={mermaOpen}
+        onOpenChange={setMermaOpen}
         maquinas={machines}
         modulo="reaserrio"
         editing={null}

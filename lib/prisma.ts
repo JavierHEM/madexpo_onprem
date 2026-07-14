@@ -3,9 +3,12 @@ import { PrismaClient } from '@prisma/client'
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient }
 
 /** El proxy de Prisma puede exponer la clave sin delegate real; comprobamos findMany. */
-function clientHasRemanufactura(c: PrismaClient | undefined): boolean {
+function clientHasDelegate(
+  c: PrismaClient | undefined,
+  key: 'remanufactura' | 'merma' | 'stockCanchaDiario'
+): boolean {
   if (!c) return false
-  const d = (c as unknown as { remanufactura?: { findMany?: unknown } }).remanufactura
+  const d = (c as unknown as Record<string, { findMany?: unknown } | undefined>)[key]
   return typeof d?.findMany === 'function'
 }
 
@@ -20,7 +23,14 @@ function clientHasSalidaNumeroDocumento(c: PrismaClient): boolean {
 }
 
 function clientIsUsable(c: PrismaClient | undefined): boolean {
-  if (!c || !clientHasRemanufactura(c)) return false
+  if (
+    !c ||
+    !clientHasDelegate(c, 'remanufactura') ||
+    !clientHasDelegate(c, 'merma') ||
+    !clientHasDelegate(c, 'stockCanchaDiario')
+  ) {
+    return false
+  }
   return clientHasSalidaNumeroDocumento(c)
 }
 

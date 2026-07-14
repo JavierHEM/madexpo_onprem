@@ -22,6 +22,7 @@ import {
   Wind,
   Layers,
   Timer,
+  PackageX,
   PackageOpen,
   Warehouse,
   Users,
@@ -29,6 +30,7 @@ import {
   QrCode,
   MapPinned,
   BarChart3,
+  Trees,
 } from 'lucide-react'
 import { canAccessReportes } from '@/lib/roles'
 
@@ -52,6 +54,7 @@ const menuSections: MenuSection[] = [
     items: [
       { title: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, exact: true },
       { title: 'Inventario', href: '/dashboard/inventario', icon: Warehouse },
+      { title: 'Stock en Cancha', href: '/dashboard/stock-cancha', icon: Trees },
       { title: 'Salidas', href: '/dashboard/ventas-salidas', icon: PackageOpen },
       { title: 'Consulta QR', href: '/dashboard/consulta-qr', icon: QrCode },
       { title: 'Reportes', href: '/dashboard/reportes', icon: BarChart3 },
@@ -112,6 +115,7 @@ const menuSections: MenuSection[] = [
       { title: 'Trozos', href: '/dashboard/trozos', icon: Box },
       { title: 'Máquinas', href: '/dashboard/maquinas', icon: Settings },
       { title: 'Tiempos muertos', href: '/dashboard/tiempos-muertos', icon: Timer },
+      { title: 'Mermas', href: '/dashboard/mermas', icon: PackageX },
       { title: 'Centros de Costo', href: '/dashboard/centro-costos', icon: Wallet },
       { title: 'Productos', href: '/dashboard/productos', icon: Package },
       { title: 'Inventario — sectores', href: '/dashboard/inventario/sectores', icon: MapPinned },

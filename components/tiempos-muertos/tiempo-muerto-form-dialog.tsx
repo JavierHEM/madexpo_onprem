@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { SearchableCombobox } from '@/components/ui/searchable-combobox'
 import { upsertTiempoMuerto } from '@/lib/actions/tiempos-muertos'
 import { nowDateTimeLocalValue, toDateTimeLocalValue } from '@/lib/date'
 import {
@@ -17,6 +18,10 @@ import {
   maquinasParaTiempoMuerto,
   type MaquinaOptTiempoMuerto,
 } from '@/lib/maquina-sectores'
+import {
+  motivosForMaquina,
+  resolveMotivoFamilia,
+} from '@/lib/tiempos-muertos-motivos'
 import { toast } from 'sonner'
 
 export type MaquinaOpt = MaquinaOptTiempoMuerto
@@ -65,6 +70,32 @@ export function TiempoMuertoFormDialog({
     [maquinas, modulo, editing?.maquinaId]
   )
 
+  const maquinaNombre = useMemo(() => {
+    if (!maquinaId) return null
+    return maquinasFiltradas.find((m) => m.id === maquinaId)?.nombre
+      ?? maquinas.find((m) => m.id === maquinaId)?.nombre
+      ?? null
+  }, [maquinaId, maquinasFiltradas, maquinas])
+
+  const motivosCatalogo = useMemo(
+    () => motivosForMaquina(maquinaNombre, modulo),
+    [maquinaNombre, modulo]
+  )
+
+  const motivoCatalogoActivo = motivosCatalogo != null
+
+  const motivoOptions = useMemo(() => {
+    if (!motivosCatalogo) return []
+    const base = motivosCatalogo.map((m) => ({ value: m, label: m }))
+    const current = motivo.trim() || editing?.motivo?.trim() || ''
+    if (current && !motivosCatalogo.includes(current)) {
+      return [{ value: current, label: `${current} (histórico)` }, ...base]
+    }
+    return base
+  }, [motivosCatalogo, motivo, editing?.motivo])
+
+  const familiaLabel = resolveMotivoFamilia(maquinaNombre, modulo)
+
   const sectorLabel = modulo ? maquinaSectorForModulo(modulo) : null
 
   useEffect(() => {
@@ -90,6 +121,10 @@ export function TiempoMuertoFormDialog({
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (motivoCatalogoActivo && !motivo.trim()) {
+      toast.error('Seleccione un motivo de detención')
+      return
+    }
     setPending(true)
     try {
       await upsertTiempoMuerto({
@@ -128,7 +163,10 @@ export function TiempoMuertoFormDialog({
             <select
               className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               value={maquinaId}
-              onChange={(e) => setMaquinaId(e.target.value)}
+              onChange={(e) => {
+                setMaquinaId(e.target.value)
+                setMotivo('')
+              }}
             >
               <option value="">
                 {maquinasFiltradas.length === 0 && modulo
@@ -175,8 +213,41 @@ export function TiempoMuertoFormDialog({
             </div>
           </div>
           <div>
-            <Label>Motivo</Label>
-            <Input value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ej. mantenimiento" />
+            <Label htmlFor="tm-motivo">
+              Motivo
+              {familiaLabel ? (
+                <span className="ml-1 font-normal text-muted-foreground">({familiaLabel})</span>
+              ) : maquinaNombre && /aserr/i.test(maquinaNombre) ? (
+                <span className="ml-1 font-normal text-muted-foreground">(texto libre)</span>
+              ) : null}
+            </Label>
+            {motivoCatalogoActivo ? (
+              <SearchableCombobox
+                id="tm-motivo"
+                options={motivoOptions}
+                value={motivo}
+                onValueChange={setMotivo}
+                placeholder="Seleccionar motivo…"
+                emptyText="Sin motivos coincidentes"
+                required
+              />
+            ) : (
+              <Input
+                id="tm-motivo"
+                value={motivo}
+                onChange={(e) => setMotivo(e.target.value)}
+                placeholder={
+                  maquinaNombre && /aserr/i.test(maquinaNombre)
+                    ? 'Detalle libre del operador…'
+                    : 'Ej. mantenimiento'
+                }
+              />
+            )}
+            {!motivoCatalogoActivo && modulo === 'aserradero' ? (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Aserradero usa ingreso libre: el operador registra el detalle de cada detención.
+              </p>
+            ) : null}
           </div>
           <div>
             <Label>Observaciones</Label>

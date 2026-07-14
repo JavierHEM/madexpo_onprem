@@ -10,11 +10,17 @@ import {
   inactivarPaquetesActivosDelMismoRegistroProduccion,
   inactivarUnPaqueteSiPermitido,
 } from '@/lib/server/inactivar-paquete-qr-anterior'
+import { recalcStockCanchaForDates, revalidateStockCanchaPath } from '@/lib/server/stock-cancha'
 
 function rev() {
   revalidatePath('/dashboard/aserrio')
   revalidatePath('/dashboard/aserrio/consumo')
   revalidatePath('/dashboard/aserrio/produccion')
+}
+
+function revConsumo() {
+  rev()
+  revalidateStockCanchaPath()
 }
 
 function tipoSalidaFromProduct(subNombre: string | null | undefined): string {
@@ -47,6 +53,7 @@ export async function saveAserrioConsumo(data: {
 
   if (data.id) {
     const id = BigInt(data.id)
+    const prev = await prisma.aserrio.findUnique({ where: { id }, select: { fecha: true } })
     await prisma.aserrio.update({
       where: { id },
       data: {
@@ -70,6 +77,7 @@ export async function saveAserrioConsumo(data: {
         },
       })
     }
+    await recalcStockCanchaForDates([prev?.fecha, data.fecha])
   } else {
     const head = await prisma.aserrio.create({
       data: {
@@ -92,8 +100,9 @@ export async function saveAserrioConsumo(data: {
         },
       })
     }
+    await recalcStockCanchaForDates([data.fecha])
   }
-  rev()
+  revConsumo()
 }
 
 export async function saveAserrioProduccion(data: {
@@ -258,7 +267,16 @@ export async function saveAserrioProduccion(data: {
 
 export async function deleteAserrio(id: string) {
   await requireCanEdit()
-  await withActionErrors('delete', () => prisma.aserrio.delete({ where: { id: BigInt(id) } }))
+  const bid = BigInt(id)
+  const prev = await prisma.aserrio.findUnique({
+    where: { id: bid },
+    select: { fecha: true, tipoRegistro: true },
+  })
+  await withActionErrors('delete', () => prisma.aserrio.delete({ where: { id: bid } }))
+  if (prev?.tipoRegistro === 'consumo') {
+    await recalcStockCanchaForDates([prev.fecha])
+    revalidateStockCanchaPath()
+  }
   rev()
 }
 

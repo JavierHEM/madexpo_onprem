@@ -20,6 +20,7 @@ const MAESTRO_PREFIXES = [
   '/dashboard/trozos',
   '/dashboard/maquinas',
   '/dashboard/tiempos-muertos',
+  '/dashboard/mermas',
   '/dashboard/centro-costos',
   '/dashboard/productos',
   '/dashboard/proceso-configuraciones',

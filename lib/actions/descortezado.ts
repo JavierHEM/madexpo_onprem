@@ -4,9 +4,11 @@ import { withActionErrors } from '@/lib/action-errors'
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { requireCanEdit } from '@/lib/server/auth-guard'
+import { recalcStockCanchaForDates, revalidateStockCanchaPath } from '@/lib/server/stock-cancha'
 
 function rev() {
   revalidatePath('/dashboard/descortezado')
+  revalidateStockCanchaPath()
 }
 
 export type DescDetalleInput = {
@@ -61,6 +63,7 @@ export async function saveDescortezado(data: {
 
   if (data.id) {
     const id = BigInt(data.id)
+    const prev = await prisma.descortezado.findUnique({ where: { id }, select: { fecha: true } })
     await prisma.descortezado.update({
       where: { id },
       data: headerData,
@@ -81,6 +84,7 @@ export async function saveDescortezado(data: {
         },
       })
     }
+    await recalcStockCanchaForDates([prev?.fecha, data.fecha])
   } else {
     const head = await prisma.descortezado.create({
       data: headerData,
@@ -100,6 +104,7 @@ export async function saveDescortezado(data: {
         },
       })
     }
+    await recalcStockCanchaForDates([data.fecha])
   }
   rev()
 }
@@ -108,8 +113,10 @@ export async function deleteDescortezado(id: string) {
   await requireCanEdit()
   await withActionErrors('delete', async () => {
     const bid = BigInt(id)
+    const prev = await prisma.descortezado.findUnique({ where: { id: bid }, select: { fecha: true } })
     await prisma.descortezadoDetalle.deleteMany({ where: { descortezadoId: bid } })
     await prisma.descortezado.delete({ where: { id: bid } })
+    if (prev) await recalcStockCanchaForDates([prev.fecha])
   })
   rev()
 }

@@ -116,3 +116,6 @@ export function maquinasParaTiempoMuerto<T extends MaquinaConSector>(
     : machines
   return list.map(({ id, nombre }) => ({ id, nombre }))
 }
+
+/** Mismo filtro de sector que tiempos muertos; usado en registro de mermas. */
+export const maquinasParaMerma = maquinasParaTiempoMuerto
