@@ -1,0 +1,242 @@
+/**
+ * Etiqueta Madexpo 100×100 mm — zona superior 75 mm + talón 25 mm (prepicado).
+ * Solo clases `.etiqueta-madexpo*` (sin reglas globales html/body: rompen dark mode si se cargan en layout).
+ */
+@page {
+  size: 100mm 100mm;
+  margin: 0;
+}
+
+.etiqueta-madexpo {
+  width: 100mm;
+  height: 100mm;
+  display: grid;
+  grid-template-rows: 75mm 25mm;
+  background: #fff;
+  color: #0a0a0a;
+  font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  overflow: hidden;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.etiqueta-madexpo__upper {
+  height: 75mm;
+  max-height: 75mm;
+  padding: 1.5mm 1.5mm 1mm;
+  display: flex;
+  flex-direction: column;
+  gap: 1mm;
+  overflow: hidden;
+}
+
+.etiqueta-madexpo__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 2mm;
+  flex-shrink: 0;
+}
+
+.etiqueta-madexpo__brand {
+  font-size: 12pt;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.etiqueta-madexpo__fecha {
+  text-align: right;
+  font-size: 6pt;
+  line-height: 1.25;
+  color: #525252;
+}
+
+.etiqueta-madexpo__fecha-valor {
+  font-family: ui-monospace, monospace;
+  font-size: 7pt;
+  color: #0a0a0a;
+}
+
+.etiqueta-madexpo__main {
+  flex: 0 0 auto;
+  min-height: 0;
+  display: flex;
+  gap: 2mm;
+  align-items: flex-start;
+}
+
+.etiqueta-madexpo__datos {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 7.5pt;
+  line-height: 1.25;
+}
+
+.etiqueta-madexpo__codigo {
+  font-size: 11pt;
+  font-weight: 700;
+  margin: 0 0 0.8mm;
+}
+
+.etiqueta-madexpo__mq {
+  margin: 0;
+  font-size: 8pt;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.etiqueta-madexpo__linea {
+  margin: 0.3mm 0 0;
+}
+
+.etiqueta-madexpo__piezas {
+  margin: 1mm 0 0;
+  font-size: 10pt;
+  font-weight: 700;
+}
+
+.etiqueta-madexpo__qr-lg-wrap {
+  flex: 0 0 40mm;
+  width: 40mm;
+  display: flex;
+  justify-content: center;
+}
+
+.etiqueta-madexpo__qr-lg {
+  width: 40mm;
+  height: 40mm;
+  object-fit: contain;
+  display: block;
+}
+
+.etiqueta-madexpo__producto {
+  flex: 1 1 auto;
+  min-height: 26mm;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0.35mm solid #cbd5e1;
+  background: #f8fafc;
+  border-radius: 1mm;
+  padding: 1mm 1.5mm;
+  text-align: center;
+}
+
+.etiqueta-madexpo__producto-nombre {
+  margin: 0;
+  font-size: 21pt;
+  font-weight: 800;
+  line-height: 1.04;
+  word-break: break-word;
+  hyphens: auto;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.etiqueta-madexpo__stub {
+  height: 25mm;
+  max-height: 25mm;
+  padding: 1.5mm 1.5mm 1.2mm;
+  display: flex;
+  gap: 2mm;
+  align-items: center;
+  overflow: hidden;
+}
+
+.etiqueta-madexpo__qr-sm-wrap {
+  flex: 0 0 18mm;
+  width: 18mm;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3mm;
+}
+
+.etiqueta-madexpo__qr-sm {
+  width: 16mm;
+  height: 16mm;
+  object-fit: contain;
+  display: block;
+}
+
+.etiqueta-madexpo__codigo-sm {
+  margin: 0;
+  font-family: ui-monospace, monospace;
+  font-size: 5.5pt;
+  font-weight: 500;
+  text-align: center;
+  line-height: 1.1;
+  word-break: break-all;
+}
+
+.etiqueta-madexpo__pills {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.6mm;
+}
+
+.etiqueta-madexpo__pill {
+  border: 0.25mm solid #d4d4d4;
+  border-radius: 0.8mm;
+  background: #fff;
+  padding: 0.6mm 1.5mm;
+  text-align: right;
+  font-size: 7.5pt;
+  line-height: 1.15;
+}
+
+.etiqueta-madexpo__pill-label {
+  color: #525252;
+}
+
+.etiqueta-madexpo__pill-value {
+  font-weight: 600;
+}
+
+.etiqueta-madexpo__pill--producto .etiqueta-madexpo__pill-value {
+  font-size: 8.5pt;
+  font-weight: 700;
+}
+
+/* Vista previa en pantalla (dialog): escala proporcional manteniendo 75/25 */
+@media screen {
+  .etiqueta-madexpo--preview {
+    width: min(100mm, 100%);
+    height: auto;
+    aspect-ratio: 1 / 1;
+    grid-template-rows: 75fr 25fr;
+  }
+
+  .etiqueta-madexpo--preview .etiqueta-madexpo__upper {
+    height: auto;
+    max-height: none;
+  }
+
+  .etiqueta-madexpo--preview .etiqueta-madexpo__stub {
+    height: auto;
+    max-height: none;
+  }
+}
+
+@media print {
+  html,
+  body {
+    width: 100mm;
+    height: 100mm;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background: #fff;
+  }
+
+  .etiqueta-madexpo {
+    page-break-after: avoid;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+}

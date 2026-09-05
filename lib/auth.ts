@@ -71,13 +71,22 @@ export const authOptions: NextAuthOptions = {
   callbacks: {
     async jwt({ token, user, trigger }) {
       if (user) {
+        const authUser = user as {
+          id?: string
+          name?: string | null
+          email?: string | null
+          rut?: string
+          rolNombre?: string
+          permisosVistas?: string[]
+        }
+        const userId = authUser.id ?? token.sub ?? ''
         applyAuthUserToToken(token as Record<string, unknown>, {
-          id: user.id,
-          name: user.name ?? '',
-          email: user.email ?? '',
-          rut: (user as { rut?: string }).rut ?? '',
-          rolNombre: (user as { rolNombre?: string }).rolNombre ?? '',
-          permisosVistas: (user as { permisosVistas?: string[] }).permisosVistas ?? [],
+          id: userId,
+          name: authUser.name ?? '',
+          email: authUser.email ?? '',
+          rut: authUser.rut ?? '',
+          rolNombre: authUser.rolNombre ?? '',
+          permisosVistas: authUser.permisosVistas ?? [],
         })
         return token
       }

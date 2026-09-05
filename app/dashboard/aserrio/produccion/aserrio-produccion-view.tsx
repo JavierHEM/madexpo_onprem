@@ -239,21 +239,21 @@ export function AserrioProduccionView({
         <Table>
           <TableHeader>
             <TableRow className="border-b bg-muted/50 hover:bg-muted/50">
-              <TableHead className="text-xs font-semibold uppercase text-muted-foreground">Fecha</TableHead>
-              <TableHead className="text-xs font-semibold uppercase text-muted-foreground">Turno</TableHead>
-              <TableHead className="text-xs font-semibold uppercase text-muted-foreground">Máquina</TableHead>
-              <TableHead className="text-xs font-semibold uppercase text-muted-foreground">Producto</TableHead>
-              <TableHead className="text-xs font-semibold uppercase text-muted-foreground">
+              <TableHead className="text-xs font-semibold uppercase text-foreground/70">Fecha</TableHead>
+              <TableHead className="text-xs font-semibold uppercase text-foreground/70">Turno</TableHead>
+              <TableHead className="text-xs font-semibold uppercase text-foreground/70">Máquina</TableHead>
+              <TableHead className="text-xs font-semibold uppercase text-foreground/70">Producto</TableHead>
+              <TableHead className="text-xs font-semibold uppercase text-foreground/70">
                 Total piezas
               </TableHead>
-              <TableHead className="text-xs font-semibold uppercase text-muted-foreground">
+              <TableHead className="text-xs font-semibold uppercase text-foreground/70">
                 Piezas por paquete
               </TableHead>
-              <TableHead className="text-xs font-semibold uppercase text-muted-foreground">Diferencia</TableHead>
-              <TableHead className="text-right text-xs font-semibold uppercase text-muted-foreground">
+              <TableHead className="text-xs font-semibold uppercase text-foreground/70">Diferencia</TableHead>
+              <TableHead className="text-right text-xs font-semibold uppercase text-foreground/70">
                 Total m³
               </TableHead>
-              <TableHead className="text-right text-xs font-semibold uppercase text-muted-foreground">
+              <TableHead className="text-right text-xs font-semibold uppercase text-foreground/70">
                 Acciones
               </TableHead>
             </TableRow>

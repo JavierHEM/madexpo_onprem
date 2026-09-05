@@ -108,11 +108,11 @@ export default async function AserrioProduccionPage() {
     <div className="space-y-6">
       <header>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">ASERRADERO - PRODUCCIÓN</h1>
-        <p className="mt-1 max-w-3xl text-muted-foreground">
+        <p className="mt-1 max-w-3xl text-foreground/80">
           Proceso 2: transformar los trozos ya registrados en Consumo en productos (laterales, basas, PT verde,
           paquetes con QR). Desde Producción se trabaja en m³.
         </p>
-        <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
+        <p className="mt-2 max-w-3xl text-sm text-foreground/75">
           Los paquetes pueden haber pasado antes por otros sectores; aquí se emite el QR de salida de aserradero. Si más
           adelante un proceso genera <strong className="text-foreground">otro</strong> QR para el mismo paquete físico,
           el código anterior debe quedar inhabilitado, venga de aserradero, re-aserrío o remanufactura.

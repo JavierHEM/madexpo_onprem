@@ -1,7 +1,7 @@
 'use client'
 
-import { useState } from 'react'
-import { signIn } from 'next-auth/react'
+import { useFormState, useFormStatus } from 'react-dom'
+import { loginAction, type LoginActionState } from '@/lib/actions/auth'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -15,61 +15,26 @@ import {
 } from '@/components/ui/card'
 import { Loader2 } from 'lucide-react'
 
-const DEFAULT_CALLBACK = '/dashboard'
+function SubmitButton() {
+  const { pending } = useFormStatus()
 
-function loginErrorMessage(error: string | undefined): string {
-  if (!error) return 'RUT o contraseña incorrectos.'
-  if (error.includes('Demasiados intentos')) return error
-  if (error === 'CredentialsSignin') return 'RUT o contraseña incorrectos.'
-  return 'No se pudo iniciar sesión. Intente de nuevo.'
+  return (
+    <Button type="submit" disabled={pending} className="min-w-[120px]">
+      {pending ? (
+        <>
+          <Loader2 className="h-4 w-4 animate-spin" />
+          Entrando…
+        </>
+      ) : (
+        'Entrar'
+      )}
+    </Button>
+  )
 }
 
-/** Navegación completa: la cookie de sesión viaja en la siguiente petición (evita race con middleware). */
-function navigateAfterLogin(url: string) {
-  window.location.assign(url)
-}
-
-export function LoginForm() {
-  const [error, setError] = useState<string | null>(null)
-  const [pending, setPending] = useState(false)
-
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    setPending(true)
-    setError(null)
-
-    const formData = new FormData(e.currentTarget)
-    const rut = String(formData.get('rut') ?? '')
-    const password = String(formData.get('password') ?? '')
-
-    try {
-      const res = await signIn('rut-password', {
-        rut,
-        password,
-        redirect: false,
-        callbackUrl: DEFAULT_CALLBACK,
-      })
-
-      if (res?.error) {
-        setPending(false)
-        setError(loginErrorMessage(res.error))
-        return
-      }
-
-      if (res?.ok) {
-        const target =
-          res.url && !res.url.includes('/login') ? res.url : DEFAULT_CALLBACK
-        navigateAfterLogin(target)
-        return
-      }
-
-      setPending(false)
-      setError('No se pudo iniciar sesión. Intente de nuevo.')
-    } catch {
-      setPending(false)
-      setError('Error de conexión. Verifique que el servidor esté activo.')
-    }
-  }
+export function LoginForm({ callbackUrl }: { callbackUrl?: string }) {
+  const [state, formAction] = useFormState<LoginActionState, FormData>(loginAction, null)
+  const error = state?.error ?? null
 
   return (
     <Card className="w-full max-w-md border-border shadow-lg">
@@ -79,7 +44,8 @@ export function LoginForm() {
           Usa tu <strong>RUT</strong> (no correo electrónico) y tu contraseña.
         </CardDescription>
       </CardHeader>
-      <form onSubmit={handleSubmit}>
+      <form action={formAction}>
+        {callbackUrl ? <input type="hidden" name="callbackUrl" value={callbackUrl} /> : null}
         <CardContent className="space-y-4">
           {error && (
             <div
@@ -97,7 +63,6 @@ export function LoginForm() {
               autoComplete="username"
               placeholder="12.345.678-9"
               required
-              disabled={pending}
             />
           </div>
           <div className="space-y-2">
@@ -108,21 +73,11 @@ export function LoginForm() {
               type="password"
               autoComplete="current-password"
               required
-              disabled={pending}
             />
           </div>
         </CardContent>
         <CardFooter className="flex justify-end gap-2">
-          <Button type="submit" disabled={pending} className="min-w-[120px]">
-            {pending ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Entrando…
-              </>
-            ) : (
-              'Entrar'
-            )}
-          </Button>
+          <SubmitButton />
         </CardFooter>
       </form>
     </Card>
