@@ -112,28 +112,40 @@ async function loadAserrioNode(id: bigint, visited: Set<string>): Promise<QrChai
   const reaserrioIds = Array.from(new Set(reEntradas.map((e) => e.reaserrioId)))
   const remanufacturaIds = Array.from(new Set(remEntradas.map((e) => e.remanufacturaId)))
 
-  for (const reaserrioId of reaserrioIds) {
-    const paquetes = await prisma.reaserrioPaquete.findMany({
-      where: { reaserrioId },
-      select: { id: true },
-      orderBy: { createdAt: 'asc' },
-    })
-    for (const p of paquetes) {
-      const child = await loadReaserrioNode(p.id, visited)
-      if (child) children.push(child)
-    }
-  }
+  // Una sola consulta por tipo (antes: una por registro). Se conserva el orden: por registro (orden de entradas)
+  // y, dentro de cada registro, por createdAt asc. Los nodos se piden en paralelo: `visited` se marca de forma
+  // síncrona al inicio de cada loadXNode, por lo que el resultado es el mismo que en secuencia.
+  const [reaserrioPaquetes, remanufacturaPaquetes] = await Promise.all([
+    reaserrioIds.length
+      ? prisma.reaserrioPaquete.findMany({
+          where: { reaserrioId: { in: reaserrioIds } },
+          select: { id: true, reaserrioId: true },
+          orderBy: { createdAt: 'asc' },
+        })
+      : Promise.resolve([]),
+    remanufacturaIds.length
+      ? prisma.remanufacturaPaquete.findMany({
+          where: { remanufacturaId: { in: remanufacturaIds } },
+          select: { id: true, remanufacturaId: true },
+          orderBy: { createdAt: 'asc' },
+        })
+      : Promise.resolve([]),
+  ])
 
-  for (const remanufacturaId of remanufacturaIds) {
-    const paquetes = await prisma.remanufacturaPaquete.findMany({
-      where: { remanufacturaId },
-      select: { id: true },
-      orderBy: { createdAt: 'asc' },
-    })
-    for (const p of paquetes) {
-      const child = await loadRemanufacturaNode(p.id, visited)
-      if (child) children.push(child)
-    }
+  const reaserrioPromises = reaserrioIds.flatMap((reaserrioId) =>
+    reaserrioPaquetes.filter((p) => p.reaserrioId === reaserrioId).map((p) => loadReaserrioNode(p.id, visited))
+  )
+  const remanufacturaPromises = remanufacturaIds.flatMap((remanufacturaId) =>
+    remanufacturaPaquetes
+      .filter((p) => p.remanufacturaId === remanufacturaId)
+      .map((p) => loadRemanufacturaNode(p.id, visited))
+  )
+  const [reaserrioChildren, remanufacturaChildren] = await Promise.all([
+    Promise.all(reaserrioPromises),
+    Promise.all(remanufacturaPromises),
+  ])
+  for (const child of [...reaserrioChildren, ...remanufacturaChildren]) {
+    if (child) children.push(child)
   }
 
   const salida = pak.salidaLineas[0]?.documento
@@ -511,44 +523,35 @@ async function appendProductionBatchPeers(flat: QrChainNode[], visited: Set<stri
 
   for (const node of flat) {
     if (node.origen === 're_aserrío') {
-      const head = await prisma.reaserrioPaquete.findUnique({
-        where: { id: node.id },
-        select: { reaserrioId: true },
-      })
-      if (!head) continue
+      // Hermanos del mismo registro de producción en una sola consulta (antes: findUnique + findMany).
       const batch = await prisma.reaserrioPaquete.findMany({
-        where: { reaserrioId: head.reaserrioId },
+        where: { reaserrio: { paquetes: { some: { id: node.id } } } },
         select: { id: true },
       })
-      for (const s of batch) {
-        const key = `r:${s.id}`
-        if (seen.has(key)) continue
-        const n = await loadReaserrioNode(s.id, visited)
+      const pending = batch.filter((s) => !seen.has(`r:${s.id}`))
+      const loaded = await Promise.all(pending.map((s) => loadReaserrioNode(s.id, visited)))
+      pending.forEach((s, i) => {
+        const n = loaded[i]
         if (n) {
-          seen.add(key)
+          seen.add(`r:${s.id}`)
           extra.push(n)
         }
-      }
+      })
     }
     if (node.origen === 'remanufactura') {
-      const head = await prisma.remanufacturaPaquete.findUnique({
-        where: { id: node.id },
-        select: { remanufacturaId: true },
-      })
-      if (!head) continue
       const batch = await prisma.remanufacturaPaquete.findMany({
-        where: { remanufacturaId: head.remanufacturaId },
+        where: { remanufactura: { paquetes: { some: { id: node.id } } } },
         select: { id: true },
       })
-      for (const s of batch) {
-        const key = `m:${s.id}`
-        if (seen.has(key)) continue
-        const n = await loadRemanufacturaNode(s.id, visited)
+      const pending = batch.filter((s) => !seen.has(`m:${s.id}`))
+      const loaded = await Promise.all(pending.map((s) => loadRemanufacturaNode(s.id, visited)))
+      pending.forEach((s, i) => {
+        const n = loaded[i]
         if (n) {
-          seen.add(key)
+          seen.add(`m:${s.id}`)
           extra.push(n)
         }
-      }
+      })
     }
   }
 

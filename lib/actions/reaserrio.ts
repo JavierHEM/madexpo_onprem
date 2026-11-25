@@ -4,11 +4,8 @@ import { withActionErrors } from '@/lib/action-errors'
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { requireCanEdit } from '@/lib/server/auth-guard'
-import { generatePackageCodeMaquinaCentroCosto } from '@/lib/qr-generator'
-import {
-  inactivarPaquetesActivosDelMismoRegistroProduccion,
-  inactivarUnPaqueteSiPermitido,
-} from '@/lib/server/inactivar-paquete-qr-anterior'
+import { inactivarUnPaqueteSiPermitido } from '@/lib/server/inactivar-paquete-qr-anterior'
+import { TX_OPTIONS, crearPaqueteProduccion, debeCrearPaquete } from '@/lib/server/paquete-produccion'
 
 function rev() {
   revalidatePath('/dashboard/reaserrio/consumo')
@@ -164,6 +161,14 @@ export async function saveReaserrioConsumo(data: {
     lineas.push({ id: p.id, cantidad, mts3: m3 })
   }
 
+  const entradasData = (reaserrioId: bigint) =>
+    lineas.map((ln) => ({
+      reaserrioId,
+      aserrioPaqueteId: ln.id,
+      cantidad: ln.cantidad,
+      mts3: String(ln.mts3),
+    }))
+
   await prisma.$transaction(async (tx) => {
     if (data.id) {
       const rid = BigInt(data.id)
@@ -185,31 +190,16 @@ export async function saveReaserrioConsumo(data: {
         },
       })
       await tx.reaserrioEntrada.deleteMany({ where: { reaserrioId: rid } })
-      for (const ln of lineas) {
-        await tx.reaserrioEntrada.create({
-          data: {
-            reaserrioId: rid,
-            aserrioPaqueteId: ln.id,
-            cantidad: ln.cantidad,
-            mts3: String(ln.mts3),
-          },
-        })
-      }
+      await tx.reaserrioEntrada.createMany({ data: entradasData(rid) })
       const newSet = new Set(lineas.map((l) => l.id.toString()))
-      for (const prev of previousIds) {
-        if (!newSet.has(prev.toString())) {
-          await tx.aserrioPaquete.update({
-            where: { id: prev },
-            data: { estado: 'activo' },
-          })
-        }
+      const liberar = previousIds.filter((prev) => !newSet.has(prev.toString()))
+      if (liberar.length > 0) {
+        await tx.aserrioPaquete.updateMany({ where: { id: { in: liberar } }, data: { estado: 'activo' } })
       }
-      for (const ln of lineas) {
-        await tx.aserrioPaquete.update({
-          where: { id: ln.id },
-          data: { estado: 'inactivo' },
-        })
-      }
+      await tx.aserrioPaquete.updateMany({
+        where: { id: { in: lineas.map((l) => l.id) } },
+        data: { estado: 'inactivo' },
+      })
     } else {
       const head = await tx.reaserrio.create({
         data: {
@@ -221,24 +211,13 @@ export async function saveReaserrioConsumo(data: {
           mts3: String(sumM3),
         },
       })
-      for (const ln of lineas) {
-        await tx.reaserrioEntrada.create({
-          data: {
-            reaserrioId: head.id,
-            aserrioPaqueteId: ln.id,
-            cantidad: ln.cantidad,
-            mts3: String(ln.mts3),
-          },
-        })
-      }
-      for (const ln of lineas) {
-        await tx.aserrioPaquete.update({
-          where: { id: ln.id },
-          data: { estado: 'inactivo' },
-        })
-      }
+      await tx.reaserrioEntrada.createMany({ data: entradasData(head.id) })
+      await tx.aserrioPaquete.updateMany({
+        where: { id: { in: lineas.map((l) => l.id) } },
+        data: { estado: 'inactivo' },
+      })
     }
-  })
+  }, TX_OPTIONS)
   rev()
 }
 
@@ -292,113 +271,75 @@ export async function saveReaserrioProduccion(data: {
     throw new Error('La cantidad no puede superar piezas por paquete')
   }
 
-  if (data.id) {
-    const reaserrioId = BigInt(data.id)
-    await prisma.reaserrio.update({
-      where: { id: reaserrioId },
-      data: {
-        fecha,
-        maquinaId,
-        usuarioId: userId,
-        total: cantidad,
-        mts3: String(m3),
-      },
-    })
-    const existing = await prisma.reaserrioDetalle.findFirst({ where: { reaserrioId } })
-    if (existing) {
-      await prisma.reaserrioDetalle.update({
-        where: { id: existing.id },
+  await prisma.$transaction(async (tx) => {
+    if (data.id) {
+      const reaserrioId = BigInt(data.id)
+      await tx.reaserrio.update({
+        where: { id: reaserrioId },
         data: {
-          tipoSalida,
-          productoId: producto.id,
-          cantidad,
+          fecha,
+          maquinaId,
+          usuarioId: userId,
+          total: cantidad,
           mts3: String(m3),
         },
       })
-    } else {
-      await prisma.reaserrioDetalle.create({
-        data: {
-          reaserrioId,
-          tipoSalida,
-          productoId: producto.id,
-          cantidad,
-          mts3: String(m3),
-        },
-      })
-    }
-  } else {
-    const head = await prisma.reaserrio.create({
-      data: {
-        fecha,
-        maquinaId,
-        usuarioId: userId,
-        total: cantidad,
-        mts3: String(m3),
-      },
-    })
-    const det = await prisma.reaserrioDetalle.create({
-      data: {
-        reaserrioId: head.id,
-        tipoSalida,
-        productoId: producto.id,
-        cantidad,
-        mts3: String(m3),
-      },
-    })
-
-    const ppp = piezasPorPaquete
-    if (ppp != null && ppp > 0 && cantidad > 0 && cantidad <= ppp) {
-      const maquina = await prisma.maquina.findUnique({ where: { id: maquinaId } })
-      const codigoMaquina = maquina?.codigo?.trim() || '00'
-      const nombreMaquina = maquina?.nombre || ''
-      const cc = producto.centroCosto
-      const codigoCC = cc?.codigo?.trim() || '01'
-      const inicioCorrelativo = cc?.correlativoInicio && cc.correlativoInicio > 0 ? cc.correlativoInicio : 1
-      const nombreCategoria = producto.categoria?.nombre || ''
-
-      const prefixBase = generatePackageCodeMaquinaCentroCosto(codigoMaquina, codigoCC, 0).slice(0, -5)
-      const rePrefix = `RE-${prefixBase}`
-      const existentes = await prisma.reaserrioPaquete.findMany({
-        where: { codigoQr: { startsWith: rePrefix } },
-        select: { codigoQr: true },
-      })
-      let nextCorrelativo = inicioCorrelativo
-      if (existentes.length) {
-        const nums = existentes
-          .map((r) => {
-            const m = r.codigoQr.match(/-(\d{5})$/)
-            return m ? parseInt(m[1]!, 10) : 0
-          })
-          .filter((n) => n > 0)
-        if (nums.length) {
-          nextCorrelativo = Math.max(Math.max(...nums) + 1, inicioCorrelativo)
-        }
+      const existing = await tx.reaserrioDetalle.findFirst({ where: { reaserrioId } })
+      if (existing) {
+        await tx.reaserrioDetalle.update({
+          where: { id: existing.id },
+          data: {
+            tipoSalida,
+            productoId: producto.id,
+            cantidad,
+            mts3: String(m3),
+          },
+        })
+      } else {
+        await tx.reaserrioDetalle.create({
+          data: {
+            reaserrioId,
+            tipoSalida,
+            productoId: producto.id,
+            cantidad,
+            mts3: String(m3),
+          },
+        })
       }
-      const codigoQr = `RE-${generatePackageCodeMaquinaCentroCosto(codigoMaquina, codigoCC, nextCorrelativo)}`
-      const fechaPaquete = data.fecha
-      const horaPaquete = new Date().toTimeString().slice(0, 5)
-      const partes: string[] = [`COD ${codigoQr}`]
-      if (nombreMaquina) partes.push(`MQ ${nombreMaquina}`)
-      if (codigoCC) partes.push(`CC ${codigoCC}`)
-      if (nombreCategoria) partes.push(`CAT ${nombreCategoria}`)
-      partes.push(`PROD ${producto.nombre}`)
-      const etiqueta = partes.join(' | ').slice(0, 100)
-
-      await inactivarPaquetesActivosDelMismoRegistroProduccion('reaserrio', head.id)
-      await prisma.reaserrioPaquete.create({
+    } else {
+      const head = await tx.reaserrio.create({
+        data: {
+          fecha,
+          maquinaId,
+          usuarioId: userId,
+          total: cantidad,
+          mts3: String(m3),
+        },
+      })
+      const det = await tx.reaserrioDetalle.create({
         data: {
           reaserrioId: head.id,
-          reaserrioDetalleId: det.id,
           tipoSalida,
-          cantidadPiezas: cantidad,
-          etiqueta,
-          codigoQr,
-          fecha: new Date(fechaPaquete + 'T12:00:00'),
-          hora: new Date(`1970-01-01T${horaPaquete}:00`),
+          productoId: producto.id,
+          cantidad,
+          mts3: String(m3),
         },
       })
+
+      if (debeCrearPaquete(piezasPorPaquete, cantidad)) {
+        await crearPaqueteProduccion(tx, {
+          tipo: 'reaserrio',
+          registroId: head.id,
+          detalleId: det.id,
+          maquinaId,
+          producto,
+          tipoSalida,
+          cantidad,
+          fecha: data.fecha,
+        })
+      }
     }
-  }
+  }, TX_OPTIONS)
   rev()
 }
 

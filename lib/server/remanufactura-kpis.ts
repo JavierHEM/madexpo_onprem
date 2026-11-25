@@ -28,14 +28,24 @@ export async function getRemanufacturaConsumoKPIs(sector: 1 | 2) {
   const [diaRows, mesRows] = await Promise.all([
     prisma.remanufactura.findMany({
       where: { ...base, fecha: todayMid },
-      include: { entradas: true, detalles: true },
+      select: {
+        total: true,
+        mts3: true,
+        entradas: { select: { id: true } },
+        detalles: { select: { numeroPaquetes: true }, orderBy: { id: 'asc' } },
+      },
     }),
     prisma.remanufactura.findMany({
       where: {
         ...base,
         fecha: { gte: monthStart, lte: todayMid },
       },
-      include: { entradas: true, detalles: true },
+      select: {
+        total: true,
+        mts3: true,
+        entradas: { select: { id: true } },
+        detalles: { select: { numeroPaquetes: true }, orderBy: { id: 'asc' } },
+      },
     }),
   ])
 
@@ -75,14 +85,14 @@ export async function getRemanufacturaProduccionKPIs(sector: 1 | 2) {
   const [diaRows, mesRows] = await Promise.all([
     prisma.remanufactura.findMany({
       where: { ...base, fecha: todayMid },
-      include: { detalles: true },
+      select: { total: true, mts3: true, detalles: { select: { numeroPaquetes: true } } },
     }),
     prisma.remanufactura.findMany({
       where: {
         ...base,
         fecha: { gte: monthStart, lte: todayMid },
       },
-      include: { detalles: true },
+      select: { total: true, mts3: true, detalles: { select: { numeroPaquetes: true } } },
     }),
   ])
 

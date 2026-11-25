@@ -18,8 +18,6 @@ import {
   formatAserrioReportDateRange,
   formatAserrioReportPeriodo,
 } from '@/lib/aserrio-produccion-detalle-report'
-import { exportAserrioProduccionDetalleExcel } from '@/lib/aserrio-produccion-detalle-export'
-import { exportAserrioProduccionDetallePdf } from '@/lib/aserrio-produccion-detalle-export-pdf'
 import type { AserrioProduccionReportRow } from '@/lib/server/aserrio-report-data'
 import { formatDateCL, getLocalDateISO } from '@/lib/date'
 import { formatNumberChile } from '@/lib/format'
@@ -51,22 +49,30 @@ export function DetalleAserraderoReportClient({ rows }: { rows: AserrioProduccio
     return true
   }
 
-  function exportExcel() {
+  async function exportExcel() {
     if (!validateRange()) return
     if (report.filas.length === 0) {
       toast.error('No hay datos para exportar con los filtros actuales.')
       return
     }
-    exportAserrioProduccionDetalleExcel(rows, fechaDesde, fechaHasta)
+    try {
+      (await import('@/lib/aserrio-produccion-detalle-export')).exportAserrioProduccionDetalleExcel(rows, fechaDesde, fechaHasta)
+    } catch {
+      toast.error('No se pudo generar el archivo de exportación')
+    }
   }
 
-  function exportPdf() {
+  async function exportPdf() {
     if (!validateRange()) return
     if (report.filas.length === 0) {
       toast.error('No hay datos para exportar con los filtros actuales.')
       return
     }
-    exportAserrioProduccionDetallePdf(rows, fechaDesde, fechaHasta)
+    try {
+      await (await import('@/lib/aserrio-produccion-detalle-export-pdf')).exportAserrioProduccionDetallePdf(rows, fechaDesde, fechaHasta)
+    } catch {
+      toast.error('No se pudo generar el archivo de exportación')
+    }
   }
 
   return (

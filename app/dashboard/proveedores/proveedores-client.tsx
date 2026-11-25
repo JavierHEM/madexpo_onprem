@@ -8,6 +8,8 @@ import { Label } from '@/components/ui/label'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useDeleteRecord } from '@/hooks/use-delete-record'
 import { deletePredio, deleteProveedor, upsertPredio, upsertProveedor } from '@/lib/actions/maestros'
+import { formatDateCL } from '@/lib/date'
+import { formatPesosCL } from '@/lib/recepcion-valorizado-report'
 import { ChevronDown, ChevronRight, Edit, MapPin, Plus, Search, Trash2, Truck } from 'lucide-react'
 import { ListPageTitle, MasterListCard } from '@/components/dashboard/list-page'
 import { cn } from '@/lib/utils'
@@ -25,7 +27,16 @@ type PredioRow = {
   comunaNombre: string
 }
 
-type ProveedorConPredios = { id: string; rut: string; nombre: string; predios: PredioRow[] }
+type PrecioHistorial = { id: string; precioM3Jas: number; createdAt: string }
+
+type ProveedorConPredios = {
+  id: string
+  rut: string
+  nombre: string
+  precioM3Jas: number
+  historial: PrecioHistorial[]
+  predios: PredioRow[]
+}
 
 type Opt = { id: string; nombre: string; idRegion?: string; idCiudad?: string }
 
@@ -69,6 +80,7 @@ export function ProveedoresClient({
   const [editingProv, setEditingProv] = useState<ProveedorConPredios | null>(null)
   const [provRut, setProvRut] = useState('')
   const [provNombre, setProvNombre] = useState('')
+  const [provPrecio, setProvPrecio] = useState('0')
   const [provPending, setProvPending] = useState(false)
 
   const [predOpen, setPredOpen] = useState(false)
@@ -118,7 +130,17 @@ export function ProveedoresClient({
     e.preventDefault()
     setProvPending(true)
     try {
-      await upsertProveedor({ id: editingProv?.id, rut: provRut, nombre: provNombre })
+      const precioM3Jas = Number(provPrecio)
+      if (!Number.isFinite(precioM3Jas) || precioM3Jas < 0) {
+        toast.error('El precio pactado no puede ser negativo')
+        return
+      }
+      await upsertProveedor({
+        id: editingProv?.id,
+        rut: provRut,
+        nombre: provNombre,
+        precioM3Jas,
+      })
       setProvOpen(false)
       router.refresh()
     } catch (err) {
@@ -200,6 +222,7 @@ export function ProveedoresClient({
             setEditingProv(null)
             setProvRut('')
             setProvNombre('')
+            setProvPrecio('0')
             setProvOpen(true)
           }}
           className="w-full bg-primary text-primary-foreground sm:w-auto"
@@ -240,7 +263,11 @@ export function ProveedoresClient({
                   </Button>
                   <div className="min-w-0 flex-1">
                     <div className="font-medium text-foreground">{prov.nombre}</div>
-                    <div className="text-xs text-muted-foreground">{prov.rut}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {prov.rut}
+                      {' · '}
+                      {formatPesosCL(prov.precioM3Jas)} / m³ JAS
+                    </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-2 sm:gap-3">
                     <span className="hidden text-sm text-muted-foreground sm:inline">{countLabel}</span>
@@ -253,6 +280,7 @@ export function ProveedoresClient({
                         setEditingProv(prov)
                         setProvRut(prov.rut)
                         setProvNombre(prov.nombre)
+                        setProvPrecio(String(prov.precioM3Jas ?? 0))
                         setProvOpen(true)
                       }}
                     >
@@ -366,6 +394,33 @@ export function ProveedoresClient({
             <div className="space-y-2">
               <Label htmlFor="nombre">Nombre</Label>
               <Input id="nombre" value={provNombre} onChange={(e) => setProvNombre(e.target.value)} required />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="precio">Precio pactado ($/m³ JAS)</Label>
+              <Input
+                id="precio"
+                type="number"
+                min={0}
+                step={1}
+                value={provPrecio}
+                onChange={(e) => setProvPrecio(e.target.value)}
+                required
+              />
+              <p className="text-xs text-muted-foreground">
+                Al guardar un monto distinto se crea un precio nuevo. Las guías anteriores conservan el precio que estaba vigente en su fecha.
+              </p>
+              {editingProv && editingProv.historial.length > 0 ? (
+                <ul className="max-h-32 space-y-1 overflow-y-auto text-xs text-muted-foreground">
+                  {editingProv.historial.map((precio) => (
+                    <li key={precio.id} className="flex justify-between gap-3">
+                      <span>{formatDateCL(precio.createdAt)}</span>
+                      <span className="tabular-nums text-foreground">
+                        {formatPesosCL(precio.precioM3Jas)} / m³
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
             </div>
             <Button type="submit" disabled={provPending} className="bg-primary">
               Guardar

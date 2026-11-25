@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { requireAuth, requireCanEdit } from '@/lib/server/auth-guard'
 import { toPlain } from '@/lib/json'
+import { parseFechaISO, parseId, parseIdOpt } from '@/lib/validation'
 
 function rev() {
   revalidatePath('/dashboard/mermas')
@@ -17,11 +18,9 @@ function parseNum(raw: string): string {
 }
 
 function parseDateOnly(raw: string): Date {
-  const s = raw.trim().slice(0, 10)
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) throw new Error('Fecha inválida')
-  const d = new Date(`${s}T12:00:00`)
-  if (Number.isNaN(d.getTime())) throw new Error('Fecha inválida')
-  return d
+  if (typeof raw !== 'string') throw new Error('Fecha inválida')
+  const s = parseFechaISO(raw.trim().slice(0, 10))
+  return new Date(`${s}T12:00:00`)
 }
 
 function monthBounds(fechaISO: string): { start: Date; end: Date } {
@@ -53,11 +52,14 @@ export async function getMermaTotales(filters: {
   await requireAuth()
   const fecha = parseDateOnly(filters.fecha)
   const { start, end } = monthBounds(filters.fecha)
+  const maquinaId = parseIdOpt(filters.maquinaId, 'Máquina')
+  const centroCostoId = parseIdOpt(filters.centroCostoId, 'Centro de costo')
+  const excludeId = parseIdOpt(filters.excludeId, 'Registro')
 
   const baseWhere = {
-    ...(filters.maquinaId ? { maquinaId: BigInt(filters.maquinaId) } : {}),
-    ...(filters.centroCostoId ? { centroCostoId: BigInt(filters.centroCostoId) } : {}),
-    ...(filters.excludeId ? { id: { not: BigInt(filters.excludeId) } } : {}),
+    ...(maquinaId ? { maquinaId } : {}),
+    ...(centroCostoId ? { centroCostoId } : {}),
+    ...(excludeId ? { id: { not: excludeId } } : {}),
   }
 
   const [diaAgg, mesAgg] = await Promise.all([
@@ -96,8 +98,8 @@ export async function upsertMerma(data: {
   if (!data.maquinaId) throw new Error('Seleccione una máquina')
 
   const row = {
-    centroCostoId: BigInt(data.centroCostoId),
-    maquinaId: BigInt(data.maquinaId),
+    centroCostoId: parseId(data.centroCostoId, 'Centro de costo'),
+    maquinaId: parseId(data.maquinaId, 'Máquina'),
     fecha,
     totalM3,
     usuarioId: userId,
@@ -105,7 +107,7 @@ export async function upsertMerma(data: {
 
   if (data.id) {
     await prisma.merma.update({
-      where: { id: BigInt(data.id) },
+      where: { id: parseId(data.id, 'Registro') },
       data: row,
     })
   } else {
@@ -116,6 +118,6 @@ export async function upsertMerma(data: {
 
 export async function deleteMerma(id: string) {
   await requireCanEdit()
-  await withActionErrors('delete', () => prisma.merma.delete({ where: { id: BigInt(id) } }))
+  await withActionErrors('delete', () => prisma.merma.delete({ where: { id: parseId(id, 'Registro') } }))
   rev()
 }

@@ -37,9 +37,10 @@ function normalizeDateInput(date: string | Date): string {
     if (date.includes('T')) return date.split('T')[0]!
     return date.slice(0, 10)
   }
-  const y = date.getFullYear()
-  const mo = String(date.getMonth() + 1).padStart(2, '0')
-  const d = String(date.getDate()).padStart(2, '0')
+  // Columna DATE: Prisma la entrega como medianoche UTC; con getters locales (hora Chile) daba el día anterior.
+  const y = date.getUTCFullYear()
+  const mo = String(date.getUTCMonth() + 1).padStart(2, '0')
+  const d = String(date.getUTCDate()).padStart(2, '0')
   return `${y}-${mo}-${d}`
 }
 

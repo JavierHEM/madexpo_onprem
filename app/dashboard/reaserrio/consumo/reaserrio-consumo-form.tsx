@@ -10,7 +10,6 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { PaqueteQrScanner } from '@/components/reaserrio/paquete-qr-scanner'
 import { lookupPaqueteAserrioByCodigo, saveReaserrioConsumo } from '@/lib/actions/reaserrio'
 import { getLocalDateISO } from '@/lib/date'
 import { formatNumberChile } from '@/lib/format'
@@ -24,6 +23,12 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import dynamic from 'next/dynamic'
+
+const PaqueteQrScanner = dynamic(
+  () => import('@/components/reaserrio/paquete-qr-scanner').then((m) => m.PaqueteQrScanner),
+  { ssr: false }
+)
 
 type M = { id: string; nombre: string; sector: string | null; codigo: string | null }
 

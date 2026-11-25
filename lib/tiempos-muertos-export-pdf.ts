@@ -7,7 +7,13 @@ import {
   formatTiemposMuertosPeriodo,
 } from '@/lib/tiempos-muertos-report'
 import type { TiempoMuertoReportRow } from '@/lib/server/aserrio-report-data'
-import { formatDateCL, getLocalDateISO } from '@/lib/date'
+import {
+  cargarLogoEmpresa,
+  dibujarEncabezadoEmpresa,
+  dibujarPiePaginas,
+  estiloTablaEmpresa,
+  margenTablaEmpresa,
+} from '@/lib/pdf-encabezado'
 
 function round3(n: number) {
   return Math.round(n * 1000) / 1000
@@ -23,32 +29,26 @@ function buildFileName(fechaDesde: string, fechaHasta: string) {
   return `${fileName}.pdf`
 }
 
-export function exportTiemposMuertosPdf(
+export function construirTiemposMuertosPdf(
   rows: TiempoMuertoReportRow[],
   fechaDesde: string,
-  fechaHasta: string
-): void {
+  fechaHasta: string,
+  logo: string | null
+): jsPDF {
   const report = buildTiemposMuertosReport(rows, fechaDesde, fechaHasta)
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
   const margin = 12
-  let y = 14
-
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(12)
-  doc.text('Reporte de tiempos muertos — Aserradero', margin, y)
-  y += 6
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(8)
-  doc.text('MADEXPO — SIGO On-Prem', margin, y)
-  y += 4
-  doc.text(formatTiemposMuertosDateRange(report.fechaDesde, report.fechaHasta), margin, y)
-  y += 4
-  doc.text(formatTiemposMuertosPeriodo(report.fechaDesde, report.fechaHasta), margin, y)
-  y += 4
-  doc.text(`Fecha emisión: ${formatDateCL(getLocalDateISO())}`, margin, y)
+  let y = dibujarEncabezadoEmpresa(doc, {
+    logo,
+    titulo: 'Reporte de tiempos muertos — Aserradero',
+    lineasExtra: [
+      formatTiemposMuertosDateRange(report.fechaDesde, report.fechaHasta),
+      formatTiemposMuertosPeriodo(report.fechaDesde, report.fechaHasta),
+    ],
+    margin,
+  })
 
   if (report.resumenMaquinas.length > 0) {
-    y += 6
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(9)
     doc.text('Resumen por máquina', margin, y)
@@ -63,8 +63,8 @@ export function exportTiemposMuertosPdf(
       head: [['Máquina', 'Paradas', 'Duración (h)', 'm³ perdidos']],
       body: resumenBody,
       styles: { fontSize: 7, cellPadding: 1.5 },
-      headStyles: { fillColor: [55, 65, 81], textColor: 255, fontStyle: 'bold' },
-      margin: { left: margin, right: margin },
+      ...estiloTablaEmpresa(),
+      margin: margenTablaEmpresa(margin),
     })
     y = (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? y + 20
   }
@@ -99,7 +99,7 @@ export function exportTiemposMuertosPdf(
     head: [['Inicio', 'Fin', 'Duración (h)', 'Máquina', 'm²/h', 'm³ perd.', 'Motivo']],
     body,
     styles: { fontSize: 7, cellPadding: 1.5 },
-    headStyles: { fillColor: [55, 65, 81], textColor: 255, fontStyle: 'bold' },
+    ...estiloTablaEmpresa(),
     didParseCell(hook) {
       const row = body[hook.row.index]
       if (row && String(row[0]) === 'Totales') {
@@ -107,8 +107,21 @@ export function exportTiemposMuertosPdf(
         hook.cell.styles.fillColor = [243, 244, 246]
       }
     },
-    margin: { left: margin, right: margin },
+    margin: margenTablaEmpresa(margin),
   })
 
-  doc.save(buildFileName(fechaDesde, fechaHasta))
+  dibujarPiePaginas(doc)
+
+  return doc
+}
+
+export async function exportTiemposMuertosPdf(
+  rows: TiempoMuertoReportRow[],
+  fechaDesde: string,
+  fechaHasta: string
+): Promise<void> {
+  const logo = await cargarLogoEmpresa()
+  construirTiemposMuertosPdf(rows, fechaDesde, fechaHasta, logo).save(
+    buildFileName(fechaDesde, fechaHasta)
+  )
 }

@@ -16,7 +16,9 @@ type RawRecepcion = {
   observaciones: string | null
   proveedorId: string | number | bigint | null
   proveedor: { nombre: string; rut: string } | null
-  predio: { nombre: string } | null
+  predio: { nombre: string; rol?: string | null; certificacion?: string | null } | null
+  predioRol?: string | null
+  predioCertificacion?: string | null
   detalles: {
     cantidad: number
     cantidadRechazo: number
@@ -50,8 +52,10 @@ export function mapRecepcionesToRows(raw: RawRecepcion[]): RecepcionRow[] {
       fecha: typeof r.fecha === 'string' ? r.fecha : (r.fecha as Date).toISOString(),
       m3Jas,
       m3Rechazo,
-      proveedor: r.proveedor ? { nombre: r.proveedor.nombre } : null,
-      predio: r.predio,
+      proveedor: r.proveedor ? { nombre: r.proveedor.nombre, rut: r.proveedor.rut ?? null } : null,
+      predio: r.predio ? { nombre: r.predio.nombre } : null,
+      predioRol: r.predioRol ?? r.predio?.rol ?? null,
+      predioCertificacion: r.predioCertificacion ?? r.predio?.certificacion ?? null,
       patente: r.patente,
       chofer: r.chofer,
       tipoMadera: r.tipoMadera,
@@ -113,10 +117,29 @@ export async function getRecepcionesForReport(options?: {
     where: Object.keys(where).length > 0 ? where : undefined,
     orderBy: { fecha: 'desc' },
     take: take ?? undefined,
-    include: {
-      proveedor: true,
+    // proveedor/trozo: solo columnas usadas. `predio` se mantiene completo para no alterar el payload devuelto.
+    select: {
+      id: true,
+      numeroGuia: true,
+      fecha: true,
+      patente: true,
+      chofer: true,
+      tipoMadera: true,
+      observaciones: true,
+      proveedorId: true,
+      proveedor: { select: { nombre: true, rut: true } },
       predio: true,
-      detalles: { include: { trozo: true } },
+      predioRol: true,
+      predioCertificacion: true,
+      detalles: {
+        select: {
+          cantidad: true,
+          cantidadRechazo: true,
+          mts3: true,
+          mts3Rechazo: true,
+          trozo: { select: { medida: true, nombre: true } },
+        },
+      },
     },
   })
 

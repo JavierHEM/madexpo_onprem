@@ -6,6 +6,13 @@ import {
   type DescortezadoReportData,
 } from '@/lib/descortezado-report'
 import type { DescortezadoProductionRow } from '@/components/descortezado/types'
+import {
+  cargarLogoEmpresa,
+  dibujarEncabezadoEmpresa,
+  dibujarPiePaginas,
+  estiloTablaEmpresa,
+  margenTablaEmpresa,
+} from '@/lib/pdf-encabezado'
 
 function round3(n: number) {
   return Math.round(n * 1000) / 1000
@@ -23,18 +30,14 @@ function buildFileName(fechaDesde: string, fechaHasta: string) {
   return `${fileName}.pdf`
 }
 
-function drawReportPdf(doc: jsPDF, data: DescortezadoReportData) {
+function drawReportPdf(doc: jsPDF, data: DescortezadoReportData, logo: string | null) {
   const margin = 14
-  let y = 18
-
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(14)
-  doc.text('Reporte de Producción Área Descortezador', margin, y)
-
-  y += 8
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(10)
-  doc.text(formatReportDateRange(data.fechaDesde, data.fechaHasta), margin, y)
+  const y = dibujarEncabezadoEmpresa(doc, {
+    logo,
+    titulo: 'Reporte de Producción Área Descortezador',
+    lineasExtra: [formatReportDateRange(data.fechaDesde, data.fechaHasta)],
+    margin,
+  })
 
   const mainBody = data.filas.map((f) => [
     f.diametro,
@@ -55,11 +58,11 @@ function drawReportPdf(doc: jsPDF, data: DescortezadoReportData) {
   ])
 
   autoTable(doc, {
-    startY: y + 6,
+    startY: y,
     head: [['Diámetro', 'Nº trozos', 'Volumen m³', 'Volumen JAS m³', 'Cant rechazo', 'JAS m³ rechazo']],
     body: mainBody,
     styles: { fontSize: 9, cellPadding: 2 },
-    headStyles: { fillColor: [55, 65, 81], textColor: 255, fontStyle: 'bold' },
+    ...estiloTablaEmpresa(),
     footStyles: { fontStyle: 'bold' },
     didParseCell(hook) {
       const lastRow = mainBody.length - 1
@@ -68,7 +71,7 @@ function drawReportPdf(doc: jsPDF, data: DescortezadoReportData) {
         hook.cell.styles.fillColor = [243, 244, 246]
       }
     },
-    margin: { left: margin, right: margin },
+    margin: margenTablaEmpresa(margin),
   })
 
   const afterMain = (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? y + 40
@@ -101,25 +104,38 @@ function drawReportPdf(doc: jsPDF, data: DescortezadoReportData) {
       ],
     ],
     styles: { fontSize: 9, cellPadding: 2 },
-    headStyles: { fillColor: [55, 65, 81], textColor: 255, fontStyle: 'bold' },
+    ...estiloTablaEmpresa(),
     didParseCell(hook) {
       if (hook.section === 'body' && hook.row.index === 2) {
         hook.cell.styles.fontStyle = 'bold'
         hook.cell.styles.fillColor = [243, 244, 246]
       }
     },
-    margin: { left: margin, right: margin },
+    margin: margenTablaEmpresa(margin),
   })
 }
 
 /** Reporte agregado por diámetro (formato cliente) en PDF. */
-export function exportDescortezadoReportPdf(
+export function construirDescortezadoReportPdf(
+  production: DescortezadoProductionRow[],
+  fechaDesde: string,
+  fechaHasta: string,
+  logo: string | null
+): jsPDF {
+  const report = buildDescortezadoReport(production, fechaDesde, fechaHasta)
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
+  drawReportPdf(doc, report, logo)
+  dibujarPiePaginas(doc)
+  return doc
+}
+
+export async function exportDescortezadoReportPdf(
   production: DescortezadoProductionRow[],
   fechaDesde: string,
   fechaHasta: string
-): void {
-  const report = buildDescortezadoReport(production, fechaDesde, fechaHasta)
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
-  drawReportPdf(doc, report)
-  doc.save(buildFileName(fechaDesde, fechaHasta))
+): Promise<void> {
+  const logo = await cargarLogoEmpresa()
+  construirDescortezadoReportPdf(production, fechaDesde, fechaHasta, logo).save(
+    buildFileName(fechaDesde, fechaHasta)
+  )
 }

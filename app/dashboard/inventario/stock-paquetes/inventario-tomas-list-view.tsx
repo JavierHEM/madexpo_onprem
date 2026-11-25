@@ -3,7 +3,6 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState, useTransition } from 'react'
-import * as XLSX from 'xlsx'
 import { KpiScorecardStrip } from '@/components/kpi/kpi-scorecard-strip'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -21,6 +20,7 @@ import type { InventarioTomaListRow } from '@/lib/inventario-tomas-types'
 import type { InventarioTomasKpis } from '@/lib/server/inventario-tomas-list'
 import { CanEdit } from '@/components/auth/can-edit'
 import { Download, Pencil } from 'lucide-react'
+import { toast } from 'sonner'
 
 type Props = {
   rows: InventarioTomaListRow[]
@@ -75,7 +75,7 @@ export function InventarioTomasListView({ rows, kpis, initialDesde, initialHasta
     [kpis]
   )
 
-  function exportListExcel() {
+  async function exportListExcel() {
     const data = rows.map((r) => ({
       ID: r.id,
       Fecha: formatDateCL(r.fechaInventario),
@@ -86,6 +86,13 @@ export function InventarioTomasListView({ rows, kpis, initialDesde, initialHasta
       Productos: r.productosCount,
       'Piezas totales': r.totalPiezas,
     }))
+    let XLSX: typeof import('xlsx')
+    try {
+      XLSX = await import('xlsx')
+    } catch {
+      toast.error('No se pudo cargar el exportador de Excel')
+      return
+    }
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data), 'Inventarios')
     XLSX.writeFile(wb, `inventarios_tomas_${getLocalDateISO()}.xlsx`)

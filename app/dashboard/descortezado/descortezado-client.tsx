@@ -2,8 +2,6 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { exportDescortezadoRegistrosExcel } from '@/lib/descortezado-export'
-import { exportDescortezadoReportPdf } from '@/lib/descortezado-export-pdf'
 import { useRouter } from 'next/navigation'
 import { Plus, Search, Edit, Eye, Trash2, Download, Clock, FileText, PackageX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -102,20 +100,28 @@ export function DescortezadoClient({
     setCurrentPage(1)
   }, [searchTerm, fechaDesde, fechaHasta])
 
-  function handleExportRegistrosExcel() {
+  async function handleExportRegistrosExcel() {
     if (filteredProduction.length === 0) {
       toast('No hay datos para exportar')
       return
     }
-    exportDescortezadoRegistrosExcel(filteredProduction, fechaDesde, fechaHasta)
+    try {
+      (await import('@/lib/descortezado-export')).exportDescortezadoRegistrosExcel(filteredProduction, fechaDesde, fechaHasta)
+    } catch {
+      toast.error('No se pudo generar el archivo de exportación')
+    }
   }
 
-  function handleExportReportePdf() {
+  async function handleExportReportePdf() {
     if (filteredProduction.length === 0) {
       toast('No hay datos para exportar')
       return
     }
-    exportDescortezadoReportPdf(filteredProduction, fechaDesde, fechaHasta)
+    try {
+      await (await import('@/lib/descortezado-export-pdf')).exportDescortezadoReportPdf(filteredProduction, fechaDesde, fechaHasta)
+    } catch {
+      toast.error('No se pudo generar el archivo de exportación')
+    }
   }
 
   function handleDelete(reg: DescortezadoProductionRow) {

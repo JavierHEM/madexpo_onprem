@@ -4,18 +4,19 @@ import { toPlain } from '@/lib/json'
 import { ProduccionForm } from '../../../produccion-form'
 
 export default async function EditarProduccionPage({ params }: { params: { id: string } }) {
-  const reg = await prisma.aserrio.findUnique({
-    where: { id: BigInt(params.id) },
-    include: { detalles: { include: { producto: true } } },
-  })
+  const [reg, machines] = await Promise.all([
+    prisma.aserrio.findUnique({
+      where: { id: BigInt(params.id) },
+      include: { detalles: { include: { producto: true } } },
+    }),
+    prisma.maquina.findMany({ orderBy: { nombre: 'asc' } }),
+  ])
   if (!reg || reg.tipoRegistro === 'consumo') notFound()
 
   const det = reg.detalles[0]
   const turnoRaw = (reg.turno || '').toLowerCase()
   const turno: 'dia' | 'tarde' =
     turnoRaw.includes('tarde') || turnoRaw.includes('noche') ? 'tarde' : 'dia'
-
-  const machines = await prisma.maquina.findMany({ orderBy: { nombre: 'asc' } })
 
   const r = toPlain(reg) as unknown as { id: string; fecha: string; maquinaId: string | null }
 

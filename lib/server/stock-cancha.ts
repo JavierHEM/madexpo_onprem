@@ -17,9 +17,13 @@ export function stockCanchaFechaToYmd(fecha: Date | string): string {
   return formatLocalYmd(fecha)
 }
 
+/**
+ * Las fechas llegan de columnas DATE: Prisma las entrega como medianoche UTC. Leerlas con getters
+ * locales en un servidor en hora Chile (UTC-3/-4) daba el día anterior y desplazaba el stock en cancha.
+ */
 function formatLocalYmd(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`
 }
 
 function num(v: { toString(): string } | number | string | null | undefined): number {

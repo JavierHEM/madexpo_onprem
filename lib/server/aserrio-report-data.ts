@@ -113,13 +113,26 @@ export async function getAserrioProduccionForReport(options?: {
   const rows = await prisma.aserrio.findMany({
     where,
     orderBy: [{ fecha: 'desc' }, { id: 'desc' }],
-    include: {
-      maquina: true,
+    // Solo las columnas que consume mapProduccionRow (antes: include completo de maquina/producto/paquete).
+    select: {
+      id: true,
+      fecha: true,
+      total: true,
+      mts3: true,
+      turno: true,
+      maquinaId: true,
+      maquina: { select: { nombre: true, codigo: true } },
       detalles: {
-        include: {
-          producto: true,
-          paquete: true,
+        select: {
+          tipoSalida: true,
+          cantidad: true,
+          mts3: true,
+          motivoProduccion: true,
+          paqueteId: true,
+          producto: { select: { nombre: true, medida: true, piezasPorPaquete: true } },
+          paquete: { select: { codigoQr: true, etiqueta: true, estado: true } },
         },
+        orderBy: { id: 'asc' },
       },
     },
   })
@@ -167,8 +180,20 @@ export async function getMaquinasAserraderoForReport(): Promise<MaquinaReportOpt
 
 export async function getTiemposMuertosAserraderoForReport() {
   const rows = await prisma.tiempoMuerto.findMany({
+    // Sin máquina el registro se descarta igualmente más abajo; se filtra en SQL y se leen solo las columnas usadas.
+    where: { maquina: { isNot: null } },
     orderBy: { fechaInicio: 'desc' },
-    include: { maquina: true },
+    select: {
+      id: true,
+      maquinaId: true,
+      fechaInicio: true,
+      fechaFin: true,
+      produccionM2PorHora: true,
+      m3Perdidos: true,
+      motivo: true,
+      observaciones: true,
+      maquina: { select: { nombre: true, sector: true } },
+    },
   })
 
   const plain = toPlain(rows) as Array<{

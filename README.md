@@ -7,16 +7,16 @@ El código del sistema anterior (Supabase) permanece en el repo hermano **`sigo-
 ## Requisitos
 
 - Node.js 20 LTS (recomendado)
-- PostgreSQL 14+ (servidor Madexpo o local)
+- pnpm 10
+- Docker (Postgres 16 de desarrollo) o PostgreSQL 14+ ya instalado en el servidor
 
 ## Configuración
 
 ```bash
 cp .env.example .env
-# Editar DATABASE_URL, NEXTAUTH_SECRET, NEXTAUTH_URL
 ```
 
-Generar secreto NextAuth (ejemplo):
+Genera `NEXTAUTH_SECRET` y reemplaza el valor del ejemplo:
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
@@ -24,28 +24,27 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 
 ## Base de datos
 
-1. Creá la base en PostgreSQL y ejecutá `db/schema_public_supabase.sql` **o** dejá que Prisma cree el esquema con `db push`.
-2. Si la tabla `usuarios` no tiene columnas de login, ejecutá `db/alter_usuarios_auth.sql` en pgAdmin.
-3. Sincronizar esquema Prisma con la BD existente:
+Postgres de desarrollo corre en Docker. La app sigue en el host. Prisma es la fuente del esquema: `db/schema_public_supabase.sql` es la foto heredada de Supabase y no se carga al crear el contenedor (le faltan mermas, stock en cancha y el resto de cambios posteriores).
 
 ```bash
-npm install
-npx prisma generate
-npx prisma db push
+pnpm install
+pnpm db:up
+pnpm db:push
+pnpm db:seed
 ```
 
-4. Primer usuario (RUT válido en `.env`):
+`db:up` publica `localhost:5432` con la base `madexpo_local` (usuario `madexpo`). Los datos quedan en el volumen `madexpo_pgdata`. `pnpm db:down` detiene el contenedor y conserva el volumen. `docker compose down -v` borra los datos.
 
-```bash
-npm run db:seed
-```
+Si el puerto 5432 ya está ocupado, cambia `POSTGRES_PORT` y el puerto de `DATABASE_URL` al mismo número.
+
+En el servidor Madexpo, sin Docker, apunta `DATABASE_URL` a esa instancia y aplica el esquema con `pnpm db:push`. No ejecutes el SQL histórico sobre una base que ya administra Prisma.
 
 Las pantallas del panel usan **Server Actions** + Prisma (recepción, descortezado, aserradero consumo/producción y CRUD de maestros).
 
 ## Desarrollo
 
 ```bash
-npm run dev
+pnpm dev
 ```
 
 Abrir [http://localhost:3000](http://localhost:3000) → redirige a `/login`.
@@ -53,8 +52,8 @@ Abrir [http://localhost:3000](http://localhost:3000) → redirige a `/login`.
 ## Producción (borrador)
 
 ```bash
-npm run build
-npm run start
+pnpm build
+pnpm start
 ```
 
 En Windows Server suele usarse **PM2**, **NSSM** o un contenedor con `node .next/standalone` si habilitáis output standalone en `next.config.mjs`.

@@ -27,8 +27,6 @@ import {
   labelSectorFiltro,
   MAQUINA_SECTORES,
 } from '@/lib/produccion-sector-detalle-report'
-import { exportProduccionSectorDetalleExcel } from '@/lib/produccion-sector-detalle-export'
-import { exportProduccionSectorDetallePdf } from '@/lib/produccion-sector-detalle-export-pdf'
 import type { MaquinaSector } from '@/lib/maquina-sectores'
 import type { ProduccionSectorReportRow } from '@/lib/server/produccion-sector-report-data'
 import { formatDateCL, getLocalDateISO } from '@/lib/date'
@@ -72,22 +70,30 @@ export function DetalleSectorReportClient({ rows }: { rows: ProduccionSectorRepo
     return true
   }
 
-  function exportExcel() {
+  async function exportExcel() {
     if (!validateRange()) return
     if (report.filas.length === 0) {
       toast.error('No hay datos para exportar con los filtros actuales.')
       return
     }
-    exportProduccionSectorDetalleExcel(rows, fechaDesde, fechaHasta, sectorFiltro)
+    try {
+      (await import('@/lib/produccion-sector-detalle-export')).exportProduccionSectorDetalleExcel(rows, fechaDesde, fechaHasta, sectorFiltro)
+    } catch {
+      toast.error('No se pudo generar el archivo de exportación')
+    }
   }
 
-  function exportPdf() {
+  async function exportPdf() {
     if (!validateRange()) return
     if (report.filas.length === 0) {
       toast.error('No hay datos para exportar con los filtros actuales.')
       return
     }
-    exportProduccionSectorDetallePdf(rows, fechaDesde, fechaHasta, sectorFiltro)
+    try {
+      await (await import('@/lib/produccion-sector-detalle-export-pdf')).exportProduccionSectorDetallePdf(rows, fechaDesde, fechaHasta, sectorFiltro)
+    } catch {
+      toast.error('No se pudo generar el archivo de exportación')
+    }
   }
 
   return (

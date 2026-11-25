@@ -19,8 +19,6 @@ import {
   formatTiemposMuertosDateRange,
   formatTiemposMuertosPeriodo,
 } from '@/lib/tiempos-muertos-report'
-import { exportTiemposMuertosExcel } from '@/lib/tiempos-muertos-export'
-import { exportTiemposMuertosPdf } from '@/lib/tiempos-muertos-export-pdf'
 import type { TiempoMuertoReportRow } from '@/lib/server/aserrio-report-data'
 import { getLocalDateISO } from '@/lib/date'
 import { formatNumberChile } from '@/lib/format'
@@ -52,22 +50,30 @@ export function TiemposMuertosReportClient({ rows }: { rows: TiempoMuertoReportR
     return true
   }
 
-  function exportExcel() {
+  async function exportExcel() {
     if (!validateRange()) return
     if (report.filas.length === 0) {
       toast.error('No hay datos para exportar con los filtros actuales.')
       return
     }
-    exportTiemposMuertosExcel(rows, fechaDesde, fechaHasta)
+    try {
+      (await import('@/lib/tiempos-muertos-export')).exportTiemposMuertosExcel(rows, fechaDesde, fechaHasta)
+    } catch {
+      toast.error('No se pudo generar el archivo de exportación')
+    }
   }
 
-  function exportPdf() {
+  async function exportPdf() {
     if (!validateRange()) return
     if (report.filas.length === 0) {
       toast.error('No hay datos para exportar con los filtros actuales.')
       return
     }
-    exportTiemposMuertosPdf(rows, fechaDesde, fechaHasta)
+    try {
+      await (await import('@/lib/tiempos-muertos-export-pdf')).exportTiemposMuertosPdf(rows, fechaDesde, fechaHasta)
+    } catch {
+      toast.error('No se pudo generar el archivo de exportación')
+    }
   }
 
   return (

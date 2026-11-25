@@ -16,14 +16,14 @@ export async function getReaserrioConsumoKPIs() {
   const [diaRows, mesRows] = await Promise.all([
     prisma.reaserrio.findMany({
       where: { fecha: todayMid, entradas: { some: {} } },
-      include: { entradas: true },
+      select: { entradas: { select: { cantidad: true, mts3: true } } },
     }),
     prisma.reaserrio.findMany({
       where: {
         fecha: { gte: monthStart, lte: todayMid },
         entradas: { some: {} },
       },
-      include: { entradas: true },
+      select: { entradas: { select: { cantidad: true, mts3: true } } },
     }),
   ])
 
@@ -60,12 +60,14 @@ export async function getReaserrioProduccionKPIs() {
   const [diaRows, mesRows] = await Promise.all([
     prisma.reaserrio.findMany({
       where: { fecha: todayMid, detalles: { some: {} } },
+      select: { total: true, mts3: true },
     }),
     prisma.reaserrio.findMany({
       where: {
         fecha: { gte: monthStart, lte: todayMid },
         detalles: { some: {} },
       },
+      select: { total: true, mts3: true },
     }),
   ])
 

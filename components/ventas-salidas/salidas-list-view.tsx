@@ -2,7 +2,6 @@
 
 import { useRouter } from 'next/navigation'
 import { useMemo, useState, useTransition } from 'react'
-import * as XLSX from 'xlsx'
 import { KpiScorecardStrip } from '@/components/kpi/kpi-scorecard-strip'
 import { SalidasListActions } from '@/components/ventas-salidas/salidas-list-actions'
 import { Button } from '@/components/ui/button'
@@ -20,6 +19,7 @@ import type { SalidaListRow, SalidasListKpis } from '@/lib/salidas-list-types'
 import type { SalidasScorecardGlobal } from '@/lib/server/salidas-scorecard'
 import { SALIDA_DOC_ESTADO, SALIDA_TIPO } from '@/lib/salida-constants'
 import { Download } from 'lucide-react'
+import { toast } from 'sonner'
 
 function labelTipo(tipo: string): string {
   if (tipo === SALIDA_TIPO.venta) return 'Venta'
@@ -95,7 +95,7 @@ export function SalidasListView({ rows, listKpis, globalKpi, initialDesde, initi
     [listKpis, hasFilter]
   )
 
-  function exportExcel() {
+  async function exportExcel() {
     const data = rows.map((r) => ({
       'N° documento': r.numeroDocumento,
       'Fecha / hora': formatDateTimeCL(r.fechaHora),
@@ -105,6 +105,13 @@ export function SalidasListView({ rows, listKpis, globalKpi, initialDesde, initi
       Líneas: r.lineasCount,
       ID: r.id,
     }))
+    let XLSX: typeof import('xlsx')
+    try {
+      XLSX = await import('xlsx')
+    } catch {
+      toast.error('No se pudo cargar el exportador de Excel')
+      return
+    }
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data), 'Salidas')
     let name = `salidas_${getLocalDateISO()}`

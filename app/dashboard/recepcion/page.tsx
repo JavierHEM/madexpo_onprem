@@ -2,12 +2,14 @@ import { prisma } from '@/lib/prisma'
 import { toPlain } from '@/lib/json'
 import { getRecepcionKPIs } from '@/lib/server/recepcion-kpis'
 import { RecepcionKpiCard } from '@/components/recepcion/recepcion-kpi-card'
+import { getLargoNominalRecepcion } from '@/lib/server/recepciones-report-data'
 import { RecepcionClient } from './recepcion-client'
 import type { RecepcionRow } from '@/lib/recepcion-types'
 
 export default async function RecepcionListPage() {
-  const [kpis, rows] = await Promise.all([
+  const [kpis, largoNominal, rows] = await Promise.all([
     getRecepcionKPIs(),
+    getLargoNominalRecepcion(),
     prisma.recepcion.findMany({
       orderBy: { fecha: 'desc' },
       take: 500,
@@ -27,8 +29,10 @@ export default async function RecepcionListPage() {
     chofer: string | null
     tipoMadera: string | null
     observaciones: string | null
-    proveedor: { nombre: string } | null
-    predio: { nombre: string } | null
+    proveedor: { nombre: string; rut?: string | null } | null
+    predio: { nombre: string; rol?: string | null; certificacion?: string | null } | null
+    predioRol: string | null
+    predioCertificacion: string | null
     detalles: {
       cantidad: number
       cantidadRechazo: number
@@ -62,7 +66,9 @@ export default async function RecepcionListPage() {
       m3Jas,
       m3Rechazo,
       proveedor: r.proveedor,
-      predio: r.predio,
+      predio: r.predio ? { nombre: r.predio.nombre } : null,
+      predioRol: r.predioRol ?? r.predio?.rol ?? null,
+      predioCertificacion: r.predioCertificacion ?? r.predio?.certificacion ?? null,
       patente: r.patente,
       chofer: r.chofer,
       tipoMadera: r.tipoMadera,
@@ -79,7 +85,7 @@ export default async function RecepcionListPage() {
         m3JasMes={kpis.m3JasMes}
         diametroDia={kpis.diametroDia}
       />
-      <RecepcionClient rows={listRows} />
+      <RecepcionClient rows={listRows} largoNominal={largoNominal} />
     </div>
   )
 }

@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
+import { EncabezadoEmpresaPrint } from '@/components/empresa/encabezado-empresa-print'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -213,7 +214,8 @@ export function VentaSalidaDocumento({
 
   return (
     <div className="mx-auto max-w-4xl space-y-8">
-      <p>
+      <EncabezadoEmpresaPrint titulo="Registro de salida" subtitulo={doc.numeroDocumento} />
+      <p className="print:hidden">
         <span className="flex flex-wrap gap-x-4 gap-y-1">
           <Link href="/dashboard/ventas-salidas" className="text-sm text-primary hover:underline">
             ← Salidas
@@ -225,7 +227,7 @@ export function VentaSalidaDocumento({
       </p>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Registro de salida</h1>
+          <h1 className="text-2xl font-bold tracking-tight print:hidden">Registro de salida</h1>
           <p className="font-mono text-sm text-muted-foreground">{doc.numeroDocumento}</p>
           <p className="text-sm text-muted-foreground">
             Documento de salida de paquetes (no reemplaza al ERP). Estado:{' '}

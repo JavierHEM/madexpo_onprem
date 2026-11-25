@@ -25,8 +25,6 @@ import {
   formatRecepcionDetalleProveedorDateRange,
   formatRecepcionDetalleProveedorPeriodo,
 } from '@/lib/recepcion-detalle-proveedor-report'
-import { exportRecepcionDetalleProveedorExcel } from '@/lib/recepcion-detalle-proveedor-export'
-import { exportRecepcionDetalleProveedorPdf } from '@/lib/recepcion-detalle-proveedor-export-pdf'
 import type {
   ProveedorReportOption,
   RecepcionMensualSourceRow,
@@ -83,22 +81,30 @@ export function DetalleProveedorReportClient({
     return true
   }
 
-  function exportExcel() {
+  async function exportExcel() {
     if (!validateRange() || !proveedor) return
     if (!report || report.filas.length === 0) {
       toast.error('No hay datos para exportar con los filtros actuales.')
       return
     }
-    exportRecepcionDetalleProveedorExcel(rows, proveedor, fechaDesde, fechaHasta)
+    try {
+      (await import('@/lib/recepcion-detalle-proveedor-export')).exportRecepcionDetalleProveedorExcel(rows, proveedor, fechaDesde, fechaHasta)
+    } catch {
+      toast.error('No se pudo generar el archivo de exportación')
+    }
   }
 
-  function exportPdf() {
+  async function exportPdf() {
     if (!validateRange() || !proveedor) return
     if (!report || report.filas.length === 0) {
       toast.error('No hay datos para exportar con los filtros actuales.')
       return
     }
-    exportRecepcionDetalleProveedorPdf(rows, proveedor, fechaDesde, fechaHasta)
+    try {
+      await (await import('@/lib/recepcion-detalle-proveedor-export-pdf')).exportRecepcionDetalleProveedorPdf(rows, proveedor, fechaDesde, fechaHasta)
+    } catch {
+      toast.error('No se pudo generar el archivo de exportación')
+    }
   }
 
   return (

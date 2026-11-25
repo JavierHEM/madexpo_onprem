@@ -16,11 +16,15 @@ export async function getRecepcionKPIs() {
   const [hoyRows, mesRows] = await Promise.all([
     prisma.recepcion.findMany({
       where: { fecha: todayMid },
-      include: { detalles: { include: { trozo: true } } },
+      select: {
+        detalles: { select: { mts3: true, cantidad: true, trozo: { select: { medida: true } } } },
+      },
     }),
     prisma.recepcion.findMany({
       where: { fecha: { gte: monthStart, lte: todayMid } },
-      include: { detalles: { include: { trozo: true } } },
+      select: {
+        detalles: { select: { mts3: true, cantidad: true, trozo: { select: { medida: true } } } },
+      },
     }),
   ])
 

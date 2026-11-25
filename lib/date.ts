@@ -45,9 +45,11 @@ export function formatEtiquetaProduccionTimestamp(
   const d = typeof fecha === 'string' ? new Date(fecha) : fecha
   if (Number.isNaN(d.getTime())) return '—'
   const pad = (n: number) => String(n).padStart(2, '0')
-  let hh = d.getHours()
-  let mm = d.getMinutes()
-  let ss = d.getSeconds()
+  // `fecha` viene de una columna DATE: Prisma la entrega como medianoche UTC. Leerla con getters
+  // locales en un servidor/navegador en hora Chile (UTC-3/-4) mostraba el día anterior.
+  let hh = 0
+  let mm = 0
+  let ss = 0
   if (hora) {
     const t = typeof hora === 'string' ? new Date(hora) : hora
     if (!Number.isNaN(t.getTime())) {
@@ -56,5 +58,22 @@ export function formatEtiquetaProduccionTimestamp(
       ss = t.getUTCSeconds()
     }
   }
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(hh)}:${pad(mm)}:${pad(ss)}`
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(hh)}:${pad(mm)}:${pad(ss)}`
+}
+
+/**
+ * Hora actual de pared en Chile (America/Santiago), independiente de la zona del proceso Node,
+ * codificada como `Date` UTC en 1970-01-01 para guardarla en una columna TIME de Prisma.
+ * La lectura correcta es con getUTCHours/getUTCMinutes (ver formatEtiquetaProduccionTimestamp).
+ */
+export function horaChileActualComoTime(now: Date = new Date()): Date {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'America/Santiago',
+    hourCycle: 'h23',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).formatToParts(now)
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? '0')
+  return new Date(Date.UTC(1970, 0, 1, get('hour') % 24, get('minute'), get('second')))
 }

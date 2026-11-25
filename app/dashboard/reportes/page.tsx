@@ -5,6 +5,7 @@ import {
   ClipboardCheck,
   Clock,
   FileText,
+  Landmark,
   Layers,
   Scissors,
   Settings2,
@@ -39,6 +40,13 @@ const recepcionReports = [
     description:
       'Guías del proveedor seleccionado: documento, fecha, predio, cantidad, Mts³ JAS, media y diámetro moda.',
     icon: Truck,
+  },
+  {
+    href: '/dashboard/reportes/recepcion/valorizado',
+    title: 'Valorizado de recepción',
+    description:
+      'Factura estimada del mes: m³ JAS por el precio pactado del proveedor, más flete, bono y extras de cada guía.',
+    icon: Landmark,
   },
 ]
 

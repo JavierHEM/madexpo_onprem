@@ -1,7 +1,6 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import * as XLSX from 'xlsx'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -99,7 +98,7 @@ export function RemanufacturaSectorProduccionView({
     return filterByProduct(byDate, productoQ)
   }, [producciones, fechaDesde, fechaHasta, productoQ])
 
-  function exportExcel() {
+  async function exportExcel() {
     if (filtered.length === 0) {
       toast('No hay datos para exportar')
       return
@@ -116,6 +115,13 @@ export function RemanufacturaSectorProduccionView({
       Diferencia: r.diferencia != null ? r.diferencia : '—',
       'Total m³': parseFloat(r.mts3),
     }))
+    let XLSX: typeof import('xlsx')
+    try {
+      XLSX = await import('xlsx')
+    } catch {
+      toast.error('No se pudo cargar el exportador de Excel')
+      return
+    }
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Producción')
     let fileName = `remanufactura_s${sector}_produccion`

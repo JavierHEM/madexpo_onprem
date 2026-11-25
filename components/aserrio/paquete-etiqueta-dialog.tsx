@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import QRCode from 'qrcode'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
@@ -85,10 +84,13 @@ export function PaqueteEtiquetaDialog({
       errorCorrectionLevel: 'M' as const,
       color: { dark: '#0a0a0a', light: '#ffffff' },
     }
-    Promise.all([
-      QRCode.toDataURL(payload, { ...opts, width: 400 }),
-      QRCode.toDataURL(payload, { ...opts, width: 160 }),
-    ])
+    import('qrcode')
+      .then(({ default: QRCode }) =>
+        Promise.all([
+          QRCode.toDataURL(payload, { ...opts, width: 400 }),
+          QRCode.toDataURL(payload, { ...opts, width: 160 }),
+        ])
+      )
       .then(([large, small]) => {
         if (!cancelled) {
           setQrLarge(large)

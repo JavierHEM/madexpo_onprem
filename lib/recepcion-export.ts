@@ -21,6 +21,8 @@ function resumenRow(r: RecepcionRow) {
     'Cantidad (M³ JAS)': r.m3Jas,
     'Rechazados (M³ JAS)': r.m3Rechazo,
     Observaciones: r.observaciones ?? '',
+    'Rol predio': r.predioRol ?? '—',
+    'Certificación': r.predioCertificacion ?? '—',
   }
 }
 
@@ -61,6 +63,8 @@ function buildWorkbook(rows: RecepcionRow[]) {
     { wch: 14 },
     { wch: 14 },
     { wch: 30 },
+    { wch: 14 },
+    { wch: 22 },
   ]
   XLSX.utils.book_append_sheet(wb, resumen, 'Resumen')
 

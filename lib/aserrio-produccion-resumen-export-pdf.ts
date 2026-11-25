@@ -7,7 +7,13 @@ import {
   labelMaquinaFiltro,
 } from '@/lib/aserrio-produccion-resumen-report'
 import type { AserrioProduccionReportRow } from '@/lib/server/aserrio-report-data'
-import { formatDateCL, getLocalDateISO } from '@/lib/date'
+import {
+  cargarLogoEmpresa,
+  dibujarEncabezadoEmpresa,
+  dibujarPiePaginas,
+  estiloTablaEmpresa,
+  margenTablaEmpresa,
+} from '@/lib/pdf-encabezado'
 
 function round3(n: number) {
   return Math.round(n * 1000) / 1000
@@ -23,13 +29,14 @@ function buildFileName(fechaDesde: string, fechaHasta: string) {
   return `${fileName}.pdf`
 }
 
-export function exportAserrioResumenMaquinaPdf(
+export function construirAserrioResumenMaquinaPdf(
   rows: AserrioProduccionReportRow[],
   fechaDesde: string,
   fechaHasta: string,
-  maquinaId?: string | null,
-  maquinaNombre?: string | null
-): void {
+  maquinaId: string | null | undefined,
+  maquinaNombre: string | null | undefined,
+  logo: string | null
+): jsPDF {
   const report = buildAserrioResumenMaquinaReport(
     rows,
     fechaDesde,
@@ -39,23 +46,17 @@ export function exportAserrioResumenMaquinaPdf(
   )
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
   const margin = 14
-  let y = 16
-
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(13)
-  doc.text('Resumen de producción por máquina', margin, y)
-  y += 7
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(9)
-  doc.text('MADEXPO — SIGO On-Prem · Aserradero', margin, y)
-  y += 5
-  doc.text(formatAserrioReportDateRange(report.fechaDesde, report.fechaHasta), margin, y)
-  y += 5
-  doc.text(formatAserrioReportPeriodo(report.fechaDesde, report.fechaHasta), margin, y)
-  y += 5
-  doc.text(`Máquina: ${labelMaquinaFiltro(report.maquinaFiltro)}`, margin, y)
-  y += 5
-  doc.text(`Fecha emisión: ${formatDateCL(getLocalDateISO())}`, margin, y)
+  const y = dibujarEncabezadoEmpresa(doc, {
+    logo,
+    titulo: 'Resumen de producción por máquina',
+    lineasExtra: [
+      'Aserradero',
+      formatAserrioReportDateRange(report.fechaDesde, report.fechaHasta),
+      formatAserrioReportPeriodo(report.fechaDesde, report.fechaHasta),
+      `Máquina: ${labelMaquinaFiltro(report.maquinaFiltro)}`,
+    ],
+    margin,
+  })
 
   const body: (string | number)[][] = report.filas.map((f) => [
     f.maquina,
@@ -77,11 +78,11 @@ export function exportAserrioResumenMaquinaPdf(
   }
 
   autoTable(doc, {
-    startY: y + 6,
+    startY: y,
     head: [['Máquina', 'Código', 'Registros', 'Total piezas', 'Total m³', 'Paquetes']],
     body,
     styles: { fontSize: 8, cellPadding: 2 },
-    headStyles: { fillColor: [55, 65, 81], textColor: 255, fontStyle: 'bold' },
+    ...estiloTablaEmpresa(),
     didParseCell(hook) {
       const row = body[hook.row.index]
       if (row && String(row[0]) === 'Totales') {
@@ -89,8 +90,23 @@ export function exportAserrioResumenMaquinaPdf(
         hook.cell.styles.fillColor = [243, 244, 246]
       }
     },
-    margin: { left: margin, right: margin },
+    margin: margenTablaEmpresa(margin),
   })
 
-  doc.save(buildFileName(fechaDesde, fechaHasta))
+  dibujarPiePaginas(doc)
+
+  return doc
+}
+
+export async function exportAserrioResumenMaquinaPdf(
+  rows: AserrioProduccionReportRow[],
+  fechaDesde: string,
+  fechaHasta: string,
+  maquinaId?: string | null,
+  maquinaNombre?: string | null
+): Promise<void> {
+  const logo = await cargarLogoEmpresa()
+  construirAserrioResumenMaquinaPdf(rows, fechaDesde, fechaHasta, maquinaId, maquinaNombre, logo).save(
+    buildFileName(fechaDesde, fechaHasta)
+  )
 }

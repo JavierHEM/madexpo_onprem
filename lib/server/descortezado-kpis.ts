@@ -53,7 +53,7 @@ export async function getDescortezadoKPIs() {
   if (idsDia.length > 0) {
     const detalles = await prisma.descortezadoDetalle.findMany({
       where: { descortezadoId: { in: idsDia } },
-      include: { trozo: true },
+      select: { trozoId: true, cantidad: true, trozo: { select: { medida: true } } },
     })
     const byTrozo = new Map<string, { suma: number; medida: string }>()
     for (const d of detalles) {

@@ -4,11 +4,13 @@ import { withActionErrors } from '@/lib/action-errors'
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { requireCanEdit } from '@/lib/server/auth-guard'
-import { generatePackageCodeMaquinaCentroCosto } from '@/lib/qr-generator'
+import { inactivarUnPaqueteSiPermitido } from '@/lib/server/inactivar-paquete-qr-anterior'
 import {
-  inactivarPaquetesActivosDelMismoRegistroProduccion,
-  inactivarUnPaqueteSiPermitido,
-} from '@/lib/server/inactivar-paquete-qr-anterior'
+  TX_OPTIONS,
+  crearPaqueteProduccion,
+  debeCrearPaquete,
+  siguienteCorrelativoRemanufacturaDoc,
+} from '@/lib/server/paquete-produccion'
 import { m3DesdePaquete } from '@/lib/server/paquete-m3'
 import type { RemanufacturaSectorId } from '@/lib/remanufactura-sectors'
 
@@ -23,22 +25,6 @@ function rev() {
     '/dashboard/remanufacturas/sector-2/produccion',
   ]
   for (const p of paths) revalidatePath(p)
-}
-
-async function nextCorrelativo(sector: number): Promise<string> {
-  const year = new Date().getFullYear()
-  const prefix = `RM-S${sector}-${year}-`
-  const last = await prisma.remanufactura.findFirst({
-    where: { correlativo: { startsWith: prefix } },
-    orderBy: { correlativo: 'desc' },
-    select: { correlativo: true },
-  })
-  let n = 1
-  if (last?.correlativo) {
-    const m = last.correlativo.match(/-(\d+)$/)
-    if (m) n = parseInt(m[1]!, 10) + 1
-  }
-  return `${prefix}${String(n).padStart(6, '0')}`
 }
 
 function tipoSalidaFromProduct(subNombre: string | null | undefined): string {
@@ -128,38 +114,66 @@ export async function saveRemanufacturaConsumo(data: {
   const m3 = cantidad * m3unit
   const np = data.numeroPaquetes != null && data.numeroPaquetes > 0 ? data.numeroPaquetes : null
 
-  if (data.id) {
-    const rid = BigInt(data.id)
-    await prisma.remanufactura.update({
-      where: { id: rid },
-      data: {
-        fecha,
-        maquinaId,
-        usuarioId: userId,
-        sector: data.sector,
-        turno: data.turno.trim() || null,
-        observaciones: data.observaciones?.trim() || null,
-        total: cantidad,
-        mts3: String(m3),
-        movimiento: 'consumo',
-      },
-    })
-    const existing = await prisma.remanufacturaDetalle.findFirst({ where: { remanufacturaId: rid } })
-    if (existing) {
-      await prisma.remanufacturaDetalle.update({
-        where: { id: existing.id },
+  await prisma.$transaction(async (tx) => {
+    if (data.id) {
+      const rid = BigInt(data.id)
+      await tx.remanufactura.update({
+        where: { id: rid },
         data: {
-          tipoSalida,
-          productoId: producto.id,
-          cantidad,
+          fecha,
+          maquinaId,
+          usuarioId: userId,
+          sector: data.sector,
+          turno: data.turno.trim() || null,
+          observaciones: data.observaciones?.trim() || null,
+          total: cantidad,
           mts3: String(m3),
-          numeroPaquetes: np,
+          movimiento: 'consumo',
         },
       })
+      const existing = await tx.remanufacturaDetalle.findFirst({ where: { remanufacturaId: rid } })
+      if (existing) {
+        await tx.remanufacturaDetalle.update({
+          where: { id: existing.id },
+          data: {
+            tipoSalida,
+            productoId: producto.id,
+            cantidad,
+            mts3: String(m3),
+            numeroPaquetes: np,
+          },
+        })
+      } else {
+        await tx.remanufacturaDetalle.create({
+          data: {
+            remanufacturaId: rid,
+            tipoSalida,
+            productoId: producto.id,
+            cantidad,
+            mts3: String(m3),
+            numeroPaquetes: np,
+          },
+        })
+      }
     } else {
-      await prisma.remanufacturaDetalle.create({
+      const correlativo = await siguienteCorrelativoRemanufacturaDoc(tx, data.sector)
+      const head = await tx.remanufactura.create({
         data: {
-          remanufacturaId: rid,
+          fecha,
+          maquinaId,
+          usuarioId: userId,
+          observaciones: data.observaciones?.trim() || null,
+          total: cantidad,
+          mts3: String(m3),
+          sector: data.sector,
+          turno: data.turno.trim() || null,
+          correlativo,
+          movimiento: 'consumo',
+        },
+      })
+      await tx.remanufacturaDetalle.create({
+        data: {
+          remanufacturaId: head.id,
           tipoSalida,
           productoId: producto.id,
           cantidad,
@@ -168,33 +182,7 @@ export async function saveRemanufacturaConsumo(data: {
         },
       })
     }
-  } else {
-    const correlativo = await nextCorrelativo(data.sector)
-    const head = await prisma.remanufactura.create({
-      data: {
-        fecha,
-        maquinaId,
-        usuarioId: userId,
-        observaciones: data.observaciones?.trim() || null,
-        total: cantidad,
-        mts3: String(m3),
-        sector: data.sector,
-        turno: data.turno.trim() || null,
-        correlativo,
-        movimiento: 'consumo',
-      },
-    })
-    await prisma.remanufacturaDetalle.create({
-      data: {
-        remanufacturaId: head.id,
-        tipoSalida,
-        productoId: producto.id,
-        cantidad,
-        mts3: String(m3),
-        numeroPaquetes: np,
-      },
-    })
-  }
+  }, TX_OPTIONS)
   rev()
 }
 
@@ -239,6 +227,14 @@ export async function saveRemanufacturaConsumoPaquetesQr(data: {
     lineas.push({ id: p.id, cantidad, mts3: m3 })
   }
 
+  const entradasData = (remanufacturaId: bigint) =>
+    lineas.map((ln) => ({
+      remanufacturaId,
+      aserrioPaqueteId: ln.id,
+      cantidad: ln.cantidad,
+      mts3: String(ln.mts3),
+    }))
+
   await prisma.$transaction(async (tx) => {
     if (data.id) {
       const rid = BigInt(data.id)
@@ -262,33 +258,18 @@ export async function saveRemanufacturaConsumoPaquetesQr(data: {
         },
       })
       await tx.remanufacturaEntrada.deleteMany({ where: { remanufacturaId: rid } })
-      for (const ln of lineas) {
-        await tx.remanufacturaEntrada.create({
-          data: {
-            remanufacturaId: rid,
-            aserrioPaqueteId: ln.id,
-            cantidad: ln.cantidad,
-            mts3: String(ln.mts3),
-          },
-        })
-      }
+      await tx.remanufacturaEntrada.createMany({ data: entradasData(rid) })
       const newSet = new Set(lineas.map((l) => l.id.toString()))
-      for (const prev of previousIds) {
-        if (!newSet.has(prev.toString())) {
-          await tx.aserrioPaquete.update({
-            where: { id: prev },
-            data: { estado: 'activo' },
-          })
-        }
+      const liberar = previousIds.filter((prev) => !newSet.has(prev.toString()))
+      if (liberar.length > 0) {
+        await tx.aserrioPaquete.updateMany({ where: { id: { in: liberar } }, data: { estado: 'activo' } })
       }
-      for (const ln of lineas) {
-        await tx.aserrioPaquete.update({
-          where: { id: ln.id },
-          data: { estado: 'inactivo' },
-        })
-      }
+      await tx.aserrioPaquete.updateMany({
+        where: { id: { in: lineas.map((l) => l.id) } },
+        data: { estado: 'inactivo' },
+      })
     } else {
-      const correlativo = await nextCorrelativo(sector)
+      const correlativo = await siguienteCorrelativoRemanufacturaDoc(tx, sector)
       const head = await tx.remanufactura.create({
         data: {
           fecha,
@@ -302,24 +283,13 @@ export async function saveRemanufacturaConsumoPaquetesQr(data: {
           correlativo,
         },
       })
-      for (const ln of lineas) {
-        await tx.remanufacturaEntrada.create({
-          data: {
-            remanufacturaId: head.id,
-            aserrioPaqueteId: ln.id,
-            cantidad: ln.cantidad,
-            mts3: String(ln.mts3),
-          },
-        })
-      }
-      for (const ln of lineas) {
-        await tx.aserrioPaquete.update({
-          where: { id: ln.id },
-          data: { estado: 'inactivo' },
-        })
-      }
+      await tx.remanufacturaEntrada.createMany({ data: entradasData(head.id) })
+      await tx.aserrioPaquete.updateMany({
+        where: { id: { in: lineas.map((l) => l.id) } },
+        data: { estado: 'inactivo' },
+      })
     }
-  })
+  }, TX_OPTIONS)
   rev()
 }
 
@@ -378,124 +348,86 @@ export async function saveRemanufacturaProduccion(data: {
 
   const np = data.numeroPaquetes != null && data.numeroPaquetes > 0 ? data.numeroPaquetes : null
 
-  if (data.id) {
-    const remanufacturaId = BigInt(data.id)
-    await prisma.remanufactura.update({
-      where: { id: remanufacturaId },
-      data: {
-        fecha,
-        maquinaId,
-        usuarioId: userId,
-        total: cantidad,
-        mts3: String(m3),
-        sector: data.sector,
-        turno: data.turno.trim() || null,
-        movimiento: 'produccion',
-      },
-    })
-    const existing = await prisma.remanufacturaDetalle.findFirst({ where: { remanufacturaId } })
-    if (existing) {
-      await prisma.remanufacturaDetalle.update({
-        where: { id: existing.id },
+  await prisma.$transaction(async (tx) => {
+    if (data.id) {
+      const remanufacturaId = BigInt(data.id)
+      await tx.remanufactura.update({
+        where: { id: remanufacturaId },
         data: {
-          tipoSalida,
-          productoId: producto.id,
-          cantidad,
+          fecha,
+          maquinaId,
+          usuarioId: userId,
+          total: cantidad,
           mts3: String(m3),
-          numeroPaquetes: np,
+          sector: data.sector,
+          turno: data.turno.trim() || null,
+          movimiento: 'produccion',
         },
       })
-    } else {
-      await prisma.remanufacturaDetalle.create({
-        data: {
-          remanufacturaId,
-          tipoSalida,
-          productoId: producto.id,
-          cantidad,
-          mts3: String(m3),
-          numeroPaquetes: np,
-        },
-      })
-    }
-  } else {
-    const correlativo = await nextCorrelativo(data.sector)
-    const head = await prisma.remanufactura.create({
-      data: {
-        fecha,
-        maquinaId,
-        usuarioId: userId,
-        total: cantidad,
-        mts3: String(m3),
-        sector: data.sector,
-        turno: data.turno.trim() || null,
-        correlativo,
-        movimiento: 'produccion',
-      },
-    })
-    const det = await prisma.remanufacturaDetalle.create({
-      data: {
-        remanufacturaId: head.id,
-        tipoSalida,
-        productoId: producto.id,
-        cantidad,
-        mts3: String(m3),
-        numeroPaquetes: np,
-      },
-    })
-
-    const ppp = piezasPorPaquete
-    if (ppp != null && ppp > 0 && cantidad > 0 && cantidad <= ppp) {
-      const maquina = await prisma.maquina.findUnique({ where: { id: maquinaId } })
-      const codigoMaquina = maquina?.codigo?.trim() || '00'
-      const nombreMaquina = maquina?.nombre || ''
-      const cc = producto.centroCosto
-      const codigoCC = cc?.codigo?.trim() || '01'
-      const inicioCorrelativo = cc?.correlativoInicio && cc.correlativoInicio > 0 ? cc.correlativoInicio : 1
-      const nombreCategoria = producto.categoria?.nombre || ''
-
-      const prefixBase = generatePackageCodeMaquinaCentroCosto(codigoMaquina, codigoCC, 0).slice(0, -5)
-      const rmPrefix = `RM-${prefixBase}`
-      const existentes = await prisma.remanufacturaPaquete.findMany({
-        where: { codigoQr: { startsWith: rmPrefix } },
-        select: { codigoQr: true },
-      })
-      let nextCorrelativoNum = inicioCorrelativo
-      if (existentes.length) {
-        const nums = existentes
-          .map((r) => {
-            const m = r.codigoQr.match(/-(\d{5})$/)
-            return m ? parseInt(m[1]!, 10) : 0
-          })
-          .filter((n) => n > 0)
-        if (nums.length) {
-          nextCorrelativoNum = Math.max(Math.max(...nums) + 1, inicioCorrelativo)
-        }
+      const existing = await tx.remanufacturaDetalle.findFirst({ where: { remanufacturaId } })
+      if (existing) {
+        await tx.remanufacturaDetalle.update({
+          where: { id: existing.id },
+          data: {
+            tipoSalida,
+            productoId: producto.id,
+            cantidad,
+            mts3: String(m3),
+            numeroPaquetes: np,
+          },
+        })
+      } else {
+        await tx.remanufacturaDetalle.create({
+          data: {
+            remanufacturaId,
+            tipoSalida,
+            productoId: producto.id,
+            cantidad,
+            mts3: String(m3),
+            numeroPaquetes: np,
+          },
+        })
       }
-      const codigoQr = `RM-${generatePackageCodeMaquinaCentroCosto(codigoMaquina, codigoCC, nextCorrelativoNum)}`
-      const fechaPaquete = data.fecha
-      const horaPaquete = new Date().toTimeString().slice(0, 5)
-      const partes: string[] = [`COD ${codigoQr}`]
-      if (nombreMaquina) partes.push(`MQ ${nombreMaquina}`)
-      if (codigoCC) partes.push(`CC ${codigoCC}`)
-      if (nombreCategoria) partes.push(`CAT ${nombreCategoria}`)
-      partes.push(`PROD ${producto.nombre}`)
-      const etiqueta = partes.join(' | ').slice(0, 100)
-
-      await inactivarPaquetesActivosDelMismoRegistroProduccion('remanufactura', head.id)
-      await prisma.remanufacturaPaquete.create({
+    } else {
+      const correlativo = await siguienteCorrelativoRemanufacturaDoc(tx, data.sector)
+      const head = await tx.remanufactura.create({
+        data: {
+          fecha,
+          maquinaId,
+          usuarioId: userId,
+          total: cantidad,
+          mts3: String(m3),
+          sector: data.sector,
+          turno: data.turno.trim() || null,
+          correlativo,
+          movimiento: 'produccion',
+        },
+      })
+      const det = await tx.remanufacturaDetalle.create({
         data: {
           remanufacturaId: head.id,
-          remanufacturaDetalleId: det.id,
           tipoSalida,
-          cantidadPiezas: cantidad,
-          etiqueta,
-          codigoQr,
-          fecha: new Date(fechaPaquete + 'T12:00:00'),
-          hora: new Date(`1970-01-01T${horaPaquete}:00`),
+          productoId: producto.id,
+          cantidad,
+          mts3: String(m3),
+          numeroPaquetes: np,
         },
       })
+
+      if (debeCrearPaquete(piezasPorPaquete, cantidad)) {
+        await crearPaqueteProduccion(tx, {
+          tipo: 'remanufactura',
+          registroId: head.id,
+          detalleId: det.id,
+          maquinaId,
+          producto,
+          tipoSalida,
+          cantidad,
+          fecha: data.fecha,
+        })
+      }
     }
-  }
+  }, TX_OPTIONS)
   rev()
 }
 

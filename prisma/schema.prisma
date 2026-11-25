@@ -109,8 +109,21 @@ model Proveedor {
   nombre   String   @db.VarChar(100)
   predios  Predio[]
   recepciones Recepcion[]
+  preciosPactados PrecioPactado[]
 
   @@map("proveedores")
+}
+
+/// Historial de precio pactado. Cada cambio es una fila nueva; la vigente es la última.
+model PrecioPactado {
+  id          BigInt    @id @default(autoincrement())
+  proveedorId BigInt    @map("proveedor_id")
+  proveedor   Proveedor @relation(fields: [proveedorId], references: [id], onDelete: Cascade)
+  precioM3Jas Decimal   @map("precio_m3_jas") @db.Decimal(14, 2)
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@index([proveedorId, createdAt], map: "idx_precios_pactados_proveedor_fecha")
+  @@map("precios_pactados")
 }
 
 model Predio {
@@ -126,6 +139,7 @@ model Predio {
   rol           String  @db.VarChar(50)
   recepciones  Recepcion[]
 
+  @@index([proveedorId], map: "idx_predios_proveedor_id")
   @@map("predios")
 }
 
@@ -181,6 +195,9 @@ model Producto {
   inventarioTomaLineas  InventarioTomaLinea[]
   inventarioTomaConsolidado InventarioTomaConsolidado[]
 
+  @@index([categoriaId], map: "idx_productos_categoria_id")
+  @@index([subcategoriaId], map: "idx_productos_subcategoria_id")
+  @@index([centroCostoId], map: "idx_productos_centro_costo_id")
   @@map("productos")
 }
 
@@ -216,10 +233,19 @@ model Recepcion {
   tipoMadera    String?             @map("tipo_madera")
   cantidadM3    Decimal             @map("cantidad_m3") @db.Decimal(10, 2)
   observaciones String?
+  montoBono     Decimal             @default(0) @map("monto_bono") @db.Decimal(14, 2)
+  montoFlete    Decimal             @default(0) @map("monto_flete") @db.Decimal(14, 2)
+  /// Foto del rol/certificación del predio al guardar la recepción.
+  predioRol            String?      @map("predio_rol") @db.VarChar(50)
+  predioCertificacion  String?      @map("predio_certificacion") @db.VarChar(500)
   createdAt     DateTime            @default(now()) @map("created_at")
   usuarioId     String?             @map("usuario_id") @db.Uuid
   detalles      RecepcionDetalle[]
+  extras        RecepcionExtra[]
 
+  @@index([proveedorId], map: "idx_recepciones_proveedor_id")
+  @@index([predioId], map: "idx_recepciones_predio_id")
+  @@index([fecha], map: "idx_recepciones_fecha")
   @@map("recepciones")
 }
 
@@ -236,6 +262,18 @@ model RecepcionDetalle {
 
   @@index([recepcionId], map: "idx_recepcion_detalles_recepcion_id")
   @@map("recepcion_detalles")
+}
+
+/// Condición extra en pesos de una guía. Bono y flete van en la cabecera de la recepción.
+model RecepcionExtra {
+  id          BigInt    @id @default(autoincrement())
+  recepcionId Int       @map("recepcion_id")
+  recepcion   Recepcion @relation(fields: [recepcionId], references: [id], onDelete: Cascade)
+  concepto    String    @db.VarChar(120)
+  monto       Decimal   @default(0) @db.Decimal(14, 2)
+
+  @@index([recepcionId], map: "idx_recepcion_extras_recepcion_id")
+  @@map("recepcion_extras")
 }
 
 model Aserrio {
@@ -255,6 +293,8 @@ model Aserrio {
   detalles         AserrioDetalle[]
   paquetes         AserrioPaquete[]
 
+  @@index([maquinaId], map: "idx_aserrio_maquina_id")
+  @@index([fecha, tipoRegistro], map: "idx_aserrio_fecha_tipo_registro")
   @@map("aserrio")
 }
 
@@ -268,6 +308,7 @@ model AserrioEntrada {
   mts3      Decimal @default(0) @db.Decimal(20, 10)
   createdAt DateTime @default(now()) @map("created_at")
 
+  @@index([aserrioId], map: "idx_aserrio_entrada_aserrio_id")
   @@map("aserrio_entrada")
 }
 
@@ -293,6 +334,8 @@ model AserrioDetalle {
   paquetesLinea      AserrioPaquete[] @relation("PaqueteDetalleOrigen")
 
   @@index([paqueteId], map: "idx_aserrio_detalle_paquete_id")
+  @@index([aserrioId], map: "idx_aserrio_detalle_aserrio_id")
+  @@index([productoId], map: "idx_aserrio_detalle_producto_id")
   @@map("aserrio_detalle")
 }
 
@@ -323,6 +366,10 @@ model AserrioPaquete {
   salidaLineas           SalidaDocumentoLinea[]
   inventarioTomaLineas   InventarioTomaLinea[]
 
+  @@index([aserrioId], map: "idx_aserrio_paquetes_aserrio_id")
+  @@index([aserrioDetalleId], map: "idx_aserrio_paquetes_aserrio_detalle_id")
+  @@index([codigoQr(ops: raw("gin_trgm_ops"))], type: Gin, map: "idx_aserrio_paquetes_codigo_qr_trgm")
+  @@index([etiqueta(ops: raw("gin_trgm_ops"))], type: Gin, map: "idx_aserrio_paquetes_etiqueta_trgm")
   @@map("aserrio_paquetes")
 }
 
@@ -340,6 +387,8 @@ model Descortezado {
   m3RechazoOtros         Decimal               @default(0) @map("m3_rechazo_otros") @db.Decimal(10, 3)
   detalles               DescortezadoDetalle[]
 
+  @@index([maquinaId], map: "idx_descortezado_maquina_id")
+  @@index([fecha], map: "idx_descortezado_fecha")
   @@map("descortezado")
 }
 
@@ -355,6 +404,7 @@ model DescortezadoDetalle {
   cantidadRechazo  Int          @default(0) @map("cantidad_rechazo")
   mts3Rechazo      Decimal      @default(0) @map("mts3_rechazo") @db.Decimal(10, 3)
 
+  @@index([descortezadoId], map: "idx_descortezado_detalle_descortezado_id")
   @@map("descortezado_detalle")
 }
 
@@ -374,6 +424,8 @@ model Reaserrio {
   paquetes       ReaserrioPaquete[]
   entradas       ReaserrioEntrada[]
 
+  @@index([maquinaId], map: "idx_reaserrio_maquina_id")
+  @@index([fecha], map: "idx_reaserrio_fecha")
   @@map("reaserrio")
 }
 
@@ -390,6 +442,8 @@ model ReaserrioDetalle {
   updatedAt    DateTime          @updatedAt @map("updated_at")
   paquetes     ReaserrioPaquete[]
 
+  @@index([reaserrioId], map: "idx_reaserrio_detalle_reaserrio_id")
+  @@index([productoId], map: "idx_reaserrio_detalle_producto_id")
   @@map("reaserrio_detalle")
 }
 
@@ -402,7 +456,7 @@ model ReaserrioPaquete {
   tipoSalida         String           @map("tipo_salida")
   cantidadPiezas     Int              @map("cantidad_piezas")
   etiqueta           String
-  codigoQr           String           @map("codigo_qr")
+  codigoQr           String           @unique @map("codigo_qr")
   fecha              DateTime?        @db.Date
   hora               DateTime?        @db.Time(0)
   createdAt          DateTime         @default(now()) @map("created_at")
@@ -410,6 +464,10 @@ model ReaserrioPaquete {
   salidaLineas       SalidaDocumentoLinea[]
   inventarioTomaLineas InventarioTomaLinea[]
 
+  @@index([reaserrioId], map: "idx_reaserrio_paquetes_reaserrio_id")
+  @@index([reaserrioDetalleId], map: "idx_reaserrio_paquetes_reaserrio_detalle_id")
+  @@index([codigoQr(ops: raw("gin_trgm_ops"))], type: Gin, map: "idx_reaserrio_paquetes_codigo_qr_trgm")
+  @@index([etiqueta(ops: raw("gin_trgm_ops"))], type: Gin, map: "idx_reaserrio_paquetes_etiqueta_trgm")
   @@map("reaserrio_paquetes")
 }
 
@@ -423,6 +481,8 @@ model ReaserrioEntrada {
   mts3             Decimal       @db.Decimal(30, 10)
   createdAt        DateTime      @default(now()) @map("created_at")
 
+  @@index([reaserrioId], map: "idx_reaserrio_entrada_reaserrio_id")
+  @@index([aserrioPaqueteId], map: "idx_reaserrio_entrada_aserrio_paquete_id")
   @@map("reaserrio_entrada")
 }
 
@@ -447,6 +507,9 @@ model Remanufactura {
   detalles       RemanufacturaDetalle[]
   paquetes       RemanufacturaPaquete[]
 
+  @@index([maquinaId], map: "idx_remanufactura_maquina_id")
+  @@index([fecha], map: "idx_remanufactura_fecha")
+  @@index([sector, movimiento, fecha], map: "idx_remanufactura_sector_movimiento_fecha")
   @@map("remanufactura")
 }
 
@@ -460,6 +523,8 @@ model RemanufacturaEntrada {
   mts3             Decimal        @db.Decimal(30, 10)
   createdAt        DateTime       @default(now()) @map("created_at")
 
+  @@index([remanufacturaId], map: "idx_remanufactura_entrada_remanufactura_id")
+  @@index([aserrioPaqueteId], map: "idx_remanufactura_entrada_aserrio_paquete_id")
   @@map("remanufactura_entrada")
 }
 
@@ -477,6 +542,8 @@ model RemanufacturaDetalle {
   updatedAt    DateTime @updatedAt @map("updated_at")
   paquetes     RemanufacturaPaquete[]
 
+  @@index([remanufacturaId], map: "idx_remanufactura_detalle_remanufactura_id")
+  @@index([productoId], map: "idx_remanufactura_detalle_producto_id")
   @@map("remanufactura_detalle")
 }
 
@@ -497,6 +564,10 @@ model RemanufacturaPaquete {
   salidaLineas         SalidaDocumentoLinea[]
   inventarioTomaLineas InventarioTomaLinea[]
 
+  @@index([remanufacturaId], map: "idx_remanufactura_paquetes_remanufactura_id")
+  @@index([remanufacturaDetalleId], map: "idx_remanufactura_paquetes_remanufactura_detalle_id")
+  @@index([codigoQr(ops: raw("gin_trgm_ops"))], type: Gin, map: "idx_remanufactura_paquetes_codigo_qr_trgm")
+  @@index([etiqueta(ops: raw("gin_trgm_ops"))], type: Gin, map: "idx_remanufactura_paquetes_etiqueta_trgm")
   @@map("remanufactura_paquetes")
 }
 
@@ -515,6 +586,9 @@ model CamaraSecado {
   createdAt            DateTime      @default(now()) @map("created_at")
   updatedAt            DateTime      @updatedAt @map("updated_at")
 
+  @@index([paqueteId], map: "idx_camara_secado_paquete_id")
+  @@index([fechaIngreso], map: "idx_camara_secado_fecha_ingreso")
+  @@index([estado, fechaSalidaReal], map: "idx_camara_secado_estado_fecha_salida_real")
   @@map("camara_secado")
 }
 
@@ -528,6 +602,7 @@ model Cepillado {
   createdAt    DateTime       @default(now()) @map("created_at")
   updatedAt    DateTime       @updatedAt @map("updated_at")
 
+  @@index([paqueteId], map: "idx_cepillado_paquete_id")
   @@map("cepillado")
 }
 
@@ -541,6 +616,7 @@ model Impregnado {
   createdAt    DateTime       @default(now()) @map("created_at")
   updatedAt    DateTime       @updatedAt @map("updated_at")
 
+  @@index([paqueteId], map: "idx_impregnado_paquete_id")
   @@map("impregnado")
 }
 
@@ -634,6 +710,9 @@ model InventarioTomaLinea {
 
   @@index([tomaId], map: "idx_inventario_toma_lineas_toma_id")
   @@index([productoId], map: "idx_inventario_toma_lineas_producto_id")
+  @@index([aserrioPaqueteId], map: "idx_inventario_toma_lineas_aserrio_paquete_id")
+  @@index([reaserrioPaqueteId], map: "idx_inventario_toma_lineas_reaserrio_paquete_id")
+  @@index([remanufacturaPaqueteId], map: "idx_inventario_toma_lineas_remanufactura_paquete_id")
   @@map("inventario_toma_lineas")
 }
 
@@ -689,6 +768,9 @@ model SalidaDocumentoLinea {
   createdAt              DateTime           @default(now()) @map("created_at")
 
   @@index([documentoId], map: "idx_salida_documento_lineas_documento_id")
+  @@index([aserrioPaqueteId], map: "idx_salida_documento_lineas_aserrio_paquete_id")
+  @@index([reaserrioPaqueteId], map: "idx_salida_documento_lineas_reaserrio_paquete_id")
+  @@index([remanufacturaPaqueteId], map: "idx_salida_documento_lineas_remanufactura_paquete_id")
   @@map("salida_documento_lineas")
 }
 
@@ -706,6 +788,8 @@ model TiempoMuerto {
   createdAt            DateTime  @default(now()) @map("created_at")
   updatedAt            DateTime  @updatedAt @map("updated_at")
 
+  @@index([maquinaId], map: "idx_tiempos_muertos_maquina_id")
+  @@index([fechaInicio], map: "idx_tiempos_muertos_fecha_inicio")
   @@map("tiempos_muertos")
 }
 

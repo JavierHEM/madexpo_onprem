@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useState } from 'react'
+import { EncabezadoEmpresaPrint } from '@/components/empresa/encabezado-empresa-print'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -12,7 +13,6 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { PaqueteQrScanner } from '@/components/reaserrio/paquete-qr-scanner'
 import { PaqueteEtiquetaDialog } from '@/components/aserrio/paquete-etiqueta-dialog'
 import { buscarPaqueteQr } from '@/lib/actions/consulta-qr'
 import type { ConsultaQrResult } from '@/lib/consulta-qr-types'
@@ -22,6 +22,12 @@ import { formatNumberChile } from '@/lib/format'
 import { Loader2, Printer, QrCode, Search, AlertTriangle } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
+import dynamic from 'next/dynamic'
+
+const PaqueteQrScanner = dynamic(
+  () => import('@/components/reaserrio/paquete-qr-scanner').then((m) => m.PaqueteQrScanner),
+  { ssr: false }
+)
 
 function fmtFechaMov(fecha: string) {
   if (!fecha) return '—'
@@ -130,6 +136,7 @@ export function ConsultaQrClient() {
 
       {result && (
         <div className="consulta-qr-print space-y-6" data-consulta-qr-print>
+          <EncabezadoEmpresaPrint className="hidden print:block" titulo="Ficha de paquete" />
           <div className="hidden print:block print:mb-4">
             <h2 className="text-lg font-bold">Consulta de trazabilidad — SIGO Madexpo</h2>
             <p className="text-sm text-neutral-600">

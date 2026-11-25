@@ -117,6 +117,13 @@
 
 /** Informe de recepción de trozos (A4). */
 @media print {
+  /* Página con nombre: no afecta etiquetas ni otras impresiones. Margen 0 oculta
+     encabezado/pie del navegador; el relleno interno (12mm) lo da .recepcion-informe-sheet. */
+  @page recepcion-informe {
+    size: A4 portrait;
+    margin: 0;
+  }
+
   body.printing-recepcion-informe [data-radix-dialog-overlay] {
     display: none !important;
   }
@@ -141,6 +148,10 @@
     display: none !important;
   }
 
+  body.printing-recepcion-informe {
+    page: recepcion-informe;
+  }
+
   body.printing-recepcion-informe * {
     visibility: hidden;
   }
@@ -156,7 +167,9 @@
     top: 0;
     width: 100%;
     margin: 0;
-    padding: 0;
+    padding: 12mm;
+    box-sizing: border-box;
+    page: recepcion-informe;
     background: white;
     color: black;
     -webkit-print-color-adjust: exact;

@@ -1,7 +1,6 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import * as XLSX from 'xlsx'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -16,6 +15,7 @@ import {
 import { formatDateCL, getLocalDateISO } from '@/lib/date'
 import { formatNumberChile } from '@/lib/format'
 import { Calendar, Download, Layers } from 'lucide-react'
+import { toast } from 'sonner'
 
 export type StockCanchaRow = {
   id: string
@@ -55,7 +55,7 @@ export function StockCanchaClient({
     currentPage * ITEMS_PER_PAGE
   )
 
-  function exportExcel() {
+  async function exportExcel() {
     if (filtered.length === 0) return
     const data = filtered.map((r) => ({
       Fecha: formatDateCL(r.fecha),
@@ -64,6 +64,13 @@ export function StockCanchaClient({
       'Consumo Aserradero (m³)': Number(r.m3AserrioConsumo),
       'Stock en Cancha (m³)': Number(r.m3StockCancha),
     }))
+    let XLSX: typeof import('xlsx')
+    try {
+      XLSX = await import('xlsx')
+    } catch {
+      toast.error('No se pudo cargar el exportador de Excel')
+      return
+    }
     const wb = XLSX.utils.book_new()
     const ws = XLSX.utils.json_to_sheet(data)
     XLSX.utils.book_append_sheet(wb, ws, 'Stock en cancha')

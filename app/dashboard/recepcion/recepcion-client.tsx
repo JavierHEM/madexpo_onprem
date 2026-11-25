@@ -15,7 +15,6 @@ import {
 import { RecepcionInformeDialog } from '@/components/recepcion/recepcion-informe-dialog'
 import { formatDateCL, getLocalDateISO } from '@/lib/date'
 import { formatNumberChile } from '@/lib/format'
-import { exportRecepcionesExcel } from '@/lib/recepcion-export'
 import type { RecepcionRow } from '@/lib/recepcion-types'
 import { Download, FileText, Pencil, Plus, Search } from 'lucide-react'
 import { RecepcionDeleteButton } from './recepcion-delete-button'
@@ -41,7 +40,13 @@ function filterSearch(rows: RecepcionRow[], q: string) {
   )
 }
 
-export function RecepcionClient({ rows }: { rows: RecepcionRow[] }) {
+export function RecepcionClient({
+  rows,
+  largoNominal,
+}: {
+  rows: RecepcionRow[]
+  largoNominal?: number
+}) {
   const [searchTerm, setSearchTerm] = useState('')
   const [fechaDesde, setFechaDesde] = useState('')
   const [fechaHasta, setFechaHasta] = useState(getLocalDateISO())
@@ -62,7 +67,7 @@ export function RecepcionClient({ rows }: { rows: RecepcionRow[] }) {
     return { ok, rej }
   }, [filtered])
 
-  function exportExcel() {
+  async function exportExcel() {
     if (filtered.length === 0) {
       toast('No hay datos para exportar')
       return
@@ -71,7 +76,11 @@ export function RecepcionClient({ rows }: { rows: RecepcionRow[] }) {
     if (fechaDesde && fechaHasta) name += `_${fechaDesde}_${fechaHasta}`
     else if (fechaDesde) name += `_desde_${fechaDesde}`
     else if (fechaHasta) name += `_hasta_${fechaHasta}`
-    exportRecepcionesExcel(filtered, name)
+    try {
+      (await import('@/lib/recepcion-export')).exportRecepcionesExcel(filtered, name)
+    } catch {
+      toast.error('No se pudo generar el archivo de exportación')
+    }
   }
 
   return (
@@ -241,6 +250,7 @@ export function RecepcionClient({ rows }: { rows: RecepcionRow[] }) {
         open={!!informeRow}
         onOpenChange={(o) => !o && setInformeRow(null)}
         row={informeRow}
+        largoNominal={largoNominal}
       />
     </div>
   )

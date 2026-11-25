@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -8,18 +8,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
 import type { RecepcionRow } from '@/lib/recepcion-types'
-import { formatDateCL, getLocalDateISO } from '@/lib/date'
+import { formatDateCL } from '@/lib/date'
 import { formatNumberChile } from '@/lib/format'
-import { exportRecepcionInformeExcel } from '@/lib/recepcion-export'
+import {
+  EMPRESA_COLOR_PRIMARIO,
+  EMPRESA_COLOR_SUAVE,
+  EMPRESA_LOGO_ASPECT,
+  EMPRESA_LOGO_URL,
+  empresaLineas,
+} from '@/lib/empresa'
+import { toast } from 'sonner'
 import { Download, Printer } from 'lucide-react'
 
 function fmtMedida(m: string) {
@@ -28,15 +27,67 @@ function fmtMedida(m: string) {
   return `${s}"`
 }
 
-function MetaField({ label, value }: { label: string; value: string }) {
+/** 3.2 -> "3.2" (sin ceros sobrantes, punto decimal). */
+function fmtLargo(n: number) {
+  return String(Number(n.toFixed(2)))
+}
+
+const VERDE = EMPRESA_COLOR_PRIMARIO
+const GRIS = '#d4d4d4'
+
+function pad6(n: number) {
+  return String(n).padStart(6, '0')
+}
+
+function fmtEmitido(d: Date) {
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${p(d.getDate())}-${p(d.getMonth() + 1)}-${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`
+}
+
+function PanelTitulo({ children }: { children: ReactNode }) {
   return (
-    <div className="rounded-md border border-border/80 bg-muted/20 px-3 py-2 print:rounded-none print:border-neutral-300 print:bg-white print:px-2 print:py-1.5">
-      <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground print:text-[8pt] print:text-neutral-500">
-        {label}
-      </p>
-      <p className="mt-0.5 text-sm font-semibold text-foreground print:text-[10pt] print:text-black">
-        {value || '—'}
-      </p>
+    <p
+      className="mb-1 text-[8pt] font-bold uppercase tracking-wider"
+      style={{ color: VERDE }}
+    >
+      {children}
+    </p>
+  )
+}
+
+function Pares({ items }: { items: [string, string][] }) {
+  return (
+    <table className="w-full border-collapse text-[9pt]">
+      <tbody>
+        {items.map(([k, v]) => (
+          <tr key={k} className="align-top">
+            <td
+              className="w-[38%] border-b py-[3px] pr-2 text-[8pt] text-[#555]"
+              style={{ borderColor: GRIS }}
+            >
+              {k}
+            </td>
+            <td
+              className="border-b py-[3px] font-semibold text-black"
+              style={{ borderColor: GRIS }}
+            >
+              {v || '—'}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+function Resumen({ label, value }: { label: string; value: string }) {
+  return (
+    <div
+      className="border px-3 py-2 text-center"
+      style={{ borderColor: GRIS }}
+    >
+      <p className="text-[15pt] font-bold leading-tight tabular-nums text-black">{value}</p>
+      <p className="mt-0.5 text-[7pt] uppercase tracking-wide text-[#555]">{label}</p>
     </div>
   )
 }
@@ -45,11 +96,16 @@ export function RecepcionInformeDialog({
   open,
   onOpenChange,
   row,
+  largoNominal = 3.2,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   row: RecepcionRow | null
+  /** Largo nominal de trozo en metros (config de recepción). */
+  largoNominal?: number
 }) {
+  const logoRef = useRef<HTMLImageElement | null>(null)
+
   useEffect(() => {
     const onBeforePrint = () => document.body.classList.add('printing-recepcion-informe')
     const onAfterPrint = () => document.body.classList.remove('printing-recepcion-informe')
@@ -73,134 +129,221 @@ export function RecepcionInformeDialog({
     return { cant, cantRej, m3: row.m3Jas, m3Rej: row.m3Rechazo }
   }, [row])
 
+  const emitido = fmtEmitido(new Date())
+
   if (!row) return null
+
+  const tipo = (row.tipoMadera?.trim() || 'PINO INSIGNE').toUpperCase()
+  const tituloTrozos = `RECEPCIÓN DE TROZOS ${tipo} ${fmtLargo(largoNominal)} MTS`
+  const lineasEmpresa = empresaLineas()
+
+  const imprimir = async () => {
+    const img = logoRef.current
+    if (img && !img.complete) {
+      await new Promise<void>((resolve) => {
+        img.addEventListener('load', () => resolve(), { once: true })
+        img.addEventListener('error', () => resolve(), { once: true })
+        window.setTimeout(resolve, 2000)
+      })
+    }
+    document.body.classList.add('printing-recepcion-informe')
+    window.print()
+    window.setTimeout(() => document.body.classList.remove('printing-recepcion-informe'), 500)
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="recepcion-informe-dialog max-h-[92vh] overflow-y-auto sm:max-w-3xl print:max-h-none print:overflow-visible print:border-0 print:bg-white print:shadow-none">
+      <DialogContent className="recepcion-informe-dialog max-h-[94vh] overflow-y-auto bg-neutral-200 sm:max-w-[860px] print:max-h-none print:overflow-visible print:border-0 print:bg-white print:shadow-none">
         <DialogHeader className="print:hidden">
           <DialogTitle>Informe de recepción — Guía N° {row.numeroGuia}</DialogTitle>
         </DialogHeader>
 
-        <article className="recepcion-informe-sheet space-y-5" data-recepcion-informe-print>
-          <header className="border-b border-border pb-4 print:border-neutral-400 print:pb-3">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-widest text-primary print:text-[9pt] print:text-black">
-                  SIGO Madexpo
-                </p>
-                <h2 className="mt-1 text-xl font-bold tracking-tight print:text-[14pt] print:text-black">
-                  Informe de recepción de trozos
-                </h2>
+        <article
+          className="recepcion-informe-sheet mx-auto w-full max-w-[794px] bg-white px-[12mm] py-[10mm] text-black shadow-lg [color-scheme:light] [print-color-adjust:exact] [-webkit-print-color-adjust:exact] print:max-w-none print:shadow-none"
+          data-recepcion-informe-print
+        >
+          {/* 1. Encabezado */}
+          <header className="flex items-stretch justify-between gap-4">
+            <div className="flex min-w-0 items-center gap-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                ref={logoRef}
+                src={EMPRESA_LOGO_URL}
+                alt="Madexpo"
+                className="h-[16mm] w-auto shrink-0"
+                style={{ aspectRatio: EMPRESA_LOGO_ASPECT }}
+              />
+              <div className="text-[8pt] leading-snug text-[#333]">
+                {lineasEmpresa.map((l, i) => (
+                  <p key={l} className={i === 0 ? 'text-[9pt] font-bold text-black' : undefined}>
+                    {l}
+                  </p>
+                ))}
               </div>
-              <div className="text-right text-sm print:text-[9pt]">
-                <p className="font-mono font-semibold print:text-black">ID {row.id}</p>
-                <p className="text-muted-foreground print:text-neutral-600">
-                  Emitido: {formatDateCL(getLocalDateISO())}
-                </p>
-              </div>
+            </div>
+            <div
+              className="flex w-[52mm] shrink-0 flex-col items-center justify-center border-[1.5px] px-2 py-1.5 text-center"
+              style={{ borderColor: VERDE, color: VERDE }}
+            >
+              <p className="text-[9pt] font-bold tracking-wide">RECEPCIÓN DE TROZOS</p>
+              <p className="my-0.5 text-[14pt] font-extrabold leading-tight tabular-nums">
+                N° {pad6(row.id)}
+              </p>
+              <p className="text-[9pt] font-semibold">Guía N° {row.numeroGuia}</p>
             </div>
           </header>
 
-          <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 print:grid-cols-3 print:gap-2">
-            <MetaField label="Fecha recepción" value={formatDateCL(row.fecha)} />
-            <MetaField label="N° Guía" value={row.numeroGuia} />
-            <MetaField label="Tipo de madera" value={row.tipoMadera ?? '—'} />
-            <MetaField label="Proveedor" value={row.proveedor?.nombre ?? '—'} />
-            <MetaField label="Predio" value={row.predio?.nombre ?? '—'} />
-            <MetaField label="Patente" value={row.patente ?? '—'} />
-            <MetaField label="Chofer" value={row.chofer ?? '—'} />
-            <MetaField label="M³ JAS aceptados" value={formatNumberChile(row.m3Jas, 4)} />
-            <MetaField label="M³ JAS rechazados" value={formatNumberChile(row.m3Rechazo, 5)} />
-          </section>
+          {/* 2. Banda de título */}
+          <div
+            className="mt-4 border-l-[5px] px-3 py-2 text-[11pt] font-bold uppercase tracking-wide text-black"
+            style={{ borderColor: VERDE, backgroundColor: EMPRESA_COLOR_SUAVE }}
+          >
+            {tituloTrozos}
+          </div>
 
-          <section>
-            <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground print:mb-1 print:text-[9pt] print:text-neutral-600">
-              Detalle por medida / trozo
-            </h3>
-            <div className="overflow-hidden rounded-lg border print:rounded-none print:border-neutral-400">
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-muted/50 hover:bg-muted/50 print:bg-neutral-100">
-                    <TableHead className="text-xs print:text-[8pt]">Medida</TableHead>
-                    <TableHead className="text-xs print:text-[8pt]">Trozo</TableHead>
-                    <TableHead className="text-right text-xs print:text-[8pt]">Cant.</TableHead>
-                    <TableHead className="text-right text-xs print:text-[8pt]">M³ JAS</TableHead>
-                    <TableHead className="text-right text-xs print:text-[8pt]">Rech.</TableHead>
-                    <TableHead className="text-right text-xs print:text-[8pt]">M³ rech.</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {row.detalles.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={6} className="text-center text-muted-foreground print:text-[9pt]">
-                        Sin líneas de detalle registradas.
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    row.detalles.map((d, i) => (
-                      <TableRow key={`${row.id}-${i}`} className="print:text-[9pt]">
-                        <TableCell>{fmtMedida(d.medida)}</TableCell>
-                        <TableCell>{d.nombre}</TableCell>
-                        <TableCell className="text-right tabular-nums">{d.cantidad}</TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {formatNumberChile(parseFloat(d.mts3), 4)}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">{d.cantidadRechazo}</TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {formatNumberChile(parseFloat(d.mts3Rechazo), 5)}
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                  {row.detalles.length > 0 && (
-                    <TableRow className="border-t-2 bg-muted/30 font-semibold print:bg-neutral-100 print:text-[9pt]">
-                      <TableCell colSpan={2} className="text-right">
-                        Totales
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">{totales.cant}</TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {formatNumberChile(totales.m3, 4)}
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">{totales.cantRej}</TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {formatNumberChile(totales.m3Rej, 5)}
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
+          {/* 3. Paneles */}
+          <section className="mt-4 grid grid-cols-2 gap-6">
+            <div>
+              <PanelTitulo>Datos de la recepción</PanelTitulo>
+              <Pares
+                items={[
+                  ['Fecha recepción', formatDateCL(row.fecha)],
+                  ['N° Guía', row.numeroGuia],
+                  ['Patente', row.patente ?? '—'],
+                  ['Chofer', row.chofer ?? '—'],
+                  ['Tipo de madera', row.tipoMadera ?? '—'],
+                ]}
+              />
+            </div>
+            <div>
+              <PanelTitulo>Origen de la madera</PanelTitulo>
+              <Pares
+                items={[
+                  ['Proveedor', row.proveedor?.nombre ?? '—'],
+                  ...(row.proveedor?.rut
+                    ? ([['RUT proveedor', row.proveedor.rut]] as [string, string][])
+                    : []),
+                  ['Predio', row.predio?.nombre ?? '—'],
+                  ['Rol del predio', row.predioRol ?? '—'],
+                  ['Certificación', row.predioCertificacion ?? '—'],
+                ]}
+              />
             </div>
           </section>
 
+          {/* 4. Detalle */}
+          <section className="mt-5">
+            <PanelTitulo>Detalle por medida</PanelTitulo>
+            <table className="w-full border-collapse text-[9pt] tabular-nums">
+              <thead>
+                <tr className="text-white" style={{ backgroundColor: VERDE }}>
+                  <th className="px-2 py-1.5 text-left text-[8pt] font-semibold">Medida</th>
+                  <th className="px-2 py-1.5 text-left text-[8pt] font-semibold">Trozo</th>
+                  <th className="px-2 py-1.5 text-right text-[8pt] font-semibold">Cant.</th>
+                  <th className="px-2 py-1.5 text-right text-[8pt] font-semibold">M³ JAS</th>
+                  <th className="px-2 py-1.5 text-right text-[8pt] font-semibold">Rech.</th>
+                  <th className="px-2 py-1.5 text-right text-[8pt] font-semibold">M³ rech.</th>
+                </tr>
+              </thead>
+              <tbody>
+                {row.detalles.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-2 py-3 text-center text-[#555]">
+                      Sin líneas de detalle registradas.
+                    </td>
+                  </tr>
+                ) : (
+                  row.detalles.map((d, i) => (
+                    <tr
+                      key={`${row.id}-${i}`}
+                      className="border-b text-black"
+                      style={{
+                        borderColor: GRIS,
+                        backgroundColor: i % 2 === 1 ? '#F6F9F7' : '#fff',
+                      }}
+                    >
+                      <td className="px-2 py-1">{fmtMedida(d.medida)}</td>
+                      <td className="px-2 py-1">{d.nombre}</td>
+                      <td className="px-2 py-1 text-right">{d.cantidad}</td>
+                      <td className="px-2 py-1 text-right">
+                        {formatNumberChile(parseFloat(d.mts3), 4)}
+                      </td>
+                      <td className="px-2 py-1 text-right">{d.cantidadRechazo}</td>
+                      <td className="px-2 py-1 text-right">
+                        {formatNumberChile(parseFloat(d.mts3Rechazo), 5)}
+                      </td>
+                    </tr>
+                  ))
+                )}
+                {row.detalles.length > 0 && (
+                  <tr
+                    className="font-bold text-black"
+                    style={{ borderTop: `3px double ${VERDE}`, backgroundColor: EMPRESA_COLOR_SUAVE }}
+                  >
+                    <td colSpan={2} className="px-2 py-1.5 text-right uppercase">
+                      Totales
+                    </td>
+                    <td className="px-2 py-1.5 text-right">{totales.cant}</td>
+                    <td className="px-2 py-1.5 text-right">{formatNumberChile(totales.m3, 4)}</td>
+                    <td className="px-2 py-1.5 text-right">{totales.cantRej}</td>
+                    <td className="px-2 py-1.5 text-right">{formatNumberChile(totales.m3Rej, 5)}</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </section>
+
+          {/* 5. Resumen */}
+          <section className="mt-5 grid grid-cols-4 gap-3">
+            <Resumen label="Piezas aceptadas" value={String(totales.cant)} />
+            <Resumen label="Piezas rechazadas" value={String(totales.cantRej)} />
+            <Resumen label="M³ JAS aceptados" value={formatNumberChile(row.m3Jas, 4)} />
+            <Resumen label="M³ JAS rechazados" value={formatNumberChile(row.m3Rechazo, 5)} />
+          </section>
+
+          {/* 6. Observaciones */}
           {row.observaciones?.trim() ? (
-            <section className="rounded-lg border border-dashed border-border bg-muted/10 px-4 py-3 print:rounded-none print:border-neutral-400 print:bg-white print:px-3 print:py-2">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground print:text-[8pt]">
-                Observaciones
-              </p>
-              <p className="mt-1 whitespace-pre-wrap text-sm print:text-[10pt] print:text-black">
-                {row.observaciones}
-              </p>
+            <section className="mt-4 border px-3 py-2" style={{ borderColor: GRIS }}>
+              <PanelTitulo>Observaciones</PanelTitulo>
+              <p className="whitespace-pre-wrap text-[9pt] text-black">{row.observaciones}</p>
             </section>
           ) : null}
 
-          <footer className="border-t border-border pt-3 text-xs text-muted-foreground print:border-neutral-300 print:pt-2 print:text-[8pt] print:text-neutral-500">
-            Documento generado desde SIGO Madexpo — Recepción de trozos. Uso interno Madexpo.
+          {/* 7. Firmas */}
+          <section className="mt-16 grid grid-cols-2 gap-16">
+            <div className="border-t border-black pt-1 text-center text-[8pt] text-[#333]">
+              Recepcionado por (Madexpo)
+            </div>
+            <div className="border-t border-black pt-1 text-center text-[8pt] text-[#333]">
+              {row.chofer?.trim() ? `Conductor: ${row.chofer.trim()}` : 'Conductor'}
+            </div>
+          </section>
+
+          {/* 8. Pie */}
+          <footer
+            className="mt-6 border-t pt-2 text-center text-[7pt] text-[#777]"
+            style={{ borderColor: GRIS }}
+          >
+            Documento generado por SIGO Madexpo · Emitido {emitido} hora Chile · Uso interno
           </footer>
         </article>
 
         <div className="flex flex-wrap justify-end gap-2 print:hidden">
-          <Button type="button" variant="outline" onClick={() => exportRecepcionInformeExcel(row)}>
+          <Button type="button" variant="outline" onClick={async () => {
+              try {
+                const { exportRecepcionInformeExcel } = await import('@/lib/recepcion-export')
+                exportRecepcionInformeExcel(row)
+              } catch {
+                toast.error('No se pudo generar el archivo de exportación')
+              }
+            }}
+          >
             <Download className="mr-2 h-4 w-4" />
             Descargar Excel
           </Button>
           <Button
             type="button"
-            onClick={() => {
-              document.body.classList.add('printing-recepcion-informe')
-              window.print()
-              window.setTimeout(() => document.body.classList.remove('printing-recepcion-informe'), 500)
-            }}
+            onClick={() => void imprimir()}
           >
             <Printer className="mr-2 h-4 w-4" />
             Imprimir

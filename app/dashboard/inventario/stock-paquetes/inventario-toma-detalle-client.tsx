@@ -1,7 +1,6 @@
 'use client'
 
 import Link from 'next/link'
-import * as XLSX from 'xlsx'
 import { KpiScorecardStrip } from '@/components/kpi/kpi-scorecard-strip'
 import { Button } from '@/components/ui/button'
 import {
@@ -17,6 +16,7 @@ import { formatNumberChile } from '@/lib/format'
 import type { InventarioTomaDetalle } from '@/lib/inventario-tomas-types'
 import { CanEdit } from '@/components/auth/can-edit'
 import { Download, Pencil } from 'lucide-react'
+import { toast } from 'sonner'
 
 function slugDetalle(toma: InventarioTomaDetalle) {
   const f = toma.fechaInventario.replace(/-/g, '')
@@ -35,7 +35,7 @@ export function InventarioTomaDetalleClient({
     toma.lineas.map((l) => l.productoNombre).filter((n) => n && n !== '—')
   ).size
 
-  function exportDetalle() {
+  async function exportDetalle() {
     const data = toma.lineas.map((l) => ({
       Tipo: l.tipo === 'qr' ? 'QR' : 'Manual',
       Producto: l.productoNombre,
@@ -44,6 +44,13 @@ export function InventarioTomaDetalleClient({
       Origen: l.origenPaquete ?? '',
       'm³ línea': l.mts3Linea,
     }))
+    let XLSX: typeof import('xlsx')
+    try {
+      XLSX = await import('xlsx')
+    } catch {
+      toast.error('No se pudo cargar el exportador de Excel')
+      return
+    }
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data), 'Detalle')
     XLSX.writeFile(wb, `${fileBase}_detalle.xlsx`)

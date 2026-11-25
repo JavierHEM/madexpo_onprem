@@ -1,5 +1,6 @@
 'use server'
 
+import { z } from 'zod'
 import { withActionErrors } from '@/lib/action-errors'
 import { revalidatePath } from 'next/cache'
 import { getServerSession } from 'next-auth'
@@ -9,6 +10,18 @@ import { PAQUETE_ESTADO_SALIDA, SALIDA_DOC_ESTADO, SALIDA_TIPO, type SalidaTipoK
 import { canEditData } from '@/lib/roles'
 import { resolvePaqueteParaSalida } from '@/lib/resolve-paquete-salida'
 import { allocNextSalidaNumeroDocumento } from '@/lib/server/salida-numero-documento'
+import { parseFechaHora, parseId, zodMessage } from '@/lib/validation'
+
+const updateDraftSchema = z.object({
+  id: z.string(),
+  fechaHora: z.string(),
+  cliente: z.string().max(200, 'La razón social es demasiado larga'),
+  tipoSalida: z.string(),
+  numeroGuia: z.string().max(60, 'N° de guía demasiado largo').optional(),
+  patenteVehiculo: z.string().max(30, 'Patente demasiado larga').optional(),
+  chofer: z.string().max(120, 'Nombre de chofer demasiado largo').optional(),
+  observaciones: z.string().max(1000, 'Observaciones demasiado largas').optional(),
+})
 
 function revalidateVentas() {
   revalidatePath('/dashboard')
@@ -103,13 +116,15 @@ export async function updateSalidaDraft(data: {
   observaciones?: string
 }) {
   await requireCanEditUser()
+  const parsed = updateDraftSchema.safeParse(data)
+  if (!parsed.success) throw new Error(zodMessage(parsed.error))
+  data = parsed.data
   if (!tiposValidos(data.tipoSalida)) throw new Error('Tipo de salida no válido')
-  const id = BigInt(data.id)
+  const id = parseId(data.id, 'Documento')
   const doc = await prisma.salidaDocumento.findUnique({ where: { id } })
   if (!doc || doc.estado !== SALIDA_DOC_ESTADO.borrador) throw new Error('Documento no editable')
 
-  const fh = new Date(data.fechaHora)
-  if (Number.isNaN(fh.getTime())) throw new Error('Fecha u hora no válida')
+  const fh = parseFechaHora(data.fechaHora, 'Fecha u hora')
   const cliente = data.cliente.trim()
   if (!cliente) throw new Error('Indique la razón social del cliente / destino')
 
@@ -130,7 +145,8 @@ export async function updateSalidaDraft(data: {
 
 export async function addLineaSalidaDraft(documentoId: string, rawCodigo: string) {
   await requireCanEditUser()
-  const docId = BigInt(documentoId)
+  const docId = parseId(documentoId, 'Documento')
+  if (typeof rawCodigo !== 'string' || rawCodigo.length > 500) throw new Error('Código no válido')
   const doc = await prisma.salidaDocumento.findUnique({
     where: { id: docId },
     include: { lineas: true },
@@ -170,7 +186,7 @@ export async function addLineaSalidaDraft(documentoId: string, rawCodigo: string
 
 export async function removeLineaSalidaDraft(lineaId: string) {
   await requireCanEditUser()
-  const id = BigInt(lineaId)
+  const id = parseId(lineaId, 'Línea')
   const ln = await prisma.salidaDocumentoLinea.findUnique({
     where: { id },
     include: { documento: true },
@@ -183,17 +199,19 @@ export async function removeLineaSalidaDraft(lineaId: string) {
 
 export async function confirmarSalidaDocumento(documentoId: string) {
   const { userId } = await requireCanEditUser()
-  const docId = BigInt(documentoId)
-  const doc = await prisma.salidaDocumento.findUnique({
-    where: { id: docId },
-    include: { lineas: true },
-  })
-  if (!doc || doc.estado !== SALIDA_DOC_ESTADO.borrador) throw new Error('Solo se pueden confirmar borradores')
-  const cliente = doc.cliente.trim()
-  if (!cliente) throw new Error('Complete el cliente antes de confirmar')
-  if (doc.lineas.length === 0) throw new Error('Agregue al menos un paquete')
+  const docId = parseId(documentoId, 'Documento')
 
   await prisma.$transaction(async (tx) => {
+    // Lectura dentro de la transacción para evitar doble confirmación concurrente.
+    const doc = await tx.salidaDocumento.findUnique({
+      where: { id: docId },
+      include: { lineas: true },
+    })
+    if (!doc || doc.estado !== SALIDA_DOC_ESTADO.borrador) throw new Error('Solo se pueden confirmar borradores')
+    const cliente = doc.cliente.trim()
+    if (!cliente) throw new Error('Complete el cliente antes de confirmar')
+    if (doc.lineas.length === 0) throw new Error('Agregue al menos un paquete')
+
     for (const ln of doc.lineas) {
       if (ln.aserrioPaqueteId) {
         const pak = await tx.aserrioPaquete.findUnique({ where: { id: ln.aserrioPaqueteId } })
@@ -246,14 +264,15 @@ export async function confirmarSalidaDocumento(documentoId: string) {
 
 export async function anularSalidaDocumento(documentoId: string) {
   await requireAdmin()
-  const docId = BigInt(documentoId)
-  const doc = await prisma.salidaDocumento.findUnique({
-    where: { id: docId },
-    include: { lineas: true },
-  })
-  if (!doc || doc.estado !== SALIDA_DOC_ESTADO.confirmada) throw new Error('Solo se pueden anular salidas confirmadas')
+  const docId = parseId(documentoId, 'Documento')
 
   await prisma.$transaction(async (tx) => {
+    const doc = await tx.salidaDocumento.findUnique({
+      where: { id: docId },
+      include: { lineas: true },
+    })
+    if (!doc || doc.estado !== SALIDA_DOC_ESTADO.confirmada) throw new Error('Solo se pueden anular salidas confirmadas')
+
     for (const ln of doc.lineas) {
       if (ln.aserrioPaqueteId) {
         const pid = ln.aserrioPaqueteId
@@ -289,7 +308,7 @@ export async function anularSalidaDocumento(documentoId: string) {
 
 export async function deleteSalidaDraft(documentoId: string) {
   await requireCanEditUser()
-  const docId = BigInt(documentoId)
+  const docId = parseId(documentoId, 'Documento')
   const doc = await prisma.salidaDocumento.findUnique({ where: { id: docId } })
   if (!doc || doc.estado !== SALIDA_DOC_ESTADO.borrador) {
     throw new Error('Solo se pueden eliminar documentos en estado borrador.')

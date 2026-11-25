@@ -26,8 +26,6 @@ import {
   formatAserrioReportPeriodo,
   labelMaquinaFiltro,
 } from '@/lib/aserrio-produccion-resumen-report'
-import { exportAserrioResumenMaquinaExcel } from '@/lib/aserrio-produccion-resumen-export'
-import { exportAserrioResumenMaquinaPdf } from '@/lib/aserrio-produccion-resumen-export-pdf'
 import type {
   AserrioProduccionReportRow,
   MaquinaReportOption,
@@ -84,34 +82,42 @@ export function ResumenMaquinaReportClient({
     return true
   }
 
-  function exportExcel() {
+  async function exportExcel() {
     if (!validateRange()) return
     if (report.filas.length === 0) {
       toast.error('No hay datos para exportar con los filtros actuales.')
       return
     }
-    exportAserrioResumenMaquinaExcel(
-      rows,
-      fechaDesde,
-      fechaHasta,
-      maquinaFiltroId,
-      maquinaSeleccionada?.nombre
-    )
+    try {
+      (await import('@/lib/aserrio-produccion-resumen-export')).exportAserrioResumenMaquinaExcel(
+        rows,
+        fechaDesde,
+        fechaHasta,
+        maquinaFiltroId,
+        maquinaSeleccionada?.nombre
+      )
+    } catch {
+      toast.error('No se pudo generar el archivo de exportación')
+    }
   }
 
-  function exportPdf() {
+  async function exportPdf() {
     if (!validateRange()) return
     if (report.filas.length === 0) {
       toast.error('No hay datos para exportar con los filtros actuales.')
       return
     }
-    exportAserrioResumenMaquinaPdf(
-      rows,
-      fechaDesde,
-      fechaHasta,
-      maquinaFiltroId,
-      maquinaSeleccionada?.nombre
-    )
+    try {
+      await (await import('@/lib/aserrio-produccion-resumen-export-pdf')).exportAserrioResumenMaquinaPdf(
+        rows,
+        fechaDesde,
+        fechaHasta,
+        maquinaFiltroId,
+        maquinaSeleccionada?.nombre
+      )
+    } catch {
+      toast.error('No se pudo generar el archivo de exportación')
+    }
   }
 
   return (

@@ -1,10 +1,12 @@
 'use server'
 
+import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { createWithSyncedId } from '@/lib/db-sync-sequence'
 import { withActionErrors } from '@/lib/action-errors'
 import { requireAdmin } from '@/lib/server/auth-guard'
+import { parseId as parseIdV, parseIdInt, zodMessage } from '@/lib/validation'
 import { isMaquinaSector, normalizeMaquinaSector } from '@/lib/maquina-sectores'
 
 function revMaestro(key: string) {
@@ -13,15 +15,91 @@ function revMaestro(key: string) {
 }
 
 function parseId(id: string): bigint {
-  const n = BigInt(id)
-  if (n <= BigInt(0)) throw new Error('ID inválido')
-  return n
+  return parseIdV(id, 'ID')
 }
 
 function parseIdOpt(id?: string): bigint | undefined {
   if (!id) return undefined
   return parseId(id)
 }
+
+function parseIntId(id: string): number {
+  return parseIdInt(id, 'ID')
+}
+
+// ─── Validación de entrada (esquemas mínimos; no alteran reglas de negocio) ───
+
+const txt = (max = 200) => z.string().max(max, 'Texto demasiado largo')
+const idOptStr = z.string().regex(/^\d+$/, 'ID inválido').max(19, 'ID inválido').optional()
+const idReqStr = z.string().regex(/^\d+$/, 'ID inválido').max(19, 'ID inválido')
+const decimalStr = z
+  .string()
+  .max(30, 'Número demasiado largo')
+  .refine((v) => /^\d+([.,]\d+)?$/.test(v.trim()), 'Número no válido')
+
+function check<T>(schema: z.ZodType<T>, data: unknown): T {
+  const r = schema.safeParse(data)
+  if (!r.success) throw new Error(zodMessage(r.error))
+  return r.data
+}
+
+const proveedorSchema = z.object({
+  id: idOptStr,
+  rut: txt(20),
+  nombre: txt(200),
+  precioM3Jas: z.number().optional(),
+})
+const predioSchema = z.object({
+  id: idOptStr,
+  proveedorId: idReqStr,
+  regionId: z.string().regex(/^\d+$/, 'Región inválida').max(9, 'Región inválida'),
+  ciudadId: idReqStr,
+  comunaId: idReqStr,
+  nombre: txt(200),
+  certificacion: txt(200).optional(),
+  rol: txt(100),
+})
+const trozoSchema = z.object({
+  id: idOptStr,
+  nombre: txt(),
+  medida: txt(),
+  mts3: decimalStr,
+  codSoftland: txt(60).optional(),
+})
+const maquinaSchema = z.object({
+  id: idOptStr,
+  nombre: txt(),
+  sector: txt(60).optional(),
+  codigo: txt(60).optional(),
+})
+const categoriaSchema = z.object({ id: idOptStr, nombre: txt() })
+const subcategoriaSchema = z.object({ id: idOptStr, categoriaId: idReqStr, nombre: txt() })
+const centroCostoSchema = z.object({
+  id: idOptStr,
+  codigo: txt(60),
+  nombre: txt(),
+  correlativoInicio: z.string().regex(/^\d{0,9}$/, 'Correlativo inválido').optional(),
+})
+const productoSchema = z.object({
+  id: idOptStr,
+  nombre: txt(),
+  medida: txt(),
+  mts3: decimalStr,
+  codSoftland: txt(60).optional(),
+  categoriaId: idOptStr,
+  subcategoriaId: idOptStr,
+  centroCostoId: idOptStr,
+  esDimensionado: z.boolean().optional(),
+  piezasPorPaquete: z.string().regex(/^\d{0,9}$/, 'Piezas por paquete inválido').optional(),
+})
+const procesoConfigSchema = z.object({
+  id: idOptStr,
+  proceso: txt(50),
+  nombre: txt(100),
+  factorActivo: z.boolean().optional(),
+  factorValor: decimalStr.optional(),
+  activo: z.boolean().optional(),
+})
 
 // ─── Proveedores ──────────────────────────────────────────────────────────────
 
@@ -31,20 +109,51 @@ export async function deleteProveedor(id: string) {
   revMaestro('proveedores')
 }
 
-export async function upsertProveedor(data: { id?: string; rut: string; nombre: string }) {
+export async function upsertProveedor(data: {
+  id?: string
+  rut: string
+  nombre: string
+  precioM3Jas?: number
+}) {
   await requireAdmin()
+  data = check(proveedorSchema, data)
   const rut = data.rut.trim()
   const nombre = data.nombre.trim()
   if (!rut || !nombre) throw new Error('RUT y nombre requeridos')
+  const precio = z
+    .number()
+    .finite()
+    .min(0, 'El precio pactado no puede ser negativo')
+    .safeParse(data.precioM3Jas ?? 0)
+  if (!precio.success) {
+    throw new Error(precio.error.issues[0]?.message ?? 'Precio pactado inválido')
+  }
   if (data.id) {
+    const proveedorId = parseId(data.id)
     await prisma.proveedor.update({
-      where: { id: parseId(data.id) },
+      where: { id: proveedorId },
       data: { rut, nombre },
     })
+    const ultimo = await prisma.precioPactado.findFirst({
+      where: { proveedorId },
+      orderBy: { createdAt: 'desc' },
+      select: { precioM3Jas: true },
+    })
+    if (!ultimo || Math.round(Number(ultimo.precioM3Jas)) !== Math.round(precio.data)) {
+      await prisma.precioPactado.create({
+        data: { proveedorId, precioM3Jas: precio.data },
+      })
+    }
   } else {
-    await createWithSyncedId('proveedores', () => prisma.proveedor.create({ data: { rut, nombre } }))
+    const proveedor = await createWithSyncedId('proveedores', () =>
+      prisma.proveedor.create({ data: { rut, nombre } })
+    )
+    await prisma.precioPactado.create({
+      data: { proveedorId: proveedor.id, precioM3Jas: precio.data },
+    })
   }
   revMaestro('proveedores')
+  revalidatePath('/dashboard/reportes/recepcion/valorizado')
 }
 
 // ─── Predios ──────────────────────────────────────────────────────────────────
@@ -66,6 +175,7 @@ export async function upsertPredio(data: {
   rol: string
 }) {
   await requireAdmin()
+  data = check(predioSchema, data)
   const cert = data.certificacion?.trim()
   const row = {
     proveedorId: parseId(data.proveedorId),
@@ -100,6 +210,7 @@ export async function upsertTrozo(data: {
   codSoftland?: string
 }) {
   await requireAdmin()
+  data = check(trozoSchema, data)
   const mts3 = data.mts3.replace(',', '.')
   const row = {
     nombre: data.nombre.trim(),
@@ -130,6 +241,7 @@ export async function upsertMaquina(data: {
   codigo?: string
 }) {
   await requireAdmin()
+  data = check(maquinaSchema, data)
   const sectorRaw = data.sector?.trim() || ''
   let sector: string | null = null
   if (sectorRaw) {
@@ -164,6 +276,7 @@ export async function deleteCategoria(id: string) {
 
 export async function upsertCategoria(data: { id?: string; nombre: string }) {
   await requireAdmin()
+  data = check(categoriaSchema, data)
   const nombre = data.nombre.trim()
   if (!nombre) throw new Error('Nombre requerido')
   if (data.id) {
@@ -184,6 +297,7 @@ export async function deleteSubcategoria(id: string) {
 
 export async function upsertSubcategoria(data: { id?: string; categoriaId: string; nombre: string }) {
   await requireAdmin()
+  data = check(subcategoriaSchema, data)
   const nombre = data.nombre.trim()
   if (!nombre) throw new Error('Nombre requerido')
   const categoriaId = parseId(data.categoriaId)
@@ -215,6 +329,7 @@ export async function upsertCentroCosto(data: {
   correlativoInicio?: string
 }) {
   await requireAdmin()
+  data = check(centroCostoSchema, data)
   const row = {
     codigo: data.codigo.trim(),
     nombre: data.nombre.trim(),
@@ -249,6 +364,7 @@ export async function upsertProducto(data: {
   piezasPorPaquete?: string
 }) {
   await requireAdmin()
+  data = check(productoSchema, data)
   const row = {
     nombre: data.nombre.trim(),
     medida: data.medida.trim(),
@@ -272,8 +388,7 @@ export async function upsertProducto(data: {
 
 export async function deleteProcesoConfiguracion(id: string) {
   await requireAdmin()
-  const n = parseInt(id, 10)
-  if (Number.isNaN(n) || n <= 0) throw new Error('ID inválido')
+  const n = parseIntId(id)
   await withActionErrors('delete', () => prisma.procesoConfiguracion.delete({ where: { id: n } }))
   revMaestro('proceso-configuraciones')
 }
@@ -287,6 +402,7 @@ export async function upsertProcesoConfiguracion(data: {
   activo?: boolean
 }) {
   await requireAdmin()
+  data = check(procesoConfigSchema, data)
   const fv = data.factorValor?.replace(',', '.')
   const row = {
     proceso: data.proceso.trim(),
@@ -296,8 +412,7 @@ export async function upsertProcesoConfiguracion(data: {
     activo: data.activo !== false,
   }
   if (data.id) {
-    const n = parseInt(data.id, 10)
-    if (Number.isNaN(n) || n <= 0) throw new Error('ID inválido')
+    const n = parseIntId(data.id)
     await prisma.procesoConfiguracion.update({
       where: { id: n },
       data: { ...row, ...(fv !== undefined ? { factorValor: fv } : {}) },

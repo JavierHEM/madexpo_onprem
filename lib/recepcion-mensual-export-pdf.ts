@@ -6,7 +6,13 @@ import {
   type RecepcionMensualReportData,
 } from '@/lib/recepcion-mensual-report'
 import type { RecepcionMensualSourceRow } from '@/lib/server/recepciones-report-data'
-import { formatDateCL, getLocalDateISO } from '@/lib/date'
+import {
+  cargarLogoEmpresa,
+  dibujarEncabezadoEmpresa,
+  dibujarPiePaginas,
+  estiloTablaEmpresa,
+  margenTablaEmpresa,
+} from '@/lib/pdf-encabezado'
 
 function round3(n: number) {
   return Math.round(n * 1000) / 1000
@@ -27,24 +33,14 @@ function buildFileName(fechaDesde: string, fechaHasta: string) {
   return `${fileName}.pdf`
 }
 
-function drawReportPdf(doc: jsPDF, data: RecepcionMensualReportData) {
+function drawReportPdf(doc: jsPDF, data: RecepcionMensualReportData, logo: string | null) {
   const margin = 14
-  let y = 16
-
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(13)
-  doc.text('Resumen de Recepción Mensual', margin, y)
-
-  y += 7
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(9)
-  doc.text('MADEXPO — SIGO On-Prem', margin, y)
-
-  y += 5
-  doc.text(formatRecepcionMensualDateRange(data.fechaDesde, data.fechaHasta), margin, y)
-
-  y += 5
-  doc.text(`Fecha emisión: ${formatDateCL(getLocalDateISO())}`, margin, y)
+  const y = dibujarEncabezadoEmpresa(doc, {
+    logo,
+    titulo: 'Resumen de Recepción Mensual',
+    lineasExtra: [formatRecepcionMensualDateRange(data.fechaDesde, data.fechaHasta)],
+    margin,
+  })
 
   const body: (string | number)[][] = []
   for (const f of data.filas) {
@@ -87,7 +83,7 @@ function drawReportPdf(doc: jsPDF, data: RecepcionMensualReportData) {
   }
 
   autoTable(doc, {
-    startY: y + 6,
+    startY: y,
     head: [
       [
         'Proveedor',
@@ -103,7 +99,7 @@ function drawReportPdf(doc: jsPDF, data: RecepcionMensualReportData) {
     ],
     body,
     styles: { fontSize: 8, cellPadding: 2 },
-    headStyles: { fillColor: [55, 65, 81], textColor: 255, fontStyle: 'bold' },
+    ...estiloTablaEmpresa(),
     didParseCell(hook) {
       const row = body[hook.row.index]
       if (!row) return
@@ -113,18 +109,32 @@ function drawReportPdf(doc: jsPDF, data: RecepcionMensualReportData) {
         hook.cell.styles.fillColor = [243, 244, 246]
       }
     },
-    margin: { left: margin, right: margin },
+    margin: margenTablaEmpresa(margin),
   })
 }
 
-export function exportRecepcionMensualPdf(
+export function construirRecepcionMensualPdf(
+  rows: RecepcionMensualSourceRow[],
+  fechaDesde: string,
+  fechaHasta: string,
+  largoNominal: number,
+  logo: string | null
+): jsPDF {
+  const report = buildRecepcionMensualReport(rows, fechaDesde, fechaHasta, largoNominal)
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
+  drawReportPdf(doc, report, logo)
+  dibujarPiePaginas(doc)
+  return doc
+}
+
+export async function exportRecepcionMensualPdf(
   rows: RecepcionMensualSourceRow[],
   fechaDesde: string,
   fechaHasta: string,
   largoNominal: number
-): void {
-  const report = buildRecepcionMensualReport(rows, fechaDesde, fechaHasta, largoNominal)
-  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
-  drawReportPdf(doc, report)
-  doc.save(buildFileName(fechaDesde, fechaHasta))
+): Promise<void> {
+  const logo = await cargarLogoEmpresa()
+  construirRecepcionMensualPdf(rows, fechaDesde, fechaHasta, largoNominal, logo).save(
+    buildFileName(fechaDesde, fechaHasta)
+  )
 }

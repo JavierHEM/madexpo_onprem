@@ -1,9 +1,40 @@
 'use server'
 
+import { z } from 'zod'
 import { withActionErrors } from '@/lib/action-errors'
 import { revalidatePath } from 'next/cache'
 import { prisma } from '@/lib/prisma'
 import { requireAdmin, requireCanEdit } from '@/lib/server/auth-guard'
+import { parseFechaISO, parseId, zodMessage } from '@/lib/validation'
+
+const idStr = z.string().regex(/^\d+$/, 'ID inválido').max(19, 'ID inválido')
+const idOpt = z.union([idStr, z.literal('')]).nullish()
+const piezasNum = z.number().finite('Cantidad de piezas no válida')
+
+const lineaSchema = z.discriminatedUnion('tipo', [
+  z.object({
+    tipo: z.literal('qr'),
+    codigoQr: z.string().max(300, 'Código QR demasiado largo'),
+    origenPaquete: z.enum(['aserradero', 're_aserrío', 'remanufactura']),
+    productoId: idStr,
+    cantidadPiezas: piezasNum,
+    aserrioPaqueteId: idOpt,
+    reaserrioPaqueteId: idOpt,
+    remanufacturaPaqueteId: idOpt,
+  }),
+  z.object({
+    tipo: z.literal('manual'),
+    productoId: idStr,
+    cantidadPiezas: piezasNum,
+  }),
+])
+const lineasSchema = z.array(lineaSchema).max(2000, 'Demasiadas líneas')
+
+function parseLineas(raw: unknown): LineaInput[] {
+  const r = lineasSchema.safeParse(raw)
+  if (!r.success) throw new Error(zodMessage(r.error, 'Líneas de inventario no válidas'))
+  return r.data as LineaInput[]
+}
 
 function revalidateInventario() {
   revalidatePath('/dashboard/inventario')
@@ -68,12 +99,13 @@ function lineasToCreateMany(tomaId: bigint, lineas: LineaInput[]) {
 
 export async function upsertInventarioSector(data: { id?: string; nombre: string; activo?: boolean }) {
   await requireAdmin()
-  const nombre = data.nombre.trim()
+  const nombre = (data.nombre ?? '').trim()
   if (!nombre) throw new Error('Nombre requerido')
+  if (nombre.length > 120) throw new Error('Nombre demasiado largo')
 
   if (data.id) {
     await prisma.inventarioSector.update({
-      where: { id: BigInt(data.id) },
+      where: { id: parseId(data.id, 'Sector') },
       data: { nombre, activo: data.activo ?? true },
     })
   } else {
@@ -85,7 +117,7 @@ export async function upsertInventarioSector(data: { id?: string; nombre: string
 export async function deleteInventarioSector(id: string) {
   await requireAdmin()
   await withActionErrors('delete', () =>
-    prisma.inventarioSector.delete({ where: { id: BigInt(id) } })
+    prisma.inventarioSector.delete({ where: { id: parseId(id, 'Sector') } })
   )
   revalidateInventario()
 }
@@ -97,13 +129,14 @@ export async function upsertInventarioSubsector(data: {
   activo?: boolean
 }) {
   await requireAdmin()
-  const nombre = data.nombre.trim()
+  const nombre = (data.nombre ?? '').trim()
   if (!nombre) throw new Error('Nombre requerido')
-  const sectorId = BigInt(data.sectorId)
+  if (nombre.length > 120) throw new Error('Nombre demasiado largo')
+  const sectorId = parseId(data.sectorId, 'Sector')
 
   if (data.id) {
     await prisma.inventarioSubsector.update({
-      where: { id: BigInt(data.id) },
+      where: { id: parseId(data.id, 'Subsector') },
       data: { nombre, activo: data.activo ?? true, sectorId },
     })
   } else {
@@ -117,7 +150,7 @@ export async function upsertInventarioSubsector(data: {
 export async function deleteInventarioSubsector(id: string) {
   await requireAdmin()
   await withActionErrors('delete', () =>
-    prisma.inventarioSubsector.delete({ where: { id: BigInt(id) } })
+    prisma.inventarioSubsector.delete({ where: { id: parseId(id, 'Subsector') } })
   )
   revalidateInventario()
 }
@@ -131,21 +164,24 @@ export async function guardarInventarioToma(data: {
 }) {
   const { userId } = await requireCanEdit()
 
-  const responsableNombre = data.responsableNombre.trim()
+  const responsableNombre = (data.responsableNombre ?? '').trim()
   if (!responsableNombre) throw new Error('Indique el responsable')
+  if (responsableNombre.length > 120) throw new Error('Nombre de responsable demasiado largo')
 
-  const fecha = new Date(data.fechaInventario)
-  if (Number.isNaN(fecha.getTime())) throw new Error('Fecha no válida')
+  const sectorId = parseId(data.sectorId, 'Sector')
+  const subsectorId = parseId(data.subsectorId, 'Subsector')
+  const fecha = new Date(parseFechaISO(data.fechaInventario))
 
-  if (!data.lineas.length) throw new Error('Agregue al menos una línea')
+  const lineas = parseLineas(data.lineas)
+  if (!lineas.length) throw new Error('Agregue al menos una línea')
 
-  const piezasPorProducto = buildConsolidadoMap(data.lineas)
+  const piezasPorProducto = buildConsolidadoMap(lineas)
 
   const toma = await prisma.$transaction(async (tx) => {
     const t = await tx.inventarioToma.create({
       data: {
-        sectorId: BigInt(data.sectorId),
-        subsectorId: BigInt(data.subsectorId),
+        sectorId,
+        subsectorId,
         fechaInventario: fecha,
         responsableNombre,
         usuarioId: userId,
@@ -153,7 +189,7 @@ export async function guardarInventarioToma(data: {
     })
 
     await tx.inventarioTomaLinea.createMany({
-      data: lineasToCreateMany(t.id, data.lineas),
+      data: lineasToCreateMany(t.id, lineas),
     })
 
     await tx.inventarioTomaConsolidado.createMany({
@@ -179,22 +215,23 @@ export async function actualizarInventarioToma(data: {
 }) {
   await requireCanEdit()
 
-  const responsableNombre = data.responsableNombre.trim()
+  const responsableNombre = (data.responsableNombre ?? '').trim()
   if (!responsableNombre) throw new Error('Indique el responsable')
+  if (responsableNombre.length > 120) throw new Error('Nombre de responsable demasiado largo')
 
-  const fecha = new Date(data.fechaInventario)
-  if (Number.isNaN(fecha.getTime())) throw new Error('Fecha no válida')
+  const fecha = new Date(parseFechaISO(data.fechaInventario))
 
-  if (!data.lineas.length) throw new Error('Agregue al menos una línea')
+  const lineas = parseLineas(data.lineas)
+  if (!lineas.length) throw new Error('Agregue al menos una línea')
 
-  const tomaId = BigInt(data.tomaId)
+  const tomaId = parseId(data.tomaId, 'Toma de inventario')
   const existing = await prisma.inventarioToma.findUnique({
     where: { id: tomaId },
     select: { id: true },
   })
   if (!existing) throw new Error('Toma de inventario no encontrada')
 
-  const piezasPorProducto = buildConsolidadoMap(data.lineas)
+  const piezasPorProducto = buildConsolidadoMap(lineas)
 
   await prisma.$transaction(async (tx) => {
     await tx.inventarioToma.update({
@@ -204,7 +241,7 @@ export async function actualizarInventarioToma(data: {
     await tx.inventarioTomaLinea.deleteMany({ where: { tomaId } })
     await tx.inventarioTomaConsolidado.deleteMany({ where: { tomaId } })
     await tx.inventarioTomaLinea.createMany({
-      data: lineasToCreateMany(tomaId, data.lineas),
+      data: lineasToCreateMany(tomaId, lineas),
     })
     await tx.inventarioTomaConsolidado.createMany({
       data: Array.from(piezasPorProducto.entries()).map(([productoId, piezasTotales]) => ({

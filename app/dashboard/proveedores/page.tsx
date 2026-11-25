@@ -6,7 +6,10 @@ export default async function ProveedoresPage() {
   const [proveedores, regiones, ciudades, comunas] = await Promise.all([
     prisma.proveedor.findMany({
       orderBy: { nombre: 'asc' },
-      include: { predios: { orderBy: { nombre: 'asc' } } },
+      include: {
+        predios: { orderBy: { nombre: 'asc' } },
+        preciosPactados: { orderBy: { createdAt: 'desc' } },
+      },
     }),
     prisma.region.findMany({ orderBy: { regNombre: 'asc' } }),
     prisma.ciudad.findMany({ orderBy: { ciuNombre: 'asc' } }),
@@ -22,6 +25,8 @@ export default async function ProveedoresPage() {
     id: string
     rut: string
     nombre: string
+    precioM3Jas: string | number
+    preciosPactados: { id: string; precioM3Jas: string | number; createdAt: string }[]
     predios: {
       id: string
       nombre: string
@@ -37,6 +42,12 @@ export default async function ProveedoresPage() {
     id: String(prov.id),
     rut: prov.rut,
     nombre: prov.nombre,
+    precioM3Jas: Number(prov.preciosPactados?.[0]?.precioM3Jas) || 0,
+    historial: (prov.preciosPactados ?? []).map((precio) => ({
+      id: String(precio.id),
+      precioM3Jas: Number(precio.precioM3Jas) || 0,
+      createdAt: precio.createdAt,
+    })),
     predios: prov.predios.map((pr) => {
       const ciuId = pr.ciudadId != null ? String(pr.ciudadId) : null
       const comId = pr.comunaId != null ? String(pr.comunaId) : null

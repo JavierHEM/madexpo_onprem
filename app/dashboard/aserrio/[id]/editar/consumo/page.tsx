@@ -4,13 +4,15 @@ import { toPlain } from '@/lib/json'
 import { ConsumoForm } from '../../../consumo-form'
 
 export default async function EditarConsumoPage({ params }: { params: { id: string } }) {
-  const reg = await prisma.aserrio.findUnique({
-    where: { id: BigInt(params.id) },
-    include: { entradas: true },
-  })
+  const [reg, trozos] = await Promise.all([
+    prisma.aserrio.findUnique({
+      where: { id: BigInt(params.id) },
+      include: { entradas: true },
+    }),
+    prisma.trozo.findMany({ orderBy: { medida: 'asc' } }),
+  ])
   if (!reg || reg.tipoRegistro !== 'consumo') notFound()
 
-  const trozos = await prisma.trozo.findMany({ orderBy: { medida: 'asc' } })
   const r = toPlain(reg) as unknown as {
     id: string
     fecha: string

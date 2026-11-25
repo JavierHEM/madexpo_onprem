@@ -16,8 +16,6 @@ import {
   buildRecepcionMensualReport,
   formatRecepcionMensualDateRange,
 } from '@/lib/recepcion-mensual-report'
-import { exportRecepcionMensualExcel } from '@/lib/recepcion-mensual-export'
-import { exportRecepcionMensualPdf } from '@/lib/recepcion-mensual-export-pdf'
 import type { RecepcionMensualSourceRow } from '@/lib/server/recepciones-report-data'
 import { getLocalDateISO } from '@/lib/date'
 import { formatNumberChile } from '@/lib/format'
@@ -61,22 +59,30 @@ export function MensualProveedorReportClient({
     return true
   }
 
-  function exportExcel() {
+  async function exportExcel() {
     if (!validateRange()) return
     if (report.filas.length === 0) {
       toast.error('No hay datos para exportar con los filtros actuales.')
       return
     }
-    exportRecepcionMensualExcel(rows, fechaDesde, fechaHasta, largoNominal)
+    try {
+      (await import('@/lib/recepcion-mensual-export')).exportRecepcionMensualExcel(rows, fechaDesde, fechaHasta, largoNominal)
+    } catch {
+      toast.error('No se pudo generar el archivo de exportación')
+    }
   }
 
-  function exportPdf() {
+  async function exportPdf() {
     if (!validateRange()) return
     if (report.filas.length === 0) {
       toast.error('No hay datos para exportar con los filtros actuales.')
       return
     }
-    exportRecepcionMensualPdf(rows, fechaDesde, fechaHasta, largoNominal)
+    try {
+      await (await import('@/lib/recepcion-mensual-export-pdf')).exportRecepcionMensualPdf(rows, fechaDesde, fechaHasta, largoNominal)
+    } catch {
+      toast.error('No se pudo generar el archivo de exportación')
+    }
   }
 
   return (

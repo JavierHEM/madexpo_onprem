@@ -3,6 +3,7 @@
  * inhabilitado (estado inactivo), sin importar si el paquete anterior nació en aserradero,
  * re-aserrío o remanufactura. No se alteran paquetes ya marcados en salida / vendido / anulado.
  */
+import type { Prisma, PrismaClient } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { PAQUETE_ESTADO_SALIDA } from '@/lib/salida-constants'
 
@@ -36,41 +37,43 @@ export async function inactivarUnPaqueteSiPermitido(
 /** Antes de crear un nuevo paquete en un registro de producción, inactiva otros QR del mismo registro. */
 export async function inactivarPaquetesActivosDelMismoRegistroProduccion(
   tipo: 'aserrio' | 'reaserrio' | 'remanufactura',
-  registroId: bigint
+  registroId: bigint,
+  /** Pasar el `tx` de `prisma.$transaction` para que la inactivación sea atómica con la creación. */
+  db: PrismaClient | Prisma.TransactionClient = prisma
 ): Promise<void> {
   if (tipo === 'aserrio') {
-    const rows = await prisma.aserrioPaquete.findMany({
+    const rows = await db.aserrioPaquete.findMany({
       where: { aserrioId: registroId },
       select: { id: true, estado: true },
     })
     const ids = rows.filter((r) => !esEstadoDeSalidaOAnulado(r.estado)).map((r) => r.id)
     if (ids.length === 0) return
-    await prisma.aserrioPaquete.updateMany({
+    await db.aserrioPaquete.updateMany({
       where: { id: { in: ids } },
       data: { estado: 'inactivo' },
     })
     return
   }
   if (tipo === 'reaserrio') {
-    const rows = await prisma.reaserrioPaquete.findMany({
+    const rows = await db.reaserrioPaquete.findMany({
       where: { reaserrioId: registroId },
       select: { id: true, estado: true },
     })
     const ids = rows.filter((r) => !esEstadoDeSalidaOAnulado(r.estado)).map((r) => r.id)
     if (ids.length === 0) return
-    await prisma.reaserrioPaquete.updateMany({
+    await db.reaserrioPaquete.updateMany({
       where: { id: { in: ids } },
       data: { estado: 'inactivo' },
     })
     return
   }
-  const rows = await prisma.remanufacturaPaquete.findMany({
+  const rows = await db.remanufacturaPaquete.findMany({
     where: { remanufacturaId: registroId },
     select: { id: true, estado: true },
   })
   const ids = rows.filter((r) => !esEstadoDeSalidaOAnulado(r.estado)).map((r) => r.id)
   if (ids.length === 0) return
-  await prisma.remanufacturaPaquete.updateMany({
+  await db.remanufacturaPaquete.updateMany({
     where: { id: { in: ids } },
     data: { estado: 'inactivo' },
   })

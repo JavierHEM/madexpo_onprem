@@ -5,7 +5,7 @@ const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient }
 /** El proxy de Prisma puede exponer la clave sin delegate real; comprobamos findMany. */
 function clientHasDelegate(
   c: PrismaClient | undefined,
-  key: 'remanufactura' | 'merma' | 'stockCanchaDiario'
+  key: 'remanufactura' | 'merma' | 'stockCanchaDiario' | 'precioPactado'
 ): boolean {
   if (!c) return false
   const d = (c as unknown as Record<string, { findMany?: unknown } | undefined>)[key]
@@ -27,7 +27,8 @@ function clientIsUsable(c: PrismaClient | undefined): boolean {
     !c ||
     !clientHasDelegate(c, 'remanufactura') ||
     !clientHasDelegate(c, 'merma') ||
-    !clientHasDelegate(c, 'stockCanchaDiario')
+    !clientHasDelegate(c, 'stockCanchaDiario') ||
+    !clientHasDelegate(c, 'precioPactado')
   ) {
     return false
   }
@@ -47,15 +48,17 @@ function getPrisma(): PrismaClient {
     void existing.$disconnect().catch(() => {})
     globalForPrisma.prisma = undefined
   }
-  const client = new PrismaClient()
+  const client = new PrismaClient({
+    // 'query' solo bajo demanda (PRISMA_LOG_QUERIES=1): en producción sería ruido y costo.
+    log: process.env.PRISMA_LOG_QUERIES === '1' ? ['query', 'warn', 'error'] : ['warn', 'error'],
+  })
   if (!clientIsUsable(client)) {
     throw new Error(
-      'Prisma Client desactualizado. Detenga npm run dev, ejecute npx prisma generate (y migraciones si aplica) y reinicie.'
+      'Prisma Client desactualizado. Detenga pnpm dev, ejecute pnpm db:generate y reinicie.'
     )
   }
-  if (process.env.NODE_ENV !== 'production') {
-    globalForPrisma.prisma = client
-  }
+  // Singleton en globalThis siempre (también en producción) para no abrir un pool nuevo si el módulo se reevalúa.
+  globalForPrisma.prisma = client
   return client
 }
 

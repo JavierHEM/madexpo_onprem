@@ -18,14 +18,14 @@ export async function getAserrioConsumoKPIs() {
   const [diaRows, mesRows] = await Promise.all([
     prisma.aserrio.findMany({
       where: { tipoRegistro: 'consumo', fecha: todayMid },
-      include: { entradas: { include: { trozo: true } } },
+      select: { entradas: { select: { cantidad: true, mts3: true, trozo: { select: { medida: true } } } } },
     }),
     prisma.aserrio.findMany({
       where: {
         tipoRegistro: 'consumo',
         fecha: { gte: monthStart, lte: todayMid },
       },
-      include: { entradas: { include: { trozo: true } } },
+      select: { entradas: { select: { cantidad: true, mts3: true, trozo: { select: { medida: true } } } } },
     }),
   ])
 
@@ -90,9 +90,11 @@ export async function getAserrioProduccionKPIs() {
   const [diaRows, mesRows] = await Promise.all([
     prisma.aserrio.findMany({
       where: { AND: [tipoProd, { fecha: todayMid }] },
+      select: { mts3: true },
     }),
     prisma.aserrio.findMany({
       where: { AND: [tipoProd, { fecha: { gte: monthStart, lte: todayMid } }] },
+      select: { mts3: true },
     }),
   ])
 

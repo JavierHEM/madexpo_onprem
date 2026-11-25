@@ -10,12 +10,20 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { saveRecepcion } from '@/lib/actions/recepciones'
 import { getLocalDateISO } from '@/lib/date'
 import { formatNumberChile } from '@/lib/format'
+import { formatPesosCL } from '@/lib/recepcion-valorizado-report'
 import { Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
 
-type Prov = { id: string; nombre: string }
-type Pred = { id: string; nombre: string; proveedorId: string | null }
+type Prov = { id: string; nombre: string; precioM3Jas: number }
+type ExtraDraft = { localId: string; concepto: string; monto: string }
+type Pred = {
+  id: string
+  nombre: string
+  proveedorId: string | null
+  rol: string
+  certificacion: string
+}
 type Trozo = { id: string; nombre: string; medida: string; mts3: string }
 
 type RecepcionEdit = {
@@ -28,6 +36,9 @@ type RecepcionEdit = {
   chofer: string | null
   tipoMadera: string | null
   observaciones: string | null
+  montoBono: number
+  montoFlete: number
+  extras: { concepto: string; monto: number }[]
   detalles: { trozoId: string; cantidad: number; cantidadRechazo: number }[]
 }
 
@@ -57,9 +68,13 @@ export function RecepcionForm({
   const [chofer, setChofer] = useState('')
   const [tipoMadera, setTipoMadera] = useState('')
   const [obs, setObs] = useState('')
+  const [montoBono, setMontoBono] = useState('0')
+  const [montoFlete, setMontoFlete] = useState('0')
+  const [extras, setExtras] = useState<ExtraDraft[]>([])
   const [cant, setCant] = useState<Record<string, { ok: number; rej: number }>>({})
   const [loading, setLoading] = useState(false)
 
+  const predioSel = useMemo(() => predios.find((p) => p.id === predioId) ?? null, [predios, predioId])
   const prediosFiltrados = useMemo(
     () => predios.filter((p) => !proveedorId || p.proveedorId === proveedorId),
     [predios, proveedorId]
@@ -72,6 +87,9 @@ export function RecepcionForm({
         init[t.id] = { ok: 0, rej: 0 }
       })
       setCant(init)
+      setMontoBono('0')
+      setMontoFlete('0')
+      setExtras([])
       return
     }
     setNumeroGuia(recepcion.numeroGuia)
@@ -82,6 +100,15 @@ export function RecepcionForm({
     setChofer(recepcion.chofer || '')
     setTipoMadera(recepcion.tipoMadera || '')
     setObs(recepcion.observaciones || '')
+    setMontoBono(String(recepcion.montoBono ?? 0))
+    setMontoFlete(String(recepcion.montoFlete ?? 0))
+    setExtras(
+      (recepcion.extras ?? []).map((extra, index) => ({
+        localId: `${recepcion.id}-${index}`,
+        concepto: extra.concepto,
+        monto: String(extra.monto),
+      }))
+    )
     const map = new Map(recepcion.detalles.map((d) => [d.trozoId, d]))
     const init: Record<string, { ok: number; rej: number }> = {}
     trozos.forEach((t) => {
@@ -92,6 +119,16 @@ export function RecepcionForm({
   }, [recepcion, trozos])
 
   const sortedTrozos = [...trozos].sort((a, b) => parseFloat(a.medida) - parseFloat(b.medida))
+  const precioM3Jas = proveedores.find((p) => p.id === proveedorId)?.precioM3Jas ?? 0
+  const m3Aceptado = sortedTrozos.reduce((sum, t) => {
+    const c = cant[t.id] || { ok: 0, rej: 0 }
+    const factor = parseFloat(t.mts3.replace(',', '.')) || 0
+    return sum + c.ok * factor
+  }, 0)
+  const extrasClp = extras.reduce((sum, extra) => sum + (Number(extra.monto) || 0), 0)
+  const montoEstimado = Math.round(
+    m3Aceptado * precioM3Jas + (Number(montoBono) || 0) + (Number(montoFlete) || 0) + extrasClp
+  )
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -114,6 +151,23 @@ export function RecepcionForm({
       toast.error('Ingrese al menos una cantidad en algún trozo')
       return
     }
+    const bono = Number(montoBono)
+    const flete = Number(montoFlete)
+    if (!Number.isFinite(bono) || bono < 0 || !Number.isFinite(flete) || flete < 0) {
+      toast.error('Bono y flete deben ser montos en pesos, cero o mayores')
+      return
+    }
+    const extrasPayload: { concepto: string; monto: number }[] = []
+    for (const extra of extras) {
+      const concepto = extra.concepto.trim()
+      const monto = Number(extra.monto)
+      if (!concepto && (!extra.monto || monto === 0)) continue
+      if (!concepto || !Number.isFinite(monto) || monto < 0) {
+        toast.error('Cada extra necesita concepto y un monto en pesos')
+        return
+      }
+      extrasPayload.push({ concepto, monto })
+    }
     setLoading(true)
     try {
       await saveRecepcion({
@@ -126,6 +180,9 @@ export function RecepcionForm({
         chofer,
         tipoMadera,
         observaciones: obs,
+        montoBono: bono,
+        montoFlete: flete,
+        extras: extrasPayload,
         detalles,
       })
       router.push('/dashboard/recepcion')
@@ -207,6 +264,125 @@ export function RecepcionForm({
             ))}
           </select>
         </div>
+        <div className="space-y-2">
+          <Label>Rol del predio</Label>
+          <Input
+            value={predioSel?.rol ?? ''}
+            readOnly
+            tabIndex={-1}
+            className="cursor-default bg-muted/40"
+            placeholder="Se completa al elegir el predio"
+          />
+        </div>
+        <div className="space-y-2">
+          <Label>Certificación del predio</Label>
+          <Input
+            value={predioSel?.certificacion ?? ''}
+            readOnly
+            tabIndex={-1}
+            className="cursor-default bg-muted/40"
+            placeholder="Se completa al elegir el predio"
+          />
+        </div>
+      </div>
+
+      <div className="space-y-4 rounded-lg border border-border bg-card p-4">
+        <div>
+          <h2 className="text-lg font-semibold text-foreground">Valorización de la guía</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Precio pactado vigente hoy:{' '}
+            <span className="font-medium text-foreground">{formatPesosCL(precioM3Jas)} / m³ JAS</span>
+            . Bono, flete y extras son de esta recepción y pueden cambiar en la siguiente.
+          </p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label>Bono (CLP)</Label>
+            <Input
+              type="number"
+              min={0}
+              step={1}
+              value={montoBono}
+              onChange={(e) => setMontoBono(e.target.value)}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label>Flete (CLP)</Label>
+            <Input
+              type="number"
+              min={0}
+              step={1}
+              value={montoFlete}
+              onChange={(e) => setMontoFlete(e.target.value)}
+            />
+          </div>
+        </div>
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <Label>Extras</Label>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                setExtras((prev) => [
+                  ...prev,
+                  { localId: `${Date.now()}-${prev.length}`, concepto: '', monto: '' },
+                ])
+              }
+            >
+              Agregar extra
+            </Button>
+          </div>
+          {extras.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Sin extras en esta guía.</p>
+          ) : (
+            <div className="space-y-2">
+              {extras.map((extra) => (
+                <div key={extra.localId} className="flex flex-wrap items-center gap-2">
+                  <Input
+                    className="min-w-[12rem] flex-1"
+                    placeholder="Concepto"
+                    value={extra.concepto}
+                    onChange={(e) =>
+                      setExtras((prev) =>
+                        prev.map((row) =>
+                          row.localId === extra.localId ? { ...row, concepto: e.target.value } : row
+                        )
+                      )
+                    }
+                  />
+                  <Input
+                    className="w-36"
+                    type="number"
+                    min={0}
+                    step={1}
+                    placeholder="Monto"
+                    value={extra.monto}
+                    onChange={(e) =>
+                      setExtras((prev) =>
+                        prev.map((row) =>
+                          row.localId === extra.localId ? { ...row, monto: e.target.value } : row
+                        )
+                      )
+                    }
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => setExtras((prev) => prev.filter((row) => row.localId !== extra.localId))}
+                  >
+                    Quitar
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        <p className="text-sm text-foreground">
+          m³ JAS aceptados {formatNumberChile(m3Aceptado, 3)} · Estimado de esta guía{' '}
+          <span className="font-semibold">{formatPesosCL(montoEstimado)}</span>
+        </p>
       </div>
 
       <details className="rounded-lg border border-border bg-card/50 px-4 py-3">

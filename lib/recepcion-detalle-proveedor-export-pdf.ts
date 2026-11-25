@@ -8,7 +8,14 @@ import {
 } from '@/lib/recepcion-detalle-proveedor-report'
 import type { ProveedorReportOption } from '@/lib/server/recepciones-report-data'
 import type { RecepcionMensualSourceRow } from '@/lib/server/recepciones-report-data'
-import { formatDateCL, getLocalDateISO } from '@/lib/date'
+import { formatDateCL } from '@/lib/date'
+import {
+  cargarLogoEmpresa,
+  dibujarEncabezadoEmpresa,
+  dibujarPiePaginas,
+  estiloTablaEmpresa,
+  margenTablaEmpresa,
+} from '@/lib/pdf-encabezado'
 
 function round3(n: number) {
   return Math.round(n * 1000) / 1000
@@ -28,26 +35,20 @@ function buildFileName(proveedor: ProveedorReportOption, fechaDesde: string, fec
   return `${fileName}.pdf`
 }
 
-function drawReportPdf(doc: jsPDF, data: RecepcionDetalleProveedorReportData) {
+function drawReportPdf(
+  doc: jsPDF,
+  data: RecepcionDetalleProveedorReportData,
+  logo: string | null
+) {
   const margin = 14
-  let y = 16
+  let y = dibujarEncabezadoEmpresa(doc, {
+    logo,
+    titulo: 'Detalle de recepción por proveedor',
+    lineasExtra: [formatRecepcionDetalleProveedorDateRange(data.fechaDesde, data.fechaHasta)],
+    margin,
+  })
 
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(13)
-  doc.text('Detalle de recepción por proveedor', margin, y)
-
-  y += 7
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(9)
-  doc.text('MADEXPO — SIGO On-Prem', margin, y)
-
-  y += 5
-  doc.text(formatRecepcionDetalleProveedorDateRange(data.fechaDesde, data.fechaHasta), margin, y)
-
-  y += 5
-  doc.text(`Fecha emisión: ${formatDateCL(getLocalDateISO())}`, margin, y)
-
-  y += 8
+  y += 2
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(10)
   doc.text(data.proveedor.nombre, margin, y)
@@ -97,7 +98,7 @@ function drawReportPdf(doc: jsPDF, data: RecepcionDetalleProveedorReportData) {
     ],
     body,
     styles: { fontSize: 8, cellPadding: 2 },
-    headStyles: { fillColor: [55, 65, 81], textColor: 255, fontStyle: 'bold' },
+    ...estiloTablaEmpresa(),
     didParseCell(hook) {
       const row = body[hook.row.index]
       if (!row) return
@@ -106,18 +107,32 @@ function drawReportPdf(doc: jsPDF, data: RecepcionDetalleProveedorReportData) {
         hook.cell.styles.fillColor = [243, 244, 246]
       }
     },
-    margin: { left: margin, right: margin },
+    margin: margenTablaEmpresa(margin),
   })
 }
 
-export function exportRecepcionDetalleProveedorPdf(
+export function construirRecepcionDetalleProveedorPdf(
+  rows: RecepcionMensualSourceRow[],
+  proveedor: ProveedorReportOption,
+  fechaDesde: string,
+  fechaHasta: string,
+  logo: string | null
+): jsPDF {
+  const report = buildRecepcionDetalleProveedorReport(rows, proveedor, fechaDesde, fechaHasta)
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
+  drawReportPdf(doc, report, logo)
+  dibujarPiePaginas(doc)
+  return doc
+}
+
+export async function exportRecepcionDetalleProveedorPdf(
   rows: RecepcionMensualSourceRow[],
   proveedor: ProveedorReportOption,
   fechaDesde: string,
   fechaHasta: string
-): void {
-  const report = buildRecepcionDetalleProveedorReport(rows, proveedor, fechaDesde, fechaHasta)
-  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
-  drawReportPdf(doc, report)
-  doc.save(buildFileName(proveedor, fechaDesde, fechaHasta))
+): Promise<void> {
+  const logo = await cargarLogoEmpresa()
+  construirRecepcionDetalleProveedorPdf(rows, proveedor, fechaDesde, fechaHasta, logo).save(
+    buildFileName(proveedor, fechaDesde, fechaHasta)
+  )
 }

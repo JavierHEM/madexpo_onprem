@@ -9,6 +9,15 @@ function dayBounds(ymd: string) {
   }
 }
 
+/** Solo las columnas que usa m3DesdePaquete. */
+const paqueteM3Select = {
+  cantidadPiezas: true,
+  espesor: true,
+  largo: true,
+  ancho: true,
+  aserrioDetalle: { select: { producto: { select: { mts3: true } } } },
+} as const
+
 /** Ingresos a cámara y m³ estimado. */
 export async function getCamaraSecadoConsumoKPIs() {
   const todayStr = getLocalDateISO()
@@ -21,11 +30,11 @@ export async function getCamaraSecadoConsumoKPIs() {
   const [diaRows, mesRows] = await Promise.all([
     prisma.camaraSecado.findMany({
       where: { fechaIngreso: { gte: dayStart, lte: dayEnd } },
-      include: { paquete: { include: { aserrioDetalle: { include: { producto: true } } } } },
+      select: { paquete: { select: paqueteM3Select } },
     }),
     prisma.camaraSecado.findMany({
       where: { fechaIngreso: { gte: monthStart, lte: monthEnd } },
-      include: { paquete: { include: { aserrioDetalle: { include: { producto: true } } } } },
+      select: { paquete: { select: paqueteM3Select } },
     }),
   ])
 
@@ -56,14 +65,14 @@ export async function getCamaraSecadoProduccionKPIs() {
         estado: 'completado',
         fechaSalidaReal: { gte: dayStart, lte: dayEnd },
       },
-      include: { paquete: { include: { aserrioDetalle: { include: { producto: true } } } } },
+      select: { paquete: { select: paqueteM3Select } },
     }),
     prisma.camaraSecado.findMany({
       where: {
         estado: 'completado',
         fechaSalidaReal: { gte: monthStart, lte: monthEnd },
       },
-      include: { paquete: { include: { aserrioDetalle: { include: { producto: true } } } } },
+      select: { paquete: { select: paqueteM3Select } },
     }),
   ])
 

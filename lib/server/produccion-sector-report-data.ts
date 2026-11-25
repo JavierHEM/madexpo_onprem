@@ -143,24 +143,77 @@ function mapCamaraRows(
   })
 }
 
+/** Columnas que consume mapRemanufacturaProduccionRows (antes: include completo). */
+const remanufacturaSectorSelect = {
+  id: true,
+  correlativo: true,
+  fecha: true,
+  turno: true,
+  total: true,
+  mts3: true,
+  maquinaId: true,
+  maquina: { select: { nombre: true } },
+  detalles: {
+    select: {
+      id: true,
+      cantidad: true,
+      mts3: true,
+      productoId: true,
+      numeroPaquetes: true,
+      producto: { select: { nombre: true, piezasPorPaquete: true } },
+    },
+  },
+  paquetes: {
+    select: {
+      id: true,
+      remanufacturaDetalleId: true,
+      codigoQr: true,
+      etiqueta: true,
+      cantidadPiezas: true,
+      fecha: true,
+      hora: true,
+    },
+  },
+} as const
+
 export async function getProduccionSectorForReport(): Promise<ProduccionSectorReportRow[]> {
   const [aserrio, reaserrioRaw, camaraRaw, rem1Raw, rem2Raw] = await Promise.all([
     getAserrioProduccionForReport(),
     prisma.reaserrio.findMany({
       where: { detalles: { some: {} } },
       orderBy: { fecha: 'desc' },
-      include: {
-        maquina: true,
-        detalles: { include: { producto: true } },
-        paquetes: true,
+      select: {
+        fecha: true,
+        mts3: true,
+        maquina: { select: { nombre: true } },
+        detalles: {
+          select: {
+            cantidad: true,
+            mts3: true,
+            producto: { select: { nombre: true, medida: true } },
+          },
+          orderBy: { id: 'asc' },
+        },
+        paquetes: { select: { codigoQr: true, etiqueta: true, estado: true }, orderBy: { id: 'asc' } },
       },
     }),
     prisma.camaraSecado.findMany({
       orderBy: { fechaIngreso: 'desc' },
-      include: {
+      select: {
+        fechaIngreso: true,
+        diasProgramados: true,
+        estado: true,
         paquete: {
-          include: {
-            aserrioDetalle: { include: { producto: true } },
+          select: {
+            codigoQr: true,
+            etiqueta: true,
+            cantidadPiezas: true,
+            espesor: true,
+            largo: true,
+            ancho: true,
+            aserrioDetalle: {
+              select: { producto: { select: { nombre: true, medida: true, mts3: true } } },
+            },
           },
         },
       },
@@ -168,20 +221,12 @@ export async function getProduccionSectorForReport(): Promise<ProduccionSectorRe
     prisma.remanufactura.findMany({
       where: whereRemanufacturaProduccionSector(1),
       orderBy: { fecha: 'desc' },
-      include: {
-        maquina: true,
-        detalles: { include: { producto: true } },
-        paquetes: true,
-      },
+      select: remanufacturaSectorSelect,
     }),
     prisma.remanufactura.findMany({
       where: whereRemanufacturaProduccionSector(2),
       orderBy: { fecha: 'desc' },
-      include: {
-        maquina: true,
-        detalles: { include: { producto: true } },
-        paquetes: true,
-      },
+      select: remanufacturaSectorSelect,
     }),
   ])
 

@@ -1,7 +1,6 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import * as XLSX from 'xlsx'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -64,7 +63,7 @@ export function CamaraConsumoView({
     [registros, fechaDesde, fechaHasta]
   )
 
-  function exportExcel() {
+  async function exportExcel() {
     if (filtered.length === 0) {
       toast('No hay datos para exportar')
       return
@@ -78,6 +77,13 @@ export function CamaraConsumoView({
       Estado: r.estado ?? '—',
       'M³ est.': parseFloat(r.mts3),
     }))
+    let XLSX: typeof import('xlsx')
+    try {
+      XLSX = await import('xlsx')
+    } catch {
+      toast.error('No se pudo cargar el exportador de Excel')
+      return
+    }
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Ingresos cámara')
     XLSX.writeFile(wb, `camara_secado_ingresos_${getLocalDateISO()}.xlsx`)
