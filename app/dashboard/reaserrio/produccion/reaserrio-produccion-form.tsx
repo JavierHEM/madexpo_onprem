@@ -1,10 +1,6 @@
 'use client'
 
-import {
-  filterMaquinasByModulo,
-  maquinaSectorEmptyHint,
-  maquinaSectorForModulo,
-} from '@/lib/maquina-sectores'
+import { filterMaquinasByModulo, maquinaSectorEmptyHint, maquinaSectorForModulo } from '@/lib/maquina-sectores'
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
@@ -14,7 +10,7 @@ import { ProductoSearchSelect } from '@/components/productos/producto-search-sel
 import { saveReaserrioProduccion } from '@/lib/actions/reaserrio'
 import type { ProductoSelectOption } from '@/lib/producto-select-types'
 import { getLocalDateISO } from '@/lib/date'
-import { formatNumberChile } from '@/lib/format'
+import { fmtM3 } from '@/lib/formato'
 import { Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
@@ -54,10 +50,7 @@ export function ReaserrioProduccionForm({
     [machines, registro?.maquinaId]
   )
 
-  const m3 =
-    selectedProduct && cantidad > 0
-      ? cantidad * parseFloat(selectedProduct.mts3.replace(',', '.'))
-      : 0
+  const m3 = selectedProduct && cantidad > 0 ? cantidad * parseFloat(selectedProduct.mts3.replace(',', '.')) : 0
   const ppp = selectedProduct?.piezasPorPaquete ?? null
   const invalidoMayor = ppp != null && cantidad > ppp
 
@@ -112,10 +105,7 @@ export function ReaserrioProduccionForm({
   const isModal = variant === 'modal'
 
   return (
-    <form
-      onSubmit={onSubmit}
-      className={cn(isModal ? 'space-y-4' : 'mx-auto max-w-xl space-y-4')}
-    >
+    <form onSubmit={onSubmit} className={cn(isModal ? 'space-y-4' : 'mx-auto max-w-xl space-y-4')}>
       <div>
         <Label>Fecha</Label>
         <Input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} required />
@@ -171,7 +161,7 @@ export function ReaserrioProduccionForm({
           <div className="flex flex-col gap-2">
             <Label>m³</Label>
             <div className="flex h-10 items-center rounded-md border border-input bg-muted/30 px-3 text-sm">
-              {cantidad > 0 && selectedProduct ? formatNumberChile(m3, 4) : '—'}
+              {cantidad > 0 && selectedProduct ? fmtM3(m3) : '—'}
             </div>
           </div>
         </div>
@@ -179,14 +169,12 @@ export function ReaserrioProduccionForm({
       {ppp != null && (
         <p className="text-sm text-muted-foreground">
           Piezas por paquete estándar: <strong>{ppp}</strong>
-          {invalidoMayor && (
-            <span className="block text-destructive">La cantidad no puede superar {ppp}.</span>
-          )}
+          {invalidoMayor && <span className="block text-destructive">La cantidad no puede superar {ppp}.</span>}
         </p>
       )}
       {!isModal && (
         <p className="text-sm">
-          Volumen salida: <strong>{formatNumberChile(m3, 4)}</strong> m³
+          Volumen salida: <strong>{fmtM3(m3)}</strong> m³
         </p>
       )}
       <div className={cn('flex gap-3', isModal && 'justify-end pt-2')}>

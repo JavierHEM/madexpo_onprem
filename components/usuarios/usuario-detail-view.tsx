@@ -1,8 +1,5 @@
-import Link from 'next/link'
-import { Button } from '@/components/ui/button'
 import { PERMISSION_GROUPS } from '@/lib/permissions'
 import { ROL_USUARIO_LABELS } from '@/lib/server/usuario-form-roles'
-import { Pencil } from 'lucide-react'
 
 export type UsuarioDetail = {
   id: string
@@ -42,40 +39,27 @@ export function UsuarioDetailView({ usuario }: { usuario: UsuarioDetail }) {
   })).filter((g) => g.items.length > 0)
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">{usuario.nombre}</h1>
-          <p className="mt-1 font-mono text-sm text-muted-foreground">{usuario.rut ?? '—'}</p>
-        </div>
-        <Button asChild className="gap-2">
-          <Link href={`/dashboard/usuarios/${usuario.id}/editar`}>
-            <Pencil className="h-4 w-4" />
-            Editar
-          </Link>
-        </Button>
-      </div>
-
+    <div className="max-w-3xl space-y-6">
       <div className="grid gap-4 rounded-xl border bg-card p-6 shadow-sm sm:grid-cols-2">
         <div>
-          <p className="text-xs font-semibold uppercase text-muted-foreground">Rol</p>
+          <p className="text-xs font-medium text-muted-foreground">Rol</p>
           <p className="mt-1 font-medium">{rolDisplay(usuario.rolNombre)}</p>
         </div>
         <div>
-          <p className="text-xs font-semibold uppercase text-muted-foreground">Estado</p>
+          <p className="text-xs font-medium text-muted-foreground">Estado</p>
           <p className="mt-1 font-medium">{usuario.activo ? 'Activo' : 'Inactivo'}</p>
         </div>
       </div>
 
       <div className="rounded-xl border bg-card p-6 shadow-sm">
-        <h2 className="text-sm font-semibold">Permisos de vista</h2>
+        <h2 className="text-lg font-semibold">Permisos de vista</h2>
         {resumen ? (
           <p className="mt-2 text-sm text-muted-foreground">{resumen}</p>
         ) : (
           <div className="mt-4 space-y-4">
             {permisosPorGrupo.map((g) => (
               <div key={g.title}>
-                <p className="text-xs font-semibold uppercase text-muted-foreground">{g.title}</p>
+                <p className="text-xs font-medium text-muted-foreground">{g.title}</p>
                 <ul className="mt-1 list-inside list-disc text-sm">
                   {g.items.map((it) => (
                     <li key={it.id}>{permisoLabel(it.id)}</li>

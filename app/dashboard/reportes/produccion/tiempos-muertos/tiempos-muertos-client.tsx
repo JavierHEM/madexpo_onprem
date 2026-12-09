@@ -1,10 +1,7 @@
 'use client'
 
-import Link from 'next/link'
 import { useMemo, useState } from 'react'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import {
   Table,
   TableBody,
@@ -21,9 +18,16 @@ import {
 } from '@/lib/tiempos-muertos-report'
 import type { TiempoMuertoReportRow } from '@/lib/server/aserrio-report-data'
 import { getLocalDateISO } from '@/lib/date'
-import { formatNumberChile } from '@/lib/format'
-import { ArrowLeft, Download, FileText } from 'lucide-react'
 import { toast } from 'sonner'
+import {
+  ExportButtons,
+  FilterBar,
+  FilterField,
+  PageHeader,
+  TableEmptyRow,
+  TableShell,
+} from '@/components/app'
+import { fmtEntero, fmtM3, fmtNumero } from '@/lib/formato'
 
 function getDefaultMonthRange() {
   const now = new Date()
@@ -78,59 +82,34 @@ export function TiemposMuertosReportClient({ rows }: { rows: TiempoMuertoReportR
 
   return (
     <div className="space-y-6">
-      <header className="space-y-3">
-        <Button variant="ghost" size="sm" className="-ml-2 w-fit" asChild>
-          <Link href="/dashboard/reportes">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Volver a reportes
-          </Link>
-        </Button>
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">
-            Tiempos muertos — Aserradero
-          </h1>
-          <p className="mt-1 text-muted-foreground">
-            Paradas de equipos del sector aserradero: duración, m³ perdidos y motivo. Incluye resumen
-            por máquina.
-          </p>
-        </div>
-      </header>
+      <PageHeader
+        title="Tiempos muertos — Aserradero"
+        description="Paradas de equipos del sector aserradero: duración, m³ perdidos y motivo. Incluye resumen por máquina."
+        back={{ href: '/dashboard/reportes', label: 'Volver a reportes' }}
+        actions={<ExportButtons onExcel={exportExcel} onPdf={exportPdf} disabled={report.filas.length === 0} />}
+      />
 
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="fecha-desde">Fecha inicial</Label>
-            <Input
-              id="fecha-desde"
-              type="date"
-              value={fechaDesde}
-              onChange={(e) => setFechaDesde(e.target.value)}
-              className="w-40"
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="fecha-hasta">Fecha final</Label>
-            <Input
-              id="fecha-hasta"
-              type="date"
-              value={fechaHasta}
-              onChange={(e) => setFechaHasta(e.target.value)}
-              className="w-40"
-              min={fechaDesde || undefined}
-            />
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" onClick={exportExcel}>
-            <Download className="mr-2 h-4 w-4" />
-            Exportar Excel
-          </Button>
-          <Button type="button" onClick={exportPdf}>
-            <FileText className="mr-2 h-4 w-4" />
-            Exportar PDF
-          </Button>
-        </div>
-      </div>
+      <FilterBar>
+        <FilterField label="Fecha inicial" htmlFor="fecha-desde">
+          <Input
+            id="fecha-desde"
+            type="date"
+            value={fechaDesde}
+            onChange={(e) => setFechaDesde(e.target.value)}
+            className="w-40"
+          />
+        </FilterField>
+        <FilterField label="Fecha final" htmlFor="fecha-hasta">
+          <Input
+            id="fecha-hasta"
+            type="date"
+            value={fechaHasta}
+            onChange={(e) => setFechaHasta(e.target.value)}
+            className="w-40"
+            min={fechaDesde || undefined}
+          />
+        </FilterField>
+      </FilterBar>
 
       <section className="rounded-lg border bg-card p-4">
         <p className="text-sm font-medium text-foreground">
@@ -142,7 +121,7 @@ export function TiemposMuertosReportClient({ rows }: { rows: TiempoMuertoReportR
       </section>
 
       {report.resumenMaquinas.length > 0 ? (
-        <div className="overflow-hidden rounded-lg border bg-card">
+        <TableShell>
           <div className="border-b px-4 py-3">
             <h2 className="text-sm font-semibold">Resumen por máquina</h2>
           </div>
@@ -159,21 +138,21 @@ export function TiemposMuertosReportClient({ rows }: { rows: TiempoMuertoReportR
               {report.resumenMaquinas.map((r) => (
                 <TableRow key={r.maquina}>
                   <TableCell className="font-medium">{r.maquina}</TableCell>
-                  <TableCell className="text-right tabular-nums">{r.paradas}</TableCell>
+                  <TableCell className="text-right tabular-nums">{fmtEntero(r.paradas)}</TableCell>
                   <TableCell className="text-right tabular-nums">
-                    {formatNumberChile(r.duracionHoras, 2)}
+                    {fmtNumero(r.duracionHoras, 2)}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">
-                    {formatNumberChile(r.m3Perdidos, 3)}
+                    {fmtM3(r.m3Perdidos)}
                   </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
-        </div>
+        </TableShell>
       ) : null}
 
-      <div className="overflow-x-auto rounded-lg border bg-card">
+      <TableShell>
         <div className="border-b px-4 py-3">
           <h2 className="text-sm font-semibold">Detalle de paradas</h2>
         </div>
@@ -191,11 +170,7 @@ export function TiemposMuertosReportClient({ rows }: { rows: TiempoMuertoReportR
           </TableHeader>
           <TableBody>
             {report.filas.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={7} className="py-10 text-center text-muted-foreground">
-                  No hay tiempos muertos para el período seleccionado.
-                </TableCell>
-              </TableRow>
+              <TableEmptyRow colSpan={7}>Sin registros en el período seleccionado.</TableEmptyRow>
             ) : (
               <>
                 {report.filas.map((f, i) => (
@@ -207,35 +182,35 @@ export function TiemposMuertosReportClient({ rows }: { rows: TiempoMuertoReportR
                       {f.fechaFin === '—' ? '—' : formatTiempoMuertoInicio(String(f.fechaFin))}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
-                      {formatNumberChile(f.duracionHoras, 2)}
+                      {fmtNumero(f.duracionHoras, 2)}
                     </TableCell>
                     <TableCell>{f.maquina}</TableCell>
                     <TableCell className="text-right tabular-nums">
-                      {formatNumberChile(f.m2PorHora, 2)}
+                      {fmtNumero(f.m2PorHora, 2)}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
-                      {formatNumberChile(f.m3Perdidos, 3)}
+                      {fmtM3(f.m3Perdidos)}
                     </TableCell>
                     <TableCell className="max-w-[160px] truncate">{f.motivo}</TableCell>
                   </TableRow>
                 ))}
-                <TableRow className="border-t-2 bg-muted/30 font-semibold">
+                <TableRow className="border-t-2 border-border bg-muted/30 font-semibold">
                   <TableCell colSpan={2}>Totales</TableCell>
                   <TableCell className="text-right tabular-nums">
-                    {formatNumberChile(report.totales.duracionHoras, 2)}
+                    {fmtNumero(report.totales.duracionHoras, 2)}
                   </TableCell>
                   <TableCell />
                   <TableCell />
                   <TableCell className="text-right tabular-nums">
-                    {formatNumberChile(report.totales.m3Perdidos, 3)}
+                    {fmtM3(report.totales.m3Perdidos)}
                   </TableCell>
-                  <TableCell>{report.totales.paradas} paradas</TableCell>
+                  <TableCell>{fmtEntero(report.totales.paradas)} paradas</TableCell>
                 </TableRow>
               </>
             )}
           </TableBody>
         </Table>
-      </div>
+      </TableShell>
     </div>
   )
 }

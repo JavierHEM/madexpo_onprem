@@ -1,7 +1,6 @@
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { Button } from '@/components/ui/button'
-import { formatDateCL } from '@/lib/date'
+import { PageHeader } from '@/components/app'
+import { fmtFecha } from '@/lib/formato'
 import { mapInventarioTomaDetalle } from '@/lib/inventario-tomas-map'
 import { getInventarioTomaById } from '@/lib/server/inventario-tomas-list'
 import { InventarioTomaDetalleClient } from '../inventario-toma-detalle-client'
@@ -25,30 +24,11 @@ export default async function InventarioTomaDetallePage({ params }: { params: Pr
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-            <Link href="/dashboard/inventario" className="hover:text-foreground">
-              Inventario
-            </Link>
-            <span>/</span>
-            <Link href="/dashboard/inventario/stock-paquetes" className="hover:text-foreground">
-              Ver inventarios
-            </Link>
-            <span>/</span>
-            <span className="font-medium text-foreground">#{toma.id}</span>
-          </div>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight">
-            Inventario {formatDateCL(toma.fechaInventario)}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {toma.sectorNombre} · {toma.subsectorNombre} · {toma.responsableNombre}
-          </p>
-        </div>
-        <Button variant="outline" asChild>
-          <Link href="/dashboard/inventario/stock-paquetes">Volver al listado</Link>
-        </Button>
-      </div>
+      <PageHeader
+        title={`Inventario ${fmtFecha(toma.fechaInventario)}`}
+        description={`#${toma.id} · ${toma.sectorNombre} · ${toma.subsectorNombre} · ${toma.responsableNombre}`}
+        back={{ href: '/dashboard/inventario/stock-paquetes', label: 'Volver al listado' }}
+      />
 
       <InventarioTomaDetalleClient toma={toma} editHref={`${basePath}/editar`} />
     </div>

@@ -4,6 +4,7 @@ import { getReaserrioProduccionKPIs } from '@/lib/server/reaserrio-kpis'
 import { ReaserrioProduccionKPICard } from '@/components/reaserrio/reaserrio-produccion-kpi-card'
 import { ReaserrioProduccionView } from './reaserrio-produccion-view'
 import type { ReaserrioProduccionRow } from './reaserrio-produccion-view'
+import { PageHeader } from '@/components/app'
 
 export default async function ReaserrioProduccionPage() {
   const [kpis, produccionesRaw, machines] = await Promise.all([
@@ -55,8 +56,8 @@ export default async function ReaserrioProduccionPage() {
       const detId = primerDetalle ? String(primerDetalle.id) : null
       const paquete =
         detId && r.paquetes?.length
-          ? r.paquetes.find((p) => String(p.reaserrioDetalleId) === detId) ?? r.paquetes[0]
-          : r.paquetes?.[0] ?? null
+          ? (r.paquetes.find((p) => String(p.reaserrioDetalleId) === detId) ?? r.paquetes[0])
+          : (r.paquetes?.[0] ?? null)
 
       return {
         id: String(r.id),
@@ -94,21 +95,23 @@ export default async function ReaserrioProduccionPage() {
   )
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">RE-ASERRIO — PRODUCCIÓN</h1>
-        <p className="mt-1 max-w-3xl text-muted-foreground">
-          Registro de salida de productos en re-aserrío. Si aplica piezas por paquete, se genera código de paquete con
-          prefijo RE-.
-        </p>
-        <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-          El ingreso puede asociar paquetes que circularon por otros sectores; al generar un nuevo QR de producción, el
-          código que reemplaza (en cualquier módulo) debe quedar inhabilitado para evitar duplicidad de lectura.
-        </p>
-        <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-          <strong className="text-foreground">Impregnación / Autoclave:</strong> la salida de producto impregnado puede
-          registrarse aquí; en Remanufacturas sector 2 no se usa la Autoclave.
-        </p>
-      </header>
+      <PageHeader
+        title="Re-aserrío: producción"
+        description={
+          <>
+            Registro de salida de productos en re-aserrío. Si aplica piezas por paquete, se genera código de paquete con
+            prefijo RE-.
+            <span className="mt-2 block text-sm">
+              El ingreso puede asociar paquetes que circularon por otros sectores; al generar un nuevo QR de producción,
+              el código que reemplaza (en cualquier módulo) debe quedar inhabilitado para evitar duplicidad de lectura.
+            </span>
+            <span className="mt-2 block text-sm">
+              <strong className="text-foreground">Impregnación / Autoclave:</strong> la salida de producto impregnado
+              puede registrarse aquí; en Remanufacturas sector 2 no se usa la Autoclave.
+            </span>
+          </>
+        }
+      />
 
       <ReaserrioProduccionKPICard
         cantidadDia={kpis.cantidadDia}

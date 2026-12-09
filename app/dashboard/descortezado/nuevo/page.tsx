@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/app'
 import { prisma } from '@/lib/prisma'
 import { toPlain } from '@/lib/json'
 import { filterMaquinasByModulo } from '@/lib/maquina-sectores'
@@ -10,12 +11,14 @@ export default async function NuevoDescortezadoPage() {
   ])
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">Nuevo Registro de Descortezado</h1>
-        <p className="mt-1 text-muted-foreground">
-          Complete el formulario para registrar la producción de descortezado.
-        </p>
-      </header>
+      <PageHeader
+        title="Nuevo registro de descortezado"
+        description="Complete el formulario para registrar la producción de descortezado."
+        back={{
+          href: '/dashboard/descortezado',
+          label: 'Volver a descortezado',
+        }}
+      />
       <DescortezadoForm
         machines={filterMaquinasByModulo(
           toPlain(machines).map(

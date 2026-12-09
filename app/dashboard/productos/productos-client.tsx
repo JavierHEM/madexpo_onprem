@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { RowActions, TableEmptyRow } from '@/components/app'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -10,8 +11,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useDeleteRecord } from '@/hooks/use-delete-record'
 import { deleteProducto, upsertProducto } from '@/lib/actions/maestros'
-import { formatNumberChile } from '@/lib/format'
-import { ChevronLeft, ChevronRight, Edit, Package, Plus, Search, Trash2 } from 'lucide-react'
+import { fmtEntero, fmtNumero } from '@/lib/formato'
+import { ChevronLeft, ChevronRight, Package, Plus, Search } from 'lucide-react'
 import { ListPageTitle, MasterListCard, masterTableHeaderProps } from '@/components/dashboard/list-page'
 
 type Opt = { id: string; nombre: string }
@@ -114,8 +115,9 @@ export function ProductosClient({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <form onSubmit={onSearch} className="flex w-full flex-col gap-2 sm:max-w-xl sm:flex-row sm:items-center">
           <div className="relative flex-1">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden />
             <Input
+              aria-label="Buscar productos"
               placeholder="Nombre, medida o código Softland..."
               className="pl-8"
               value={searchInput}
@@ -149,123 +151,99 @@ export function ProductosClient({
             setPpp('')
             setOpen(true)
           }}
-          className="w-full bg-primary text-primary-foreground sm:w-auto"
+          className="w-full sm:w-auto"
         >
           <Plus className="mr-2 h-4 w-4" /> Nuevo producto
         </Button>
       </div>
 
       <MasterListCard title="Listado de productos" icon={Package}>
-        <div className="overflow-x-auto pb-4">
-          <div className="flex flex-col gap-3 border-b px-6 pb-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-            <span>
-              {total === 0
-                ? 'Sin resultados'
-                : `Mostrando ${from}–${to} de ${total.toLocaleString('es-CL')}`}
-              {q ? (
-                <span className="ml-1">
-                  · filtro «<span className="font-medium text-foreground">{q}</span>»
-                </span>
-              ) : null}
-            </span>
-            {total > pageSize ? (
-              <div className="flex items-center gap-2">
-                {page > 1 ? (
-                  <Button variant="outline" size="sm" asChild>
-                    <Link href={productosListUrl(page - 1, q)} prefetch={false}>
-                      <ChevronLeft className="mr-1 h-4 w-4" /> Anterior
-                    </Link>
-                  </Button>
-                ) : (
-                  <Button variant="outline" size="sm" disabled>
-                    <ChevronLeft className="mr-1 h-4 w-4" /> Anterior
-                  </Button>
-                )}
-                <span className="tabular-nums">
-                  Página {page} / {totalPages}
-                </span>
-                {page < totalPages ? (
-                  <Button variant="outline" size="sm" asChild>
-                    <Link href={productosListUrl(page + 1, q)} prefetch={false}>
-                      Siguiente <ChevronRight className="ml-1 h-4 w-4" />
-                    </Link>
-                  </Button>
-                ) : (
-                  <Button variant="outline" size="sm" disabled>
-                    Siguiente <ChevronRight className="ml-1 h-4 w-4" />
-                  </Button>
-                )}
-              </div>
+        <div className="flex flex-col gap-3 border-b px-6 pb-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+          <span>
+            {total === 0 ? 'Sin resultados.' : `Mostrando ${fmtEntero(from)}–${fmtEntero(to)} de ${fmtEntero(total)}`}
+            {q ? (
+              <span className="ml-1">
+                · filtro «<span className="font-medium text-foreground">{q}</span>»
+              </span>
             ) : null}
-          </div>
-          <Table>
-            <TableHeader {...masterTableHeaderProps()}>
-              <TableRow>
-                <TableHead>Nombre</TableHead>
-                <TableHead>Medida</TableHead>
-                <TableHead>m³</TableHead>
-                <TableHead>Pzas/paq.</TableHead>
-                <TableHead className="text-right">Acciones</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((r) => (
-                <TableRow key={r.id} className="hover:bg-accent/50">
-                  <TableCell className="font-medium">{r.nombre}</TableCell>
-                  <TableCell>{r.medida}</TableCell>
-                  <TableCell>{formatNumberChile(r.mts3)}</TableCell>
-                  <TableCell>{r.piezasPorPaquete ?? '—'}</TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex justify-end gap-1">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 w-8 p-0 text-blue-600 hover:text-blue-800"
-                        onClick={() => {
-                          setEditing(r)
-                          setNombre(r.nombre)
-                          setMedida(r.medida)
-                          setMts3(r.mts3.replace('.', ','))
-                          setCodSoftland(r.codSoftland || '')
-                          setCatId(r.categoriaId || '')
-                          setSubId(r.subcategoriaId || '')
-                          setCcId(r.centroCostoId || '')
-                          setPpp(r.piezasPorPaquete != null ? String(r.piezasPorPaquete) : '')
-                          setOpen(true)
-                        }}
-                      >
-                        <Edit className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 w-8 p-0 text-red-600 hover:text-red-800"
-                        onClick={() =>
-                          void deleteRecord({
-                            title: 'Eliminar producto',
-                            description: `Se eliminará "${r.nombre}". Si tiene movimientos de producción o inventario, no podrá eliminarse.`,
-                            action: () => deleteProducto(r.id),
-                          })
-                        }
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-              {rows.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={5} className="py-10 text-center text-muted-foreground">
-                    {q ? 'No hay productos que coincidan con la búsqueda.' : 'No hay productos registrados.'}
-                  </TableCell>
-                </TableRow>
+          </span>
+          {total > pageSize ? (
+            <div className="flex items-center gap-2">
+              {page > 1 ? (
+                <Button variant="outline" size="sm" asChild>
+                  <Link href={productosListUrl(page - 1, q)} prefetch={false}>
+                    <ChevronLeft className="mr-1 h-4 w-4" /> Anterior
+                  </Link>
+                </Button>
+              ) : (
+                <Button variant="outline" size="sm" disabled>
+                  <ChevronLeft className="mr-1 h-4 w-4" /> Anterior
+                </Button>
               )}
-            </TableBody>
-          </Table>
+              <span className="tabular-nums">
+                Página {page} / {totalPages}
+              </span>
+              {page < totalPages ? (
+                <Button variant="outline" size="sm" asChild>
+                  <Link href={productosListUrl(page + 1, q)} prefetch={false}>
+                    Siguiente <ChevronRight className="ml-1 h-4 w-4" />
+                  </Link>
+                </Button>
+              ) : (
+                <Button variant="outline" size="sm" disabled>
+                  Siguiente <ChevronRight className="ml-1 h-4 w-4" />
+                </Button>
+              )}
+            </div>
+          ) : null}
         </div>
+        <Table>
+          <TableHeader {...masterTableHeaderProps()}>
+            <TableRow>
+              <TableHead>Nombre</TableHead>
+              <TableHead>Medida</TableHead>
+              <TableHead>m³</TableHead>
+              <TableHead>Pzas/paq.</TableHead>
+              <TableHead className="text-right">Acciones</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((r) => (
+              <TableRow key={r.id} className="hover:bg-accent/50">
+                <TableCell className="font-medium">{r.nombre}</TableCell>
+                <TableCell>{r.medida}</TableCell>
+                <TableCell>{fmtNumero(r.mts3, 5)}</TableCell>
+                <TableCell>{r.piezasPorPaquete ?? '—'}</TableCell>
+                <TableCell className="text-right">
+                  <RowActions
+                    onEdit={() => {
+                      setEditing(r)
+                      setNombre(r.nombre)
+                      setMedida(r.medida)
+                      setMts3(r.mts3.replace('.', ','))
+                      setCodSoftland(r.codSoftland || '')
+                      setCatId(r.categoriaId || '')
+                      setSubId(r.subcategoriaId || '')
+                      setCcId(r.centroCostoId || '')
+                      setPpp(r.piezasPorPaquete != null ? String(r.piezasPorPaquete) : '')
+                      setOpen(true)
+                    }}
+                    onDelete={() =>
+                      void deleteRecord({
+                        title: 'Eliminar producto',
+                        description: `Se eliminará "${r.nombre}". Si tiene movimientos de producción o inventario, no podrá eliminarse.`,
+                        action: () => deleteProducto(r.id),
+                      })
+                    }
+                  />
+                </TableCell>
+              </TableRow>
+            ))}
+            {rows.length === 0 && (
+              <TableEmptyRow colSpan={5}>{q ? 'Sin resultados para la búsqueda.' : 'Sin registros.'}</TableEmptyRow>
+            )}
+          </TableBody>
+        </Table>
       </MasterListCard>
 
       <Dialog open={open} onOpenChange={setOpen}>
@@ -340,9 +318,15 @@ export function ProductosClient({
             </div>
             <div>
               <Label>Piezas por paquete</Label>
-              <Input value={ppp} onChange={(e) => setPpp(e.target.value)} type="number" min={0} placeholder="Opcional" />
+              <Input
+                value={ppp}
+                onChange={(e) => setPpp(e.target.value)}
+                type="number"
+                min={0}
+                placeholder="Opcional"
+              />
             </div>
-            <Button type="submit" disabled={pending} className="bg-primary">
+            <Button type="submit" disabled={pending}>
               Guardar
             </Button>
           </form>

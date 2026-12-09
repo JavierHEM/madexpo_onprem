@@ -12,12 +12,9 @@ import {
 } from '@/lib/remanufactura-sectors'
 import { RemanufacturaProduccionKPICard } from '@/components/remanufactura/remanufactura-produccion-kpi-card'
 import { RemanufacturaSectorProduccionView } from '@/app/dashboard/remanufacturas/_components/remanufactura-sector-produccion-view'
+import { PageHeader } from '@/components/app'
 
-export default async function RemanufacturaSectorProduccionPage({
-  params,
-}: {
-  params: { sector: string }
-}) {
+export default async function RemanufacturaSectorProduccionPage({ params }: { params: { sector: string } }) {
   const sn = Number(params.sector)
   if (sn !== 1 && sn !== 2) notFound()
   const sector = sn as 1 | 2
@@ -38,14 +35,12 @@ export default async function RemanufacturaSectorProduccionPage({
   ])
 
   const machineOpts = filterMaquinasForRemanufactura(
-    toPlain(machinesRaw).map(
-      (m: { id: string; nombre: string; sector?: string | null; codigo?: string | null }) => ({
-        id: String(m.id),
-        nombre: m.nombre,
-        sector: m.sector ?? null,
-        codigo: m.codigo ?? null,
-      })
-    ),
+    toPlain(machinesRaw).map((m: { id: string; nombre: string; sector?: string | null; codigo?: string | null }) => ({
+      id: String(m.id),
+      nombre: m.nombre,
+      sector: m.sector ?? null,
+      codigo: m.codigo ?? null,
+    })),
     sector
   )
 
@@ -60,22 +55,24 @@ export default async function RemanufacturaSectorProduccionPage({
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">
-          REMANUFACTURAS — {title.toUpperCase()}
-        </h1>
-        <p className="mt-1 max-w-3xl text-muted-foreground">{desc}</p>
-        <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-          Los paquetes RM- pueden seguir a otros QR previos (aserradero, RE-, etc.). Si se emite un nuevo código de
-          producción para el mismo paquete físico, el QR anterior debe quedar inhabilitado en sistema, sin importar el
-          sector que lo hubiera generado.
+      <PageHeader
+        title={`Remanufacturas — ${title}`}
+        description={
+          <>
+            {desc}
+            <span className="mt-2 block text-sm">
+              Los paquetes RM- pueden seguir a otros QR previos (aserradero, RE-, etc.). Si se emite un nuevo código de
+              producción para el mismo paquete físico, el QR anterior debe quedar inhabilitado en sistema, sin importar
+              el sector que lo hubiera generado.
+            </span>
+          </>
+        }
+      />
+      {machineHint && (
+        <p className="max-w-3xl rounded-md border border-border bg-muted/50 px-3 py-2 text-sm text-foreground">
+          {machineHint}
         </p>
-        {machineHint && (
-          <p className="mt-2 max-w-3xl rounded-md border border-border bg-muted/50 px-3 py-2 text-sm text-foreground">
-            {machineHint}
-          </p>
-        )}
-      </header>
+      )}
 
       <RemanufacturaProduccionKPICard
         paquetesDia={kpis.paquetesDia}

@@ -1,10 +1,6 @@
 'use client'
 
-import {
-  filterMaquinasByModulo,
-  maquinaSectorEmptyHint,
-  maquinaSectorForModulo,
-} from '@/lib/maquina-sectores'
+import { filterMaquinasByModulo, maquinaSectorEmptyHint, maquinaSectorForModulo } from '@/lib/maquina-sectores'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
@@ -12,17 +8,10 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { lookupPaqueteAserrioByCodigo, saveReaserrioConsumo } from '@/lib/actions/reaserrio'
 import { getLocalDateISO } from '@/lib/date'
-import { formatNumberChile } from '@/lib/format'
+import { fmtEntero, fmtM3 } from '@/lib/formato'
 import { Loader2, Plus, QrCode, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import dynamic from 'next/dynamic'
 
 const PaqueteQrScanner = dynamic(
@@ -30,7 +19,12 @@ const PaqueteQrScanner = dynamic(
   { ssr: false }
 )
 
-type M = { id: string; nombre: string; sector: string | null; codigo: string | null }
+type M = {
+  id: string
+  nombre: string
+  sector: string | null
+  codigo: string | null
+}
 
 type Linea = {
   id: string
@@ -243,8 +237,8 @@ export function ReaserrioConsumoForm({
                       <span className="text-foreground">{l.etiqueta}</span>
                     </TableCell>
                     <TableCell>{l.productoNombre ?? '—'}</TableCell>
-                    <TableCell className="text-right">{l.cantidadPiezas}</TableCell>
-                    <TableCell className="text-right">{formatNumberChile(parseFloat(l.mts3), 4)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{fmtEntero(l.cantidadPiezas)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{fmtM3(parseFloat(l.mts3))}</TableCell>
                     <TableCell>
                       <Button
                         type="button"
@@ -261,7 +255,7 @@ export function ReaserrioConsumoForm({
               </TableBody>
             </Table>
             <div className="border-t border-border px-4 py-2 text-right text-sm text-muted-foreground">
-              Total estimado: <strong className="text-foreground">{formatNumberChile(sumM3, 4)}</strong> m³
+              Total estimado: <strong className="text-foreground">{fmtM3(sumM3)}</strong> m³
             </div>
           </div>
         )}

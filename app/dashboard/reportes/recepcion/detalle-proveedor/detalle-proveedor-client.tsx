@@ -1,10 +1,7 @@
 'use client'
 
-import Link from 'next/link'
 import { useMemo, useState } from 'react'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import {
   Select,
   SelectContent,
@@ -29,10 +26,17 @@ import type {
   ProveedorReportOption,
   RecepcionMensualSourceRow,
 } from '@/lib/server/recepciones-report-data'
-import { formatDateCL, getLocalDateISO } from '@/lib/date'
-import { formatNumberChile } from '@/lib/format'
-import { ArrowLeft, Download, FileText } from 'lucide-react'
+import { getLocalDateISO } from '@/lib/date'
 import { toast } from 'sonner'
+import {
+  ExportButtons,
+  FilterBar,
+  FilterField,
+  PageHeader,
+  TableEmptyRow,
+  TableShell,
+} from '@/components/app'
+import { fmtEntero, fmtFecha, fmtM3Jas, fmtNumero } from '@/lib/formato'
 
 function getDefaultMonthRange() {
   const now = new Date()
@@ -109,74 +113,48 @@ export function DetalleProveedorReportClient({
 
   return (
     <div className="space-y-6">
-      <header className="space-y-3">
-        <Button variant="ghost" size="sm" className="-ml-2 w-fit" asChild>
-          <Link href="/dashboard/reportes">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Volver a reportes
-          </Link>
-        </Button>
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">
-            Detalle de recepción por proveedor
-          </h1>
-          <p className="mt-1 text-muted-foreground">
-            Listado de guías por proveedor: documento, fecha, predio, cantidad, Mts³ JAS, media y
-            diámetro moda.
-          </p>
-        </div>
-      </header>
+      <PageHeader
+        title="Detalle de recepción por proveedor"
+        description="Listado de guías por proveedor: documento, fecha, predio, cantidad, Mts³ JAS, media y diámetro moda."
+        back={{ href: '/dashboard/reportes', label: 'Volver a reportes' }}
+        actions={<ExportButtons onExcel={exportExcel} onPdf={exportPdf} disabled={!report || report.filas.length === 0} />}
+      />
 
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="flex min-w-[240px] flex-col gap-1">
-            <Label htmlFor="proveedor-reporte">Proveedor</Label>
-            <Select value={proveedorId} onValueChange={setProveedorId}>
-              <SelectTrigger id="proveedor-reporte" className="w-full sm:w-72">
-                <SelectValue placeholder="Seleccione proveedor..." />
-              </SelectTrigger>
-              <SelectContent>
-                {proveedores.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {p.nombre}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="fecha-desde">Fecha inicial</Label>
-            <Input
-              id="fecha-desde"
-              type="date"
-              value={fechaDesde}
-              onChange={(e) => setFechaDesde(e.target.value)}
-              className="w-40"
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="fecha-hasta">Fecha final</Label>
-            <Input
-              id="fecha-hasta"
-              type="date"
-              value={fechaHasta}
-              onChange={(e) => setFechaHasta(e.target.value)}
-              className="w-40"
-              min={fechaDesde || undefined}
-            />
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" onClick={exportExcel} disabled={!proveedor}>
-            <Download className="mr-2 h-4 w-4" />
-            Exportar Excel
-          </Button>
-          <Button type="button" onClick={exportPdf} disabled={!proveedor}>
-            <FileText className="mr-2 h-4 w-4" />
-            Exportar PDF
-          </Button>
-        </div>
-      </div>
+      <FilterBar>
+        <FilterField label="Proveedor" htmlFor="proveedor-reporte">
+          <Select value={proveedorId} onValueChange={setProveedorId}>
+            <SelectTrigger id="proveedor-reporte" className="w-full sm:w-72">
+              <SelectValue placeholder="Seleccione proveedor..." />
+            </SelectTrigger>
+            <SelectContent>
+              {proveedores.map((p) => (
+                <SelectItem key={p.id} value={p.id}>
+                  {p.nombre}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FilterField>
+        <FilterField label="Fecha inicial" htmlFor="fecha-desde">
+          <Input
+            id="fecha-desde"
+            type="date"
+            value={fechaDesde}
+            onChange={(e) => setFechaDesde(e.target.value)}
+            className="w-40"
+          />
+        </FilterField>
+        <FilterField label="Fecha final" htmlFor="fecha-hasta">
+          <Input
+            id="fecha-hasta"
+            type="date"
+            value={fechaHasta}
+            onChange={(e) => setFechaHasta(e.target.value)}
+            className="w-40"
+            min={fechaDesde || undefined}
+          />
+        </FilterField>
+      </FilterBar>
 
       {proveedor && report ? (
         <section className="rounded-lg border bg-card p-4 sm:p-5">
@@ -200,7 +178,7 @@ export function DetalleProveedorReportClient({
       )}
 
       {proveedor && report ? (
-        <div className="overflow-hidden rounded-lg border border-border bg-card">
+        <TableShell>
           <Table>
             <TableHeader>
               <TableRow>
@@ -215,40 +193,36 @@ export function DetalleProveedorReportClient({
             </TableHeader>
             <TableBody>
               {report.filas.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={7} className="py-10 text-center text-muted-foreground">
-                    No hay recepciones para el proveedor y período seleccionados.
-                  </TableCell>
-                </TableRow>
+                <TableEmptyRow colSpan={7}>Sin registros en el período seleccionado.</TableEmptyRow>
               ) : (
                 <>
                   {report.filas.map((f) => (
                     <TableRow key={`${f.numeroDocumento}-${f.fecha}`}>
                       <TableCell className="font-medium">{f.numeroDocumento}</TableCell>
-                      <TableCell>{formatDateCL(f.fecha)}</TableCell>
+                      <TableCell>{fmtFecha(f.fecha)}</TableCell>
                       <TableCell>{f.predio}</TableCell>
                       <TableCell className="text-right tabular-nums">
-                        {formatNumberChile(f.cantidadTrozos)}
+                        {fmtEntero(f.cantidadTrozos)}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
-                        {formatNumberChile(f.mts3Jas, 3)}
+                        {fmtM3Jas(f.mts3Jas)}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
-                        {formatNumberChile(f.media, 3)}
+                        {fmtNumero(f.media, 3)}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">{f.diametroModa}</TableCell>
                     </TableRow>
                   ))}
-                  <TableRow className="border-t-2 bg-muted/30 font-semibold">
+                  <TableRow className="border-t-2 border-border bg-muted/30 font-semibold">
                     <TableCell colSpan={3}>Totales</TableCell>
                     <TableCell className="text-right tabular-nums">
-                      {formatNumberChile(report.totales.cantidadTrozos)}
+                      {fmtEntero(report.totales.cantidadTrozos)}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
-                      {formatNumberChile(report.totales.mts3Jas, 3)}
+                      {fmtM3Jas(report.totales.mts3Jas)}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
-                      {formatNumberChile(report.totales.media, 3)}
+                      {fmtNumero(report.totales.media, 3)}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
                       {report.totales.diametroModa}
@@ -258,7 +232,7 @@ export function DetalleProveedorReportClient({
               )}
             </TableBody>
           </Table>
-        </div>
+        </TableShell>
       ) : null}
     </div>
   )

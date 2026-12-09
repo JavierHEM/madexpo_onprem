@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { FilterField, RowActions, TableEmptyRow } from '@/components/app'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -9,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useDeleteRecord } from '@/hooks/use-delete-record'
 import { deleteCentroCosto, upsertCentroCosto } from '@/lib/actions/maestros'
-import { Edit, Plus, Search, Trash2, Wallet } from 'lucide-react'
+import { Plus, Search, Wallet } from 'lucide-react'
 import { ListPageTitle, MasterListCard, masterTableHeaderProps } from '@/components/dashboard/list-page'
 
 type Row = { id: string; codigo: string; nombre: string; correlativoInicio: number }
@@ -51,16 +52,19 @@ export function CentrosClient({ initial }: { initial: Row[] }) {
     <div className="space-y-6">
       <ListPageTitle title="Centros de costo" subtitle="Códigos y correlativos para etiquetas" />
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative w-full sm:w-72">
-          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Buscar por código o nombre..."
-            className="pl-8"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
-        </div>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <FilterField label="Buscar" htmlFor="cc-buscar">
+          <div className="relative w-full sm:w-72">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden />
+            <Input
+              id="cc-buscar"
+              placeholder="Buscar por código o nombre..."
+              className="pl-8"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+          </div>
+        </FilterField>
         <Button
           type="button"
           onClick={() => {
@@ -70,75 +74,55 @@ export function CentrosClient({ initial }: { initial: Row[] }) {
             setCorr('1')
             setOpen(true)
           }}
-          className="w-full bg-primary text-primary-foreground sm:w-auto"
+          className="w-full sm:w-auto"
         >
           <Plus className="mr-2 h-4 w-4" /> Nuevo centro
         </Button>
       </div>
 
       <MasterListCard title="Listado de centros de costo" icon={Wallet}>
-        <div className="overflow-x-auto pb-4">
-          <Table>
-            <TableHeader {...masterTableHeaderProps()}>
-              <TableRow>
-                <TableHead>Código</TableHead>
-                <TableHead>Nombre</TableHead>
-                <TableHead>Correlativo inicio</TableHead>
-                <TableHead className="text-right">Acciones</TableHead>
+        <Table>
+          <TableHeader {...masterTableHeaderProps()}>
+            <TableRow>
+              <TableHead>Código</TableHead>
+              <TableHead>Nombre</TableHead>
+              <TableHead>Correlativo inicio</TableHead>
+              <TableHead className="text-right">Acciones</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {filtered.map((r) => (
+              <TableRow key={r.id} className="hover:bg-accent/50">
+                <TableCell className="font-mono">{r.codigo}</TableCell>
+                <TableCell className="font-medium">{r.nombre}</TableCell>
+                <TableCell>{r.correlativoInicio}</TableCell>
+                <TableCell className="text-right">
+                  <RowActions
+                    onEdit={() => {
+                      setEditing(r)
+                      setCodigo(r.codigo)
+                      setNombre(r.nombre)
+                      setCorr(String(r.correlativoInicio))
+                      setOpen(true)
+                    }}
+                    onDelete={() =>
+                      void deleteRecord({
+                        title: 'Eliminar centro de costo',
+                        description: `Se eliminará "${r.codigo} — ${r.nombre}". Si hay productos asociados, no podrá eliminarse.`,
+                        action: () => deleteCentroCosto(r.id),
+                      })
+                    }
+                  />
+                </TableCell>
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filtered.map((r) => (
-                <TableRow key={r.id} className="hover:bg-accent/50">
-                  <TableCell className="font-mono">{r.codigo}</TableCell>
-                  <TableCell className="font-medium">{r.nombre}</TableCell>
-                  <TableCell>{r.correlativoInicio}</TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex justify-end gap-1">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 w-8 p-0 text-blue-600 hover:text-blue-800"
-                        onClick={() => {
-                          setEditing(r)
-                          setCodigo(r.codigo)
-                          setNombre(r.nombre)
-                          setCorr(String(r.correlativoInicio))
-                          setOpen(true)
-                        }}
-                      >
-                        <Edit className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 w-8 p-0 text-red-600 hover:text-red-800"
-                        onClick={() =>
-                          void deleteRecord({
-                            title: 'Eliminar centro de costo',
-                            description: `Se eliminará "${r.codigo} — ${r.nombre}". Si hay productos asociados, no podrá eliminarse.`,
-                            action: () => deleteCentroCosto(r.id),
-                          })
-                        }
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-              {filtered.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={4} className="py-10 text-center text-muted-foreground">
-                    No hay resultados
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </div>
+            ))}
+            {filtered.length === 0 && (
+              <TableEmptyRow colSpan={4}>
+                {searchTerm ? 'Sin resultados para la búsqueda.' : 'Sin registros.'}
+              </TableEmptyRow>
+            )}
+          </TableBody>
+        </Table>
       </MasterListCard>
 
       <Dialog open={open} onOpenChange={setOpen}>
@@ -159,7 +143,7 @@ export function CentrosClient({ initial }: { initial: Row[] }) {
               <Label>Correlativo inicio</Label>
               <Input value={corr} onChange={(e) => setCorr(e.target.value)} required />
             </div>
-            <Button type="submit" disabled={pending} className="bg-primary">
+            <Button type="submit" disabled={pending}>
               Guardar
             </Button>
           </form>

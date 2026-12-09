@@ -4,6 +4,7 @@ import { getCamaraSecadoConsumoKPIs } from '@/lib/server/camara-secado-kpis'
 import { m3DesdePaquete } from '@/lib/server/paquete-m3'
 import { CamaraConsumoKPICard } from '@/components/camara-secado/camara-consumo-kpi-card'
 import { CamaraConsumoView } from './camara-consumo-view'
+import { PageHeader } from '@/components/app'
 
 export default async function CamaraSecadoConsumoPage() {
   const [kpis, rows, machines] = await Promise.all([
@@ -11,7 +12,11 @@ export default async function CamaraSecadoConsumoPage() {
     prisma.camaraSecado.findMany({
       orderBy: { fechaIngreso: 'desc' },
       take: 500,
-      include: { paquete: { include: { aserrioDetalle: { include: { producto: true } } } } },
+      include: {
+        paquete: {
+          include: { aserrioDetalle: { include: { producto: true } } },
+        },
+      },
     }),
     prisma.maquina.findMany({ orderBy: { nombre: 'asc' } }),
   ])
@@ -27,8 +32,7 @@ export default async function CamaraSecadoConsumoPage() {
       paquete: { codigoQr: string; etiqueta: string }
     }) => ({
       id: String(r.id),
-      fechaIngreso:
-        typeof r.fechaIngreso === 'string' ? r.fechaIngreso : (r.fechaIngreso as Date).toISOString(),
+      fechaIngreso: typeof r.fechaIngreso === 'string' ? r.fechaIngreso : (r.fechaIngreso as Date).toISOString(),
       diasProgramados: r.diasProgramados,
       fechaSalidaEstimada: r.fechaSalidaEstimada
         ? typeof r.fechaSalidaEstimada === 'string'
@@ -50,13 +54,10 @@ export default async function CamaraSecadoConsumoPage() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">CÁMARA DE SECADO — CONSUMO</h1>
-        <p className="mt-1 max-w-3xl text-muted-foreground">
-          Ingreso de paquetes (aserradero) a secado: código manual o escaneo QR. Se programa la salida estimada según
-          los días indicados.
-        </p>
-      </header>
+      <PageHeader
+        title="Cámara de secado: consumo"
+        description="Ingreso de paquetes (aserradero) a secado: código manual o escaneo QR. Se programa la salida estimada según los días indicados."
+      />
 
       <CamaraConsumoKPICard
         ingresosDia={kpis.ingresosDia}

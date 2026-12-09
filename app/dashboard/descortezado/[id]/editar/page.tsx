@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { toPlain } from '@/lib/json'
 import { filterMaquinasByModulo } from '@/lib/maquina-sectores'
 import { DescortezadoForm } from '../../descortezado-form'
+import { PageHeader } from '@/components/app'
 
 export default async function EditarDescPage({ params }: { params: { id: string } }) {
   const reg = await prisma.descortezado.findUnique({
@@ -21,7 +22,11 @@ export default async function EditarDescPage({ params }: { params: { id: string 
     fecha: string
     maquinaId: string | null
     m3RechazoOtros: string
-    detalles: { trozoId: string | null; cantidad: number; cantidadRechazo: number }[]
+    detalles: {
+      trozoId: string | null
+      cantidad: number
+      cantidadRechazo: number
+    }[]
   }
 
   const registro = {
@@ -40,10 +45,14 @@ export default async function EditarDescPage({ params }: { params: { id: string 
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">Editar descortezado</h1>
-        <p className="mt-1 text-muted-foreground">Modifique los datos y guarde los cambios.</p>
-      </header>
+      <PageHeader
+        title="Editar descortezado"
+        description="Modifique los datos y guarde los cambios."
+        back={{
+          href: '/dashboard/descortezado',
+          label: 'Volver a descortezado',
+        }}
+      />
       <DescortezadoForm
         machines={filterMaquinasByModulo(
           toPlain(machines).map(

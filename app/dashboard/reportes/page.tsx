@@ -1,7 +1,8 @@
 import Link from 'next/link'
 import {
-  ArrowRight,
   BarChart2,
+  ChevronRight,
+  Factory,
   ClipboardCheck,
   Clock,
   FileText,
@@ -11,8 +12,9 @@ import {
   Scissors,
   Settings2,
   Truck,
+  type LucideIcon,
 } from 'lucide-react'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Chip, PageHeader } from '@/components/app'
 
 const recepcionReports = [
   {
@@ -89,68 +91,82 @@ const produccionReports = [
   },
 ]
 
+type Reporte = (typeof recepcionReports)[number]
+
 function ReportSection({
   title,
   description,
+  icon: IconoSeccion,
   reports,
 }: {
   title: string
   description: string
-  reports: typeof recepcionReports
+  icon: LucideIcon
+  reports: Reporte[]
 }) {
   return (
-    <section className="space-y-4">
-      <div>
-        <h2 className="text-lg font-semibold text-foreground">{title}</h2>
-        <p className="text-sm text-muted-foreground">{description}</p>
-      </div>
-      <div className="grid gap-4 md:grid-cols-2">
+    <section className="flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+      <header className="flex items-center gap-3 border-b border-border px-4 py-3">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">
+          <IconoSeccion className="h-4 w-4" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-sm font-semibold text-foreground">{title}</h2>
+          <p className="truncate text-xs text-muted-foreground">{description}</p>
+        </div>
+        <Chip tone="madera">{reports.length} reportes</Chip>
+      </header>
+      <ul className="divide-y divide-border">
         {reports.map((report) => {
           const Icon = report.icon
           return (
-            <Link key={report.href} href={report.href} className="group block h-full">
-              <Card className="h-full transition-colors hover:border-primary/40 hover:bg-muted/20">
-                <CardHeader className="pb-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                      <Icon className="h-5 w-5" />
-                    </div>
-                    <ArrowRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
-                  </div>
-                  <CardTitle className="text-base">{report.title}</CardTitle>
-                  <CardDescription>{report.description}</CardDescription>
-                </CardHeader>
-                <CardContent />
-              </Card>
-            </Link>
+            <li key={report.href}>
+              <Link
+                href={report.href}
+                className="group flex items-center gap-3 px-4 py-3 transition-colors hover:bg-primary-soft/50 focus-visible:bg-primary-soft/50 focus-visible:outline-none"
+              >
+                <Icon className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-primary" aria-hidden />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium text-foreground group-hover:text-primary">{report.title}</p>
+                  <p className="line-clamp-1 text-xs text-muted-foreground" title={report.description}>
+                    {report.description}
+                  </p>
+                </div>
+                <ChevronRight
+                  className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
+                  aria-hidden
+                />
+              </Link>
+            </li>
           )
         })}
-      </div>
+      </ul>
     </section>
   )
 }
 
 export default function ReportesPage() {
   return (
-    <div className="space-y-10">
-      <header>
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">Reportes</h1>
-        <p className="mt-1 text-muted-foreground">
-          Consultas y exportaciones para análisis operativo. Disponible para administradores y consulta.
-        </p>
-      </header>
-
-      <ReportSection
-        title="Recepción de trozos"
-        description="Reportes del módulo de recepción de materia prima."
-        reports={recepcionReports}
+    <div className="space-y-6">
+      <PageHeader
+        title="Reportes"
+        description="Consultas y exportaciones para análisis operativo. Disponible para administradores y consulta."
       />
 
-      <ReportSection
-        title="Producción — Aserradero"
-        description="Reportes de producción y paradas del sector aserradero."
-        reports={produccionReports}
-      />
+      <div className="grid items-start gap-4 xl:grid-cols-2">
+        <ReportSection
+          title="Recepción de trozos"
+          description="Ingreso de materia prima por guía, proveedor y predio."
+          icon={Truck}
+          reports={recepcionReports}
+        />
+        <ReportSection
+          title="Producción — Aserradero"
+          description="Producción, rendimiento y paradas del sector aserradero."
+          icon={Factory}
+          reports={produccionReports}
+        />
+      </div>
     </div>
   )
 }

@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { saveAserrioConsumo } from '@/lib/actions/aserrio'
 import { getLocalDateISO } from '@/lib/date'
-import { formatNumberChile } from '@/lib/format'
+import { fmtM3Jas, fmtNumero } from '@/lib/formato'
 import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -82,7 +82,7 @@ export function ConsumoForm({
         <Input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} required className="max-w-xs" />
       </div>
       <p className="text-sm text-muted-foreground">
-        Total piezas: <strong>{totalPzas}</strong> · m³ JAS: <strong>{formatNumberChile(totalM3, 3)}</strong>
+        Total piezas: <strong>{totalPzas}</strong> · m³ JAS: <strong>{fmtM3Jas(totalM3)}</strong>
       </p>
       <div className="rounded-md border border-border">
         <Table>
@@ -97,16 +97,14 @@ export function ConsumoForm({
             {sorted.map((t) => (
               <TableRow key={t.id}>
                 <TableCell>{t.medida}&quot;</TableCell>
-                <TableCell>{formatNumberChile(t.mts3)}</TableCell>
+                <TableCell>{fmtNumero(t.mts3, 5)}</TableCell>
                 <TableCell>
                   <Input
                     type="number"
                     min={0}
                     className="w-28"
                     value={qty[t.id] ?? 0}
-                    onChange={(e) =>
-                      setQty((p) => ({ ...p, [t.id]: parseInt(e.target.value, 10) || 0 }))
-                    }
+                    onChange={(e) => setQty((p) => ({ ...p, [t.id]: parseInt(e.target.value, 10) || 0 }))}
                   />
                 </TableCell>
               </TableRow>

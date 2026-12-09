@@ -1,10 +1,7 @@
 'use client'
 
-import Link from 'next/link'
 import { useMemo, useState } from 'react'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import {
   Select,
   SelectContent,
@@ -29,10 +26,17 @@ import {
 } from '@/lib/produccion-sector-detalle-report'
 import type { MaquinaSector } from '@/lib/maquina-sectores'
 import type { ProduccionSectorReportRow } from '@/lib/server/produccion-sector-report-data'
-import { formatDateCL, getLocalDateISO } from '@/lib/date'
-import { formatNumberChile } from '@/lib/format'
-import { ArrowLeft, Download, FileText } from 'lucide-react'
+import { getLocalDateISO } from '@/lib/date'
 import { toast } from 'sonner'
+import {
+  ExportButtons,
+  FilterBar,
+  FilterField,
+  PageHeader,
+  TableEmptyRow,
+  TableShell,
+} from '@/components/app'
+import { fmtEntero, fmtFecha, fmtM3 } from '@/lib/formato'
 
 const TODOS_SECTORES = 'all'
 
@@ -98,75 +102,49 @@ export function DetalleSectorReportClient({ rows }: { rows: ProduccionSectorRepo
 
   return (
     <div className="space-y-6">
-      <header className="space-y-3">
-        <Button variant="ghost" size="sm" className="-ml-2 w-fit" asChild>
-          <Link href="/dashboard/reportes">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Volver a reportes
-          </Link>
-        </Button>
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">
-            Detalle de producción por sector
-          </h1>
-          <p className="mt-1 text-muted-foreground">
-            Registros de producción de aserradero, re-aserrío, cámara de secado y remanufacturas por
-            sector operativo.
-          </p>
-        </div>
-      </header>
+      <PageHeader
+        title="Detalle de producción por sector"
+        description="Registros de producción de aserradero, re-aserrío, cámara de secado y remanufacturas por sector operativo."
+        back={{ href: '/dashboard/reportes', label: 'Volver a reportes' }}
+        actions={<ExportButtons onExcel={exportExcel} onPdf={exportPdf} disabled={report.filas.length === 0} />}
+      />
 
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="flex min-w-[220px] flex-col gap-1">
-            <Label htmlFor="sector-reporte">Sector</Label>
-            <Select value={sectorId} onValueChange={setSectorId}>
-              <SelectTrigger id="sector-reporte" className="w-full sm:w-64">
-                <SelectValue placeholder="Todos los sectores" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={TODOS_SECTORES}>Todos los sectores</SelectItem>
-                {MAQUINA_SECTORES.map((s) => (
-                  <SelectItem key={s} value={s}>
-                    {s}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="fecha-desde">Fecha inicial</Label>
-            <Input
-              id="fecha-desde"
-              type="date"
-              value={fechaDesde}
-              onChange={(e) => setFechaDesde(e.target.value)}
-              className="w-40"
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="fecha-hasta">Fecha final</Label>
-            <Input
-              id="fecha-hasta"
-              type="date"
-              value={fechaHasta}
-              onChange={(e) => setFechaHasta(e.target.value)}
-              className="w-40"
-              min={fechaDesde || undefined}
-            />
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" onClick={exportExcel}>
-            <Download className="mr-2 h-4 w-4" />
-            Exportar Excel
-          </Button>
-          <Button type="button" onClick={exportPdf}>
-            <FileText className="mr-2 h-4 w-4" />
-            Exportar PDF
-          </Button>
-        </div>
-      </div>
+      <FilterBar>
+        <FilterField label="Sector" htmlFor="sector-reporte">
+          <Select value={sectorId} onValueChange={setSectorId}>
+            <SelectTrigger id="sector-reporte" className="w-full sm:w-64">
+              <SelectValue placeholder="Todos los sectores" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={TODOS_SECTORES}>Todos los sectores</SelectItem>
+              {MAQUINA_SECTORES.map((s) => (
+                <SelectItem key={s} value={s}>
+                  {s}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FilterField>
+        <FilterField label="Fecha inicial" htmlFor="fecha-desde">
+          <Input
+            id="fecha-desde"
+            type="date"
+            value={fechaDesde}
+            onChange={(e) => setFechaDesde(e.target.value)}
+            className="w-40"
+          />
+        </FilterField>
+        <FilterField label="Fecha final" htmlFor="fecha-hasta">
+          <Input
+            id="fecha-hasta"
+            type="date"
+            value={fechaHasta}
+            onChange={(e) => setFechaHasta(e.target.value)}
+            className="w-40"
+            min={fechaDesde || undefined}
+          />
+        </FilterField>
+      </FilterBar>
 
       <section className="rounded-lg border bg-card p-4">
         <p className="text-sm font-medium text-foreground">
@@ -174,11 +152,11 @@ export function DetalleSectorReportClient({ rows }: { rows: ProduccionSectorRepo
         </p>
         <p className="mt-1 text-xs text-muted-foreground">
           {formatProduccionSectorDateRange(fechaDesde, fechaHasta)} · Sector:{' '}
-          {labelSectorFiltro(report.sectorFiltro)} · {report.totales.registros} registros
+          {labelSectorFiltro(report.sectorFiltro)} · {fmtEntero(report.totales.registros)} registros
         </p>
       </section>
 
-      <div className="overflow-x-auto rounded-lg border bg-card">
+      <TableShell>
         <Table>
           <TableHeader>
             <TableRow>
@@ -197,14 +175,7 @@ export function DetalleSectorReportClient({ rows }: { rows: ProduccionSectorRepo
           </TableHeader>
           <TableBody>
             {report.filas.length === 0 ? (
-              <TableRow>
-                <TableCell
-                  colSpan={showSectorColumn ? 11 : 10}
-                  className="py-10 text-center text-muted-foreground"
-                >
-                  No hay producción para el sector y período seleccionados.
-                </TableCell>
-              </TableRow>
+              <TableEmptyRow colSpan={showSectorColumn ? 11 : 10}>Sin registros en el período seleccionado.</TableEmptyRow>
             ) : (
               <>
                 {report.filas.map((f, i) => (
@@ -212,16 +183,16 @@ export function DetalleSectorReportClient({ rows }: { rows: ProduccionSectorRepo
                     {showSectorColumn ? (
                       <TableCell className="font-medium">{f.sector}</TableCell>
                     ) : null}
-                    <TableCell>{formatDateCL(f.fecha)}</TableCell>
+                    <TableCell>{fmtFecha(f.fecha)}</TableCell>
                     <TableCell>{f.turno ?? '—'}</TableCell>
                     <TableCell>{f.maquina ?? '—'}</TableCell>
                     <TableCell className="max-w-[140px] truncate">{f.producto ?? '—'}</TableCell>
                     <TableCell>{f.medida ?? '—'}</TableCell>
                     <TableCell className="text-right tabular-nums">
-                      {formatNumberChile(f.piezas)}
+                      {fmtEntero(f.piezas)}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
-                      {formatNumberChile(f.mts3, 3)}
+                      {fmtM3(f.mts3)}
                     </TableCell>
                     <TableCell className="max-w-[100px] truncate text-xs">
                       {f.referencia ?? '—'}
@@ -232,21 +203,21 @@ export function DetalleSectorReportClient({ rows }: { rows: ProduccionSectorRepo
                     <TableCell className="text-xs">{f.estado ?? '—'}</TableCell>
                   </TableRow>
                 ))}
-                <TableRow className="border-t-2 bg-muted/30 font-semibold">
+                <TableRow className="border-t-2 border-border bg-muted/30 font-semibold">
                   <TableCell colSpan={showSectorColumn ? 6 : 5}>Totales</TableCell>
                   <TableCell className="text-right tabular-nums">
-                    {formatNumberChile(report.totales.piezas)}
+                    {fmtEntero(report.totales.piezas)}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">
-                    {formatNumberChile(report.totales.mts3, 3)}
+                    {fmtM3(report.totales.mts3)}
                   </TableCell>
-                  <TableCell colSpan={3}>{report.totales.registros} registros</TableCell>
+                  <TableCell colSpan={3}>{fmtEntero(report.totales.registros)} registros</TableCell>
                 </TableRow>
               </>
             )}
           </TableBody>
         </Table>
-      </div>
+      </TableShell>
     </div>
   )
 }

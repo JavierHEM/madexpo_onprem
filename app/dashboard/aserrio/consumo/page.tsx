@@ -3,6 +3,7 @@ import { toPlain } from '@/lib/json'
 import { getAserrioConsumoKPIs } from '@/lib/server/aserrio-kpis'
 import { AserrioConsumoKPICard } from '@/components/aserrio/aserrio-consumo-kpi-card'
 import { AserrioConsumoView } from './aserrio-consumo-view'
+import { PageHeader } from '@/components/app'
 
 export default async function AserrioConsumoPage() {
   const [kpis, trozos, registros, maquinas] = await Promise.all([
@@ -57,13 +58,10 @@ export default async function AserrioConsumoPage() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">ASERRADERO - CONSUMO</h1>
-        <p className="mt-1 max-w-3xl text-muted-foreground">
-          Proceso 1: solo registrar la entrada de trozos que vienen del sector descortezado. Aquí no se transforma
-          producto y se trabaja en volumen M³ JAS.
-        </p>
-      </header>
+      <PageHeader
+        title="Aserradero: consumo"
+        description="Proceso 1: solo registrar la entrada de trozos que vienen del sector descortezado. Aquí no se transforma producto y se trabaja en volumen m³ JAS."
+      />
 
       <AserrioConsumoKPICard
         conteoTrozosDia={kpis.consumoTrozosDia}

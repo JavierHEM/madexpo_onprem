@@ -1,7 +1,8 @@
 'use client'
 
-import { formatNumberChile } from '@/lib/format'
 import { AlertTriangle, BarChart3, Calendar, Ruler } from 'lucide-react'
+import { KpiCard, KpiGrid } from '@/components/app'
+import { fmtEntero, fmtM3Jas } from '@/lib/formato'
 
 export function DescortezadoKpiCard({
   cantidadDia,
@@ -28,38 +29,31 @@ export function DescortezadoKpiCard({
       : '—'
 
   return (
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-      <div className="relative rounded-lg border border-border bg-card px-4 py-4 pr-12 shadow-sm">
-        <Calendar className="absolute right-3 top-3 h-5 w-5 text-primary/90" />
-        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">M³ JAS día</p>
-        <p className="mt-2 text-2xl font-bold tabular-nums">{formatNumberChile(cantidadM3Dia)}</p>
-        <p className="mt-1 text-xs text-muted-foreground">{cantidadDia} registros hoy</p>
-      </div>
-      <div className="relative rounded-lg border border-border bg-card px-4 py-4 pr-12 shadow-sm">
-        <BarChart3 className="absolute right-3 top-3 h-5 w-5 text-primary/90" />
-        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          M³ JAS acumulado del mes
-        </p>
-        <p className="mt-2 text-2xl font-bold tabular-nums">{formatNumberChile(cantidadM3Mes)}</p>
-        <p className="mt-1 text-xs text-muted-foreground">{cantidadMes} registros en el mes</p>
-      </div>
-      <div className="relative rounded-lg border border-border bg-card px-4 py-4 pr-12 shadow-sm">
-        <Ruler className="absolute right-3 top-3 h-5 w-5 text-primary/90" />
-        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          Diámetro (trozo con mayor recepción del día)
-        </p>
-        <p className="mt-2 text-2xl font-bold tabular-nums">{medidaFmt}</p>
-        <p className="mt-1 text-xs text-muted-foreground">Medida del trozo más procesado hoy</p>
-      </div>
-      <div className="relative rounded-lg border border-border bg-card px-4 py-4 pr-12 shadow-sm">
-        <AlertTriangle className="absolute right-3 top-3 h-5 w-5 text-primary/90" />
-        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Rechazo (M³ JAS)</p>
-        <p className="mt-2 text-2xl font-bold tabular-nums">{formatNumberChile(rechazoM3Dia)}</p>
-        <p className="mt-1 text-xs text-muted-foreground">Hoy (curvatura / sobre diámetro / otros)</p>
-        <p className="mt-2 border-t border-border pt-2 text-xs text-muted-foreground">
-          Mes: {formatNumberChile(rechazoM3Mes)}
-        </p>
-      </div>
-    </div>
+    <KpiGrid>
+      <KpiCard
+        label="m³ JAS día"
+        value={fmtM3Jas(cantidadM3Dia)}
+        hint={`${fmtEntero(cantidadDia)} registros hoy`}
+        icon={Calendar}
+      />
+      <KpiCard
+        label="m³ JAS acumulado del mes" tone="madera"
+        value={fmtM3Jas(cantidadM3Mes)}
+        hint={`${fmtEntero(cantidadMes)} registros en el mes`}
+        icon={BarChart3}
+      />
+      <KpiCard
+        label="Diámetro (trozo con mayor recepción del día)"
+        value={medidaFmt}
+        hint="Medida del trozo más procesado hoy"
+        icon={Ruler}
+      />
+      <KpiCard
+        label="Rechazo (m³ JAS)"
+        value={fmtM3Jas(rechazoM3Dia)}
+        hint={`Hoy (curvatura / sobre diámetro / otros). Mes: ${fmtM3Jas(rechazoM3Mes)}`}
+        icon={AlertTriangle}
+      />
+    </KpiGrid>
   )
 }

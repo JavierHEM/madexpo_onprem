@@ -4,6 +4,7 @@ import { getCamaraSecadoProduccionKPIs } from '@/lib/server/camara-secado-kpis'
 import { m3DesdePaquete } from '@/lib/server/paquete-m3'
 import { CamaraProduccionKPICard } from '@/components/camara-secado/camara-produccion-kpi-card'
 import { CamaraProduccionView } from './camara-produccion-view'
+import { PageHeader } from '@/components/app'
 
 export default async function CamaraSecadoProduccionPage() {
   const [kpis, rows] = await Promise.all([
@@ -12,7 +13,11 @@ export default async function CamaraSecadoProduccionPage() {
       where: { estado: 'en_proceso' },
       orderBy: { fechaIngreso: 'asc' },
       take: 500,
-      include: { paquete: { include: { aserrioDetalle: { include: { producto: true } } } } },
+      include: {
+        paquete: {
+          include: { aserrioDetalle: { include: { producto: true } } },
+        },
+      },
     }),
   ])
 
@@ -25,8 +30,7 @@ export default async function CamaraSecadoProduccionPage() {
       paquete: { codigoQr: string; etiqueta: string }
     }) => ({
       id: String(r.id),
-      fechaIngreso:
-        typeof r.fechaIngreso === 'string' ? r.fechaIngreso : (r.fechaIngreso as Date).toISOString(),
+      fechaIngreso: typeof r.fechaIngreso === 'string' ? r.fechaIngreso : (r.fechaIngreso as Date).toISOString(),
       diasProgramados: r.diasProgramados,
       fechaSalidaEstimada: r.fechaSalidaEstimada
         ? typeof r.fechaSalidaEstimada === 'string'
@@ -40,12 +44,10 @@ export default async function CamaraSecadoProduccionPage() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">CÁMARA DE SECADO — PRODUCCIÓN</h1>
-        <p className="mt-1 max-w-3xl text-muted-foreground">
-          Registro de salida real del secado: al confirmar, se cierra el ciclo y se calculan los días reales.
-        </p>
-      </header>
+      <PageHeader
+        title="Cámara de secado: producción"
+        description="Registro de salida real del secado: al confirmar, se cierra el ciclo y se calculan los días reales."
+      />
 
       <CamaraProduccionKPICard
         salidasDia={kpis.salidasDia}

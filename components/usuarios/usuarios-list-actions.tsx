@@ -1,11 +1,11 @@
 'use client'
 
-import Link from 'next/link'
 import { useSession } from 'next-auth/react'
+import { RowActions } from '@/components/app'
 import { Button } from '@/components/ui/button'
 import { setUsuarioActivoAdmin } from '@/lib/actions/usuarios'
 import { useConfirmAction } from '@/hooks/use-delete-record'
-import { Eye, Pencil, UserX, UserCheck } from 'lucide-react'
+import { UserX, UserCheck } from 'lucide-react'
 
 type Row = {
   id: string
@@ -34,19 +34,8 @@ export function UsuariosListActions({ usuario }: { usuario: Row }) {
   }
 
   return (
-    <div className="inline-flex flex-nowrap items-center justify-end gap-1">
-      <Button variant="outline" size="sm" className="h-7 shrink-0 gap-1 px-2 text-xs" asChild>
-        <Link href={base}>
-          <Eye className="h-3.5 w-3.5" />
-          Ver
-        </Link>
-      </Button>
-      <Button variant="outline" size="sm" className="h-7 shrink-0 gap-1 px-2 text-xs" asChild>
-        <Link href={`${base}/editar`}>
-          <Pencil className="h-3.5 w-3.5" />
-          Editar
-        </Link>
-      </Button>
+    <div className="inline-flex flex-nowrap items-center justify-end gap-1 print:hidden">
+      <RowActions viewHref={base} editHref={`${base}/editar`} />
       {!isSelf ? (
         <Button
           type="button"

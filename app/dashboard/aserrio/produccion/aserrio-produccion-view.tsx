@@ -1,32 +1,22 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { ExportButtons, FilterBar, FilterField, TableEmptyRow, TableShell, RowActions, ResumenGrafico, type SerieGrafico } from '@/components/app'
+import { fmtEntero, fmtFecha, fmtM3 } from '@/lib/formato'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { PaqueteEtiquetaDialog } from '@/components/aserrio/paquete-etiqueta-dialog'
 import { TiempoMuertoFormDialog } from '@/components/tiempos-muertos/tiempo-muerto-form-dialog'
 import { MermaFormDialog } from '@/components/mermas/merma-form-dialog'
 import { ProduccionForm } from '../produccion-form'
-import { formatDateCL, formatEtiquetaProduccionTimestamp, getLocalDateISO } from '@/lib/date'
-import { formatNumberChile, labelTurnoAserraderoProduccion } from '@/lib/format'
+import { formatEtiquetaProduccionTimestamp, getLocalDateISO } from '@/lib/date'
+import { labelTurnoAserraderoProduccion } from '@/lib/format'
 import { disableAserrioPaquete } from '@/lib/actions/aserrio'
 import { useConfirmAction } from '@/hooks/use-delete-record'
 import { useRouter } from 'next/navigation'
-import { Clock, Download, Eye, PackageX, Plus, QrCode, Trash2 } from 'lucide-react'
+import { Clock, PackageX, Plus, QrCode, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 
 export type ProduccionRow = {
@@ -56,7 +46,12 @@ export type ProduccionRow = {
   }[]
 }
 
-type M = { id: string; nombre: string; sector: string | null; codigo: string | null }
+type M = {
+  id: string
+  nombre: string
+  sector: string | null
+  codigo: string | null
+}
 
 function filterByDates(rows: ProduccionRow[], desde: string, hasta: string) {
   return rows.filter((r) => {
@@ -73,13 +68,21 @@ function filterByProduct(rows: ProduccionRow[], q: string) {
   return rows.filter((r) => (r.productoNombre || '').toLowerCase().includes(s))
 }
 
-export function AserrioProduccionView({
-  producciones,
-  machines,
-}: {
-  producciones: ProduccionRow[]
-  machines: M[]
-}) {
+
+const GRAFICO_MAQUINA: SerieGrafico<ProduccionRow> = {
+  title: 'm³ producidos por máquina',
+  description: 'Período filtrado.',
+  clave: (r) => r.maquina,
+  valor: (r) => parseFloat(r.mts3),
+}
+const GRAFICO_PRODUCTO: SerieGrafico<ProduccionRow> = {
+  title: 'Productos con más m³',
+  description: 'Período filtrado.',
+  clave: (r) => r.productoNombre,
+  valor: (r) => parseFloat(r.mts3),
+}
+
+export function AserrioProduccionView({ producciones, machines }: { producciones: ProduccionRow[]; machines: M[] }) {
   const router = useRouter()
   const confirmAction = useConfirmAction()
   const [fechaDesde, setFechaDesde] = useState('')
@@ -99,11 +102,11 @@ export function AserrioProduccionView({
 
   async function exportExcel() {
     if (filtered.length === 0) {
-      toast('No hay datos para exportar')
+      toast.error('No hay datos para exportar con los filtros actuales.')
       return
     }
     const rows = filtered.map((r) => ({
-      Fecha: formatDateCL(r.fecha),
+      Fecha: fmtFecha(r.fecha),
       Turno: labelTurnoAserraderoProduccion(r.turno),
       Máquina: r.maquina ?? '—',
       Producto: r.productoNombre ?? '—',
@@ -176,14 +179,7 @@ export function AserrioProduccionView({
             <PackageX className="mr-2 h-4 w-4" />
             Mermas
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={exportExcel}
-          >
-            <Download className="mr-2 h-4 w-4" />
-            Exportar Excel
-          </Button>
+          <ExportButtons onExcel={exportExcel} disabled={filtered.length === 0} />
           <Button
             type="button"
             onClick={() => setIsModalOpen(true)}
@@ -195,37 +191,28 @@ export function AserrioProduccionView({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="flex min-w-[180px] flex-1 flex-col">
-          <label className="mb-1 text-xs text-muted-foreground">Producto</label>
+      <FilterBar>
+        <FilterField label="Producto" htmlFor="asp-f1">
           <Input
+            id="asp-f1"
             value={productoQ}
             onChange={(e) => setProductoQ(e.target.value)}
             placeholder="Filtrar por nombre de producto..."
           />
-        </div>
-        <div className="flex flex-col">
-          <label className="mb-1 text-xs text-muted-foreground">Fecha desde</label>
+        </FilterField>
+        <FilterField label="Fecha inicial" htmlFor="asp-f2">
+          <Input id="asp-f2" type="date" value={fechaDesde} onChange={(e) => setFechaDesde(e.target.value)} />
+        </FilterField>
+        <FilterField label="Fecha final" htmlFor="asp-f3">
           <Input
-            type="date"
-            value={fechaDesde}
-            onChange={(e) => setFechaDesde(e.target.value)}
-            className="w-40"
-          />
-        </div>
-        <div className="flex flex-col">
-          <label className="mb-1 text-xs text-muted-foreground">Fecha hasta</label>
-          <Input
+            id="asp-f3"
             type="date"
             value={fechaHasta}
             onChange={(e) => setFechaHasta(e.target.value)}
-            className="w-40"
             min={fechaDesde || undefined}
           />
-        </div>
-        {(fechaDesde ||
-          fechaHasta !== getLocalDateISO() ||
-          productoQ.trim() !== '') && (
+        </FilterField>
+        {(fechaDesde || fechaHasta !== getLocalDateISO() || productoQ.trim() !== '') && (
           <Button
             type="button"
             variant="ghost"
@@ -238,69 +225,42 @@ export function AserrioProduccionView({
             Limpiar
           </Button>
         )}
-        <div className="ml-auto text-xs text-muted-foreground">{filtered.length} registro(s)</div>
-      </div>
+        <div className="ml-auto text-xs text-muted-foreground">{fmtEntero(filtered.length)} registro(s)</div>
+      </FilterBar>
 
-      <div className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
+      <TableShell>
         <Table>
           <TableHeader>
-            <TableRow className="border-b bg-muted/50 hover:bg-muted/50">
-              <TableHead className="text-xs font-semibold uppercase text-foreground/70">Fecha</TableHead>
-              <TableHead className="text-xs font-semibold uppercase text-foreground/70">Turno</TableHead>
-              <TableHead className="text-xs font-semibold uppercase text-foreground/70">Máquina</TableHead>
-              <TableHead className="text-xs font-semibold uppercase text-foreground/70">Producto</TableHead>
-              <TableHead className="text-xs font-semibold uppercase text-foreground/70">
-                Total piezas
-              </TableHead>
-              <TableHead className="text-xs font-semibold uppercase text-foreground/70">
-                Piezas por paquete
-              </TableHead>
-              <TableHead className="text-xs font-semibold uppercase text-foreground/70">Diferencia</TableHead>
-              <TableHead className="text-right text-xs font-semibold uppercase text-foreground/70">
-                Total m³
-              </TableHead>
-              <TableHead className="text-right text-xs font-semibold uppercase text-foreground/70">
-                Acciones
-              </TableHead>
+            <TableRow>
+              <TableHead>Fecha</TableHead>
+              <TableHead>Turno</TableHead>
+              <TableHead>Máquina</TableHead>
+              <TableHead>Producto</TableHead>
+              <TableHead>Total piezas</TableHead>
+              <TableHead>Piezas por paquete</TableHead>
+              <TableHead>Diferencia</TableHead>
+              <TableHead className="text-right">Total m³</TableHead>
+              <TableHead className="text-right">Acciones</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {filtered.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={9} className="h-24 text-center text-muted-foreground">
-                  No hay registros de producción.
-                </TableCell>
-              </TableRow>
+              <TableEmptyRow colSpan={9}>No hay registros de producción.</TableEmptyRow>
             ) : (
               filtered.map((r) => (
                 <TableRow key={r.id} className="border-b border-border/60">
-                  <TableCell className="font-medium">{formatDateCL(r.fecha)}</TableCell>
+                  <TableCell className="font-medium">{fmtFecha(r.fecha)}</TableCell>
                   <TableCell>{labelTurnoAserraderoProduccion(r.turno)}</TableCell>
                   <TableCell>{r.maquina ?? '—'}</TableCell>
                   <TableCell className="max-w-[220px] truncate" title={r.productoNombre ?? undefined}>
                     {r.productoNombre ?? '—'}
                   </TableCell>
-                  <TableCell>{r.totalPiezas}</TableCell>
+                  <TableCell className="tabular-nums">{fmtEntero(r.totalPiezas)}</TableCell>
                   <TableCell>{r.piezasPorPaquete != null ? r.piezasPorPaquete : '—'}</TableCell>
-                  <TableCell>
-                    {r.piezasPorPaquete != null ? r.diferencia : '—'}
-                  </TableCell>
+                  <TableCell>{r.piezasPorPaquete != null ? r.diferencia : '—'}</TableCell>
+                  <TableCell className="text-right tabular-nums">{fmtM3(parseFloat(r.mts3))}</TableCell>
                   <TableCell className="text-right">
-                    {formatNumberChile(parseFloat(r.mts3), 4)}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex flex-wrap justify-end gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-8 gap-1.5 border-primary/40 text-primary hover:bg-primary/10"
-                        onClick={() => setViewing(r)}
-                        title="Ver detalle del registro"
-                      >
-                        <Eye className="h-4 w-4" />
-                        Ver
-                      </Button>
+                    <div className="flex items-center justify-end gap-1">
                       <Button
                         type="button"
                         variant="outline"
@@ -321,7 +281,7 @@ export function AserrioProduccionView({
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="h-8 gap-1.5 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/50"
+                        className="h-8 gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
                         disabled={!r.paqueteId || etiquetaLoading || r.paqueteEstado === 'inactivo'}
                         title={
                           !r.paqueteId
@@ -335,6 +295,7 @@ export function AserrioProduccionView({
                         <Trash2 className="h-4 w-4" />
                         Eliminar
                       </Button>
+                      <RowActions onView={() => setViewing(r)} />
                     </div>
                   </TableCell>
                 </TableRow>
@@ -342,7 +303,9 @@ export function AserrioProduccionView({
             )}
           </TableBody>
         </Table>
-      </div>
+      </TableShell>
+
+      <ResumenGrafico rows={filtered} principal={GRAFICO_MAQUINA} secundaria={GRAFICO_PRODUCTO} formato={fmtM3} />
 
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
@@ -371,13 +334,11 @@ export function AserrioProduccionView({
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <p className="text-xs font-medium text-muted-foreground">Fecha</p>
-                  <p className="text-sm font-medium">{formatDateCL(viewing.fecha)}</p>
+                  <p className="text-sm font-medium">{fmtFecha(viewing.fecha)}</p>
                 </div>
                 <div>
                   <p className="text-xs font-medium text-muted-foreground">Turno</p>
-                  <p className="text-sm font-medium">
-                    {labelTurnoAserraderoProduccion(viewing.turno)}
-                  </p>
+                  <p className="text-sm font-medium">{labelTurnoAserraderoProduccion(viewing.turno)}</p>
                 </div>
                 <div>
                   <p className="text-xs font-medium text-muted-foreground">Máquina</p>
@@ -385,13 +346,11 @@ export function AserrioProduccionView({
                 </div>
                 <div>
                   <p className="text-xs font-medium text-muted-foreground">Total piezas</p>
-                  <p className="text-sm font-medium">{viewing.totalPiezas}</p>
+                  <p className="text-sm font-medium">{fmtEntero(viewing.totalPiezas)}</p>
                 </div>
                 <div className="sm:col-span-2">
                   <p className="text-xs font-medium text-muted-foreground">Total m³</p>
-                  <p className="text-sm font-medium">
-                    {formatNumberChile(parseFloat(viewing.mts3), 4)}
-                  </p>
+                  <p className="text-sm font-medium">{fmtM3(parseFloat(viewing.mts3))}</p>
                 </div>
               </div>
               <div>
@@ -410,13 +369,9 @@ export function AserrioProduccionView({
                       {viewing.lineas.map((line, i) => (
                         <TableRow key={`${viewing.id}-l-${i}`}>
                           <TableCell className="text-sm">{line.producto}</TableCell>
-                          <TableCell className="text-sm">{line.cantidad}</TableCell>
-                          <TableCell className="text-right text-sm">
-                            {formatNumberChile(parseFloat(line.mts3), 4)}
-                          </TableCell>
-                          <TableCell className="text-sm text-muted-foreground">
-                            {line.motivo ?? '—'}
-                          </TableCell>
+                          <TableCell className="text-sm">{fmtEntero(line.cantidad)}</TableCell>
+                          <TableCell className="text-right text-sm">{fmtM3(parseFloat(line.mts3))}</TableCell>
+                          <TableCell className="text-sm text-muted-foreground">{line.motivo ?? '—'}</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>

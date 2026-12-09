@@ -1,9 +1,17 @@
 'use client'
 
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useMemo, useState, useTransition } from 'react'
-import { KpiScorecardStrip } from '@/components/kpi/kpi-scorecard-strip'
+import { useState, useTransition } from 'react'
+import {
+  ExportButtons,
+  FilterBar,
+  FilterField,
+  KpiCard,
+  KpiGrid,
+  RowActions,
+  TableEmptyRow,
+  TableShell,
+} from '@/components/app'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -15,12 +23,11 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { formatDateCL, getLocalDateISO } from '@/lib/date'
-import { formatNumberChile } from '@/lib/format'
+import { fmtEntero, fmtFecha } from '@/lib/formato'
 import type { InventarioTomaListRow } from '@/lib/inventario-tomas-types'
 import type { InventarioTomasKpis } from '@/lib/server/inventario-tomas-list'
-import { CanEdit } from '@/components/auth/can-edit'
-import { Download, Pencil } from 'lucide-react'
 import { toast } from 'sonner'
+import { useCanEdit } from '@/hooks/use-can-edit'
 
 type Props = {
   rows: InventarioTomaListRow[]
@@ -31,6 +38,7 @@ type Props = {
 
 export function InventarioTomasListView({ rows, kpis, initialDesde, initialHasta }: Props) {
   const router = useRouter()
+  const canEdit = useCanEdit()
   const [pending, startTransition] = useTransition()
   const [desde, setDesde] = useState(initialDesde)
   const [hasta, setHasta] = useState(initialHasta)
@@ -54,26 +62,6 @@ export function InventarioTomasListView({ rows, kpis, initialDesde, initialHasta
   }
 
   const hasFilter = Boolean(initialDesde || initialHasta)
-
-  const scorecards = useMemo(
-    () => [
-      { label: 'Tomas registradas', value: String(kpis.tomas), hint: 'En el rango filtrado' },
-      {
-        label: 'Piezas totales',
-        value: formatNumberChile(kpis.totalPiezas, 0),
-        hint: 'Suma consolidado',
-        variant: 'primary' as const,
-      },
-      {
-        label: 'Productos distintos',
-        value: String(kpis.productosDistintos),
-        hint: 'En consolidados',
-      },
-      { label: 'Líneas QR', value: String(kpis.lineasQr), hint: 'Paquetes escaneados' },
-      { label: 'Líneas manuales', value: String(kpis.lineasManual), hint: 'Por producto' },
-    ],
-    [kpis]
-  )
 
   async function exportListExcel() {
     const data = rows.map((r) => ({
@@ -100,53 +88,53 @@ export function InventarioTomasListView({ rows, kpis, initialDesde, initialHasta
 
   return (
     <div className="space-y-6">
-      <KpiScorecardStrip items={scorecards} />
+      <KpiGrid cols={5}>
+        <KpiCard label="Tomas registradas" value={fmtEntero(kpis.tomas)} hint="En el rango filtrado" />
+        <KpiCard label="Piezas totales" value={fmtEntero(kpis.totalPiezas)} hint="Suma consolidado" tone="primary" />
+        <KpiCard label="Productos distintos" value={fmtEntero(kpis.productosDistintos)} hint="En consolidados" />
+        <KpiCard label="Líneas QR" value={fmtEntero(kpis.lineasQr)} hint="Paquetes escaneados" />
+        <KpiCard label="Líneas manuales" value={fmtEntero(kpis.lineasManual)} hint="Por producto" />
+      </KpiGrid>
 
-      <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-muted/20 p-4">
-        <div>
-          <label className="mb-1 block text-xs text-muted-foreground">Fecha desde</label>
-          <Input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} className="w-[160px]" />
-        </div>
-        <div>
-          <label className="mb-1 block text-xs text-muted-foreground">Fecha hasta</label>
-          <Input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} className="w-[160px]" />
-        </div>
-        <Button type="button" onClick={applyFilters} disabled={pending}>
-          Aplicar filtros
-        </Button>
-        {hasFilter ? (
-          <Button type="button" variant="ghost" onClick={clearFilters} disabled={pending}>
-            Limpiar
-          </Button>
-        ) : null}
-        <div className="ml-auto flex flex-wrap gap-2">
-          <Button type="button" variant="outline" className="gap-2" onClick={exportListExcel} disabled={!rows.length}>
-            <Download className="h-4 w-4" />
-            Exportar listado
-          </Button>
-        </div>
-      </div>
+      <FilterBar
+        actions={
+          <>
+            <Button type="button" onClick={applyFilters} disabled={pending}>
+              Aplicar filtros
+            </Button>
+            {hasFilter ? (
+              <Button type="button" variant="ghost" onClick={clearFilters} disabled={pending}>
+                Limpiar
+              </Button>
+            ) : null}
+            <ExportButtons onExcel={exportListExcel} disabled={!rows.length} />
+          </>
+        }
+      >
+        <FilterField label="Fecha inicial" htmlFor="inv-desde">
+          <Input id="inv-desde" type="date" value={desde} onChange={(e) => setDesde(e.target.value)} className="w-40" />
+        </FilterField>
+        <FilterField label="Fecha final" htmlFor="inv-hasta">
+          <Input id="inv-hasta" type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} className="w-40" />
+        </FilterField>
+      </FilterBar>
 
-      <div className="rounded-xl border">
+      <TableShell>
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>Fecha</TableHead>
-              <TableHead>Sector / Subsector</TableHead>
+              <TableHead>Sector / subsector</TableHead>
               <TableHead>Responsable</TableHead>
               <TableHead className="text-right">Líneas</TableHead>
               <TableHead className="text-right">Productos</TableHead>
               <TableHead className="text-right">Piezas</TableHead>
-              <TableHead className="w-[110px]">Acciones</TableHead>
+              <TableHead className="w-[110px] text-right">Acciones</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={7} className="text-muted-foreground">
-                  No hay tomas de inventario en el período seleccionado.
-                </TableCell>
-              </TableRow>
+              <TableEmptyRow colSpan={7}>Sin registros en el período seleccionado.</TableEmptyRow>
             ) : (
               rows.map((r) => (
                 <TableRow
@@ -154,39 +142,27 @@ export function InventarioTomasListView({ rows, kpis, initialDesde, initialHasta
                   className="cursor-pointer hover:bg-muted/50"
                   onClick={() => router.push(`${basePath}/${r.id}`)}
                 >
-                  <TableCell className="whitespace-nowrap">{formatDateCL(r.fechaInventario)}</TableCell>
+                  <TableCell className="whitespace-nowrap">{fmtFecha(r.fechaInventario)}</TableCell>
                   <TableCell>
                     <div className="text-sm font-medium">{r.sectorNombre}</div>
                     <div className="text-xs text-muted-foreground">{r.subsectorNombre}</div>
                   </TableCell>
                   <TableCell className="max-w-[180px] truncate text-sm">{r.responsableNombre}</TableCell>
-                  <TableCell className="text-right">{r.lineasCount}</TableCell>
-                  <TableCell className="text-right">{r.productosCount}</TableCell>
-                  <TableCell className="text-right font-medium">{formatNumberChile(r.totalPiezas, 0)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{fmtEntero(r.lineasCount)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{fmtEntero(r.productosCount)}</TableCell>
+                  <TableCell className="text-right font-medium tabular-nums">{fmtEntero(r.totalPiezas)}</TableCell>
                   <TableCell onClick={(e) => e.stopPropagation()}>
-                    <CanEdit>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-7 shrink-0 gap-1.5 px-2 text-xs"
-                        asChild
-                      >
-                        <Link href={`${basePath}/${r.id}/editar`}>
-                          <Pencil className="h-3.5 w-3.5" />
-                          Editar
-                        </Link>
-                      </Button>
-                    </CanEdit>
+                    <RowActions viewHref={`${basePath}/${r.id}`} editHref={canEdit ? `${basePath}/${r.id}/editar` : undefined} />
                   </TableCell>
                 </TableRow>
               ))
             )}
           </TableBody>
         </Table>
-      </div>
+      </TableShell>
 
       <p className="text-xs text-muted-foreground">
-        Haga clic en una fila para ver el detalle o use Editar en la columna de acciones.
+        Haga clic en una fila para ver el detalle o use las acciones de la última columna.
       </p>
     </div>
   )

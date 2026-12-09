@@ -1,5 +1,6 @@
 import Link from 'next/link'
-import { BookOpen, ChevronRight } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
+import { PageHeader } from '@/components/app'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { DASHBOARD_HELP_ARTICLES } from '@/lib/dashboard-help-content'
 
@@ -9,16 +10,11 @@ export const metadata = {
 
 export default function AyudaIndexPage() {
   return (
-    <div className="mx-auto max-w-3xl space-y-8">
-      <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-foreground">
-          <BookOpen className="h-7 w-7 text-primary" aria-hidden />
-          Ayuda del sistema
-        </h1>
-        <p className="mt-2 text-muted-foreground">
-          Guías breves por módulo. Si no ves una opción en el menú, puede estar desactivada para tu usuario.
-        </p>
-      </div>
+    <div className="max-w-3xl space-y-6">
+      <PageHeader
+        title="Ayuda del sistema"
+        description="Guías breves por módulo. Si no ve una opción en el menú, puede estar desactivada para su usuario."
+      />
 
       <ul className="space-y-3">
         {DASHBOARD_HELP_ARTICLES.map((a) => (

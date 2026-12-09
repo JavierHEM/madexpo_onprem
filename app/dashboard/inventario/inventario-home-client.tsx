@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
+import { EmptyState } from '@/components/app'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft, ClipboardList, Package } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -25,15 +26,18 @@ export function InventarioHomeClient({
 
   if (sectors.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed bg-muted/20 p-10 text-center">
-        <p className="text-muted-foreground">
-          No hay sectores de inventario activos. Un administrador debe crearlos en{' '}
-          <Link href="/dashboard/inventario/sectores" className="font-medium text-primary underline underline-offset-2">
-            Maestros → Inventario — sectores
-          </Link>
-          .
-        </p>
-      </div>
+      <EmptyState
+        title="Sin sectores de inventario activos"
+        description={
+          <>
+            Un administrador debe crearlos en{' '}
+            <Link href="/dashboard/inventario/sectores" className="font-medium text-primary underline underline-offset-2">
+              Maestros → Inventario — sectores
+            </Link>
+            .
+          </>
+        }
+      />
     )
   }
 

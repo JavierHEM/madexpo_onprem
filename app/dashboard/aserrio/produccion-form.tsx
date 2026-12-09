@@ -1,10 +1,6 @@
 'use client'
 
-import {
-  filterMaquinasByModulo,
-  maquinaSectorEmptyHint,
-  maquinaSectorForModulo,
-} from '@/lib/maquina-sectores'
+import { filterMaquinasByModulo, maquinaSectorEmptyHint, maquinaSectorForModulo } from '@/lib/maquina-sectores'
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
@@ -12,12 +8,9 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ProductoSearchSelect } from '@/components/productos/producto-search-select'
 import { saveAserrioProduccion } from '@/lib/actions/aserrio'
-import {
-  ASERRIO_PRODUCCION_MOTIVOS,
-  isAserrioProduccionMotivo,
-} from '@/lib/aserrio-produccion-motivos'
+import { ASERRIO_PRODUCCION_MOTIVOS, isAserrioProduccionMotivo } from '@/lib/aserrio-produccion-motivos'
 import { getLocalDateISO } from '@/lib/date'
-import { formatNumberChile } from '@/lib/format'
+import { fmtM3 } from '@/lib/formato'
 import type { ProductoSelectOption } from '@/lib/producto-select-types'
 import { Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -63,10 +56,7 @@ export function ProduccionForm({
     [machines, registro?.maquinaId]
   )
 
-  const m3 =
-    selectedProduct && cantidad > 0
-      ? cantidad * parseFloat(selectedProduct.mts3.replace(',', '.'))
-      : 0
+  const m3 = selectedProduct && cantidad > 0 ? cantidad * parseFloat(selectedProduct.mts3.replace(',', '.')) : 0
   const ppp = selectedProduct?.piezasPorPaquete ?? null
   const requiereMotivo = ppp != null && cantidad > 0 && cantidad < ppp
   const invalidoMayor = ppp != null && cantidad > ppp
@@ -135,10 +125,7 @@ export function ProduccionForm({
   const isModal = variant === 'modal'
 
   return (
-    <form
-      onSubmit={onSubmit}
-      className={cn(isModal ? 'space-y-4' : 'mx-auto max-w-xl space-y-4')}
-    >
+    <form onSubmit={onSubmit} className={cn(isModal ? 'space-y-4' : 'mx-auto max-w-xl space-y-4')}>
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <Label>Fecha</Label>
@@ -207,13 +194,11 @@ export function ProduccionForm({
           <div className="flex flex-col gap-2">
             <Label>m³</Label>
             <div className="flex h-10 items-center rounded-md border border-input bg-muted/30 px-3 text-sm">
-              {cantidad > 0 && selectedProduct ? formatNumberChile(m3, 4) : '—'}
+              {cantidad > 0 && selectedProduct ? fmtM3(m3) : '—'}
             </div>
           </div>
         </div>
-        <p className="text-xs text-muted-foreground sm:pl-0">
-          Volumen del producto × cantidad (desde tabla producto)
-        </p>
+        <p className="text-xs text-muted-foreground sm:pl-0">Volumen del producto × cantidad (desde tabla producto)</p>
       </div>
       {ppp != null && (
         <p className="text-sm text-muted-foreground">
@@ -221,9 +206,7 @@ export function ProduccionForm({
           {requiereMotivo && (
             <span className="block text-destructive">Debe seleccionar un motivo si la cantidad es menor.</span>
           )}
-          {invalidoMayor && (
-            <span className="block text-destructive">La cantidad no puede superar {ppp}.</span>
-          )}
+          {invalidoMayor && <span className="block text-destructive">La cantidad no puede superar {ppp}.</span>}
         </p>
       )}
       {requiereMotivo && (
@@ -246,7 +229,7 @@ export function ProduccionForm({
       )}
       {!isModal && (
         <p className="text-sm">
-          Volumen salida: <strong>{formatNumberChile(m3, 4)}</strong> m³
+          Volumen salida: <strong>{fmtM3(m3)}</strong> m³
         </p>
       )}
       <div className={cn('flex gap-3', isModal && 'justify-end pt-2')}>

@@ -1,26 +1,32 @@
 'use client'
 
-import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, Download, FileText, Loader2 } from 'lucide-react'
+import { Factory, Gauge, Loader2, Percent } from 'lucide-react'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
+import {
+  ExportButtons,
+  FilterBar,
+  FilterField,
+  KpiCard,
+  KpiGrid,
+  PageHeader,
+  TableEmptyRow,
+  TableShell,
+} from '@/components/app'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { getConsumoMaquinaData } from '@/lib/actions/consumo-maquina'
 import {
   buildConsumoMaquinaReport,
   etiquetaCentroCosto,
-  formatRendimiento,
   PROCESOS_CONSUMO,
   SIN_CENTRO_COSTO,
   type MovimientoMaquinaRow,
   type ProcesoConsumo,
 } from '@/lib/consumo-maquina-report'
-import { formatDateCL, getLocalDateISO } from '@/lib/date'
-import { formatNumberChile } from '@/lib/format'
+import { getLocalDateISO } from '@/lib/date'
+import { fmtEntero, fmtFecha, fmtM3, fmtPct } from '@/lib/formato'
 
 const TODOS = ''
 /** Filas de detalle que se dibujan en pantalla; el Excel lleva todas. */
@@ -37,7 +43,7 @@ function TablaDetalle({ filas }: { filas: MovimientoMaquinaRow[] }) {
   const visibles = filas.slice(0, MAX_FILAS_PANTALLA)
   return (
     <div className="space-y-2">
-      <div className="overflow-x-auto rounded-lg border bg-card">
+      <TableShell>
         <Table>
           <TableHeader>
             <TableRow>
@@ -55,15 +61,11 @@ function TablaDetalle({ filas }: { filas: MovimientoMaquinaRow[] }) {
           </TableHeader>
           <TableBody>
             {visibles.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={10} className="py-10 text-center text-muted-foreground">
-                  Sin registros con los filtros seleccionados.
-                </TableCell>
-              </TableRow>
+              <TableEmptyRow colSpan={10}>Sin registros en el período seleccionado.</TableEmptyRow>
             ) : (
               visibles.map((f, i) => (
                 <TableRow key={`${f.fecha}-${f.maquina}-${f.referencia}-${i}`}>
-                  <TableCell className="whitespace-nowrap">{formatDateCL(f.fecha)}</TableCell>
+                  <TableCell className="whitespace-nowrap">{fmtFecha(f.fecha)}</TableCell>
                   <TableCell>{f.turno ?? '—'}</TableCell>
                   <TableCell className="whitespace-nowrap">{f.proceso}</TableCell>
                   <TableCell className="whitespace-nowrap">{f.maquina}</TableCell>
@@ -73,18 +75,18 @@ function TablaDetalle({ filas }: { filas: MovimientoMaquinaRow[] }) {
                   </TableCell>
                   <TableCell className="font-mono text-xs">{f.codigoSoftland ?? '—'}</TableCell>
                   <TableCell className="whitespace-nowrap text-xs">{etiquetaCentroCosto(f)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatNumberChile(f.piezas)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatNumberChile(f.m3, 3)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{fmtEntero(f.piezas)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{fmtM3(f.m3)}</TableCell>
                   <TableCell className="max-w-[160px] truncate font-mono text-xs">{f.referencia ?? '—'}</TableCell>
                 </TableRow>
               ))
             )}
           </TableBody>
         </Table>
-      </div>
+      </TableShell>
       {filas.length > MAX_FILAS_PANTALLA ? (
         <p className="text-xs text-muted-foreground">
-          Se muestran {MAX_FILAS_PANTALLA} de {formatNumberChile(filas.length)} registros. El Excel incluye todos.
+          Se muestran {MAX_FILAS_PANTALLA} de {fmtEntero(filas.length)} registros. El Excel incluye todos.
         </p>
       ) : null}
     </div>
@@ -178,11 +180,7 @@ export function ConsumoMaquinaReportClient() {
       toast.error('No hay datos para exportar con los filtros actuales.')
       return
     }
-    try {
-      ;(await import('@/lib/consumo-maquina-export')).exportConsumoMaquinaExcel(report, filtrosTexto)
-    } catch {
-      toast.error('No se pudo generar el archivo de exportación')
-    }
+    ;(await import('@/lib/consumo-maquina-export')).exportConsumoMaquinaExcel(report, filtrosTexto)
   }
 
   async function exportarPdf() {
@@ -190,119 +188,84 @@ export function ConsumoMaquinaReportClient() {
       toast.error('No hay datos para exportar con los filtros actuales.')
       return
     }
-    try {
-      await (await import('@/lib/consumo-maquina-export-pdf')).exportConsumoMaquinaPdf(report, filtrosTexto)
-    } catch {
-      toast.error('No se pudo generar el archivo de exportación')
-    }
+    await (await import('@/lib/consumo-maquina-export-pdf')).exportConsumoMaquinaPdf(report, filtrosTexto)
   }
 
   const t = report.totales
 
   return (
     <div className="space-y-6">
-      <header className="space-y-3">
-        <Button variant="ghost" size="sm" className="-ml-2 w-fit" asChild>
-          <Link href="/dashboard/reportes">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Volver a reportes
-          </Link>
-        </Button>
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">Consumo y rendimiento por máquina</h1>
-          <p className="mt-1 text-muted-foreground">
-            Lo que consume y produce cada máquina por fecha, producto y centro de costo. Rendimiento = m³
-            producidos / m³ consumidos.
-          </p>
-        </div>
-      </header>
+      <PageHeader
+        title="Consumo y rendimiento por máquina"
+        description="Lo que consume y produce cada máquina por fecha, producto y centro de costo. Rendimiento = m³ producidos / m³ consumidos."
+        back={{ href: '/dashboard/reportes', label: 'Volver a reportes' }}
+        actions={<ExportButtons onExcel={exportar} onPdf={exportarPdf} disabled={loading} />}
+      />
 
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
-        <div className="grid flex-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <div className="space-y-1">
-            <Label htmlFor="cm-desde">Fecha inicial</Label>
-            <Input id="cm-desde" type="date" value={fechaDesde} onChange={(e) => setFechaDesde(e.target.value)} />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="cm-hasta">Fecha final</Label>
-            <Input
-              id="cm-hasta"
-              type="date"
-              value={fechaHasta}
-              min={fechaDesde || undefined}
-              onChange={(e) => setFechaHasta(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="cm-proceso">Proceso</Label>
-            <select
-              id="cm-proceso"
-              className={selectClass}
-              value={proceso}
-              onChange={(e) => {
-                setProceso(e.target.value)
-                setMaquinaId(TODOS)
-              }}
-            >
-              <option value={TODOS}>Todos</option>
-              {PROCESOS_CONSUMO.map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="cm-maquina">Máquina</Label>
-            <select id="cm-maquina" className={selectClass} value={maquinaId} onChange={(e) => setMaquinaId(e.target.value)}>
-              <option value={TODOS}>Todas</option>
-              {maquinas.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.nombre}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="cm-cc">Centro de costo</Label>
-            <select id="cm-cc" className={selectClass} value={centroCosto} onChange={(e) => setCentroCosto(e.target.value)}>
-              <option value={TODOS}>Todos</option>
-              {centros.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          {loading ? <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /> : null}
-          <Button type="button" variant="outline" onClick={exportar} disabled={loading}>
-            <Download className="mr-2 h-4 w-4" />
-            Exportar Excel
-          </Button>
-          <Button type="button" onClick={exportarPdf} disabled={loading}>
-            <FileText className="mr-2 h-4 w-4" />
-            Exportar PDF
-          </Button>
-        </div>
-      </div>
+      <FilterBar actions={loading ? <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-label="Cargando" /> : null}>
+        <FilterField label="Fecha inicial" htmlFor="cm-desde">
+          <Input id="cm-desde" type="date" value={fechaDesde} onChange={(e) => setFechaDesde(e.target.value)} />
+        </FilterField>
+        <FilterField label="Fecha final" htmlFor="cm-hasta">
+          <Input
+            id="cm-hasta"
+            type="date"
+            value={fechaHasta}
+            min={fechaDesde || undefined}
+            onChange={(e) => setFechaHasta(e.target.value)}
+          />
+        </FilterField>
+        <FilterField label="Proceso" htmlFor="cm-proceso">
+          <select
+            id="cm-proceso"
+            className={selectClass}
+            value={proceso}
+            onChange={(e) => {
+              setProceso(e.target.value)
+              setMaquinaId(TODOS)
+            }}
+          >
+            <option value={TODOS}>Todos</option>
+            {PROCESOS_CONSUMO.map((p) => (
+              <option key={p} value={p}>
+                {p}
+              </option>
+            ))}
+          </select>
+        </FilterField>
+        <FilterField label="Máquina" htmlFor="cm-maquina">
+          <select id="cm-maquina" className={selectClass} value={maquinaId} onChange={(e) => setMaquinaId(e.target.value)}>
+            <option value={TODOS}>Todas</option>
+            {maquinas.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.nombre}
+              </option>
+            ))}
+          </select>
+        </FilterField>
+        <FilterField label="Centro de costo" htmlFor="cm-cc">
+          <select id="cm-cc" className={selectClass} value={centroCosto} onChange={(e) => setCentroCosto(e.target.value)}>
+            <option value={TODOS}>Todos</option>
+            {centros.map((c) => (
+              <option key={c.value} value={c.value}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        </FilterField>
+      </FilterBar>
 
-      <section className="grid gap-3 sm:grid-cols-3">
-        {[
-          ['m³ consumidos', formatNumberChile(t.m3Consumo, 3), `${formatNumberChile(t.registrosConsumo)} registros`],
-          ['m³ producidos', formatNumberChile(t.m3Produccion, 3), `${formatNumberChile(t.registrosProduccion)} registros`],
-          proceso
-            ? ['Rendimiento', formatRendimiento(t.rendimiento), `${proceso}: producido / consumido`]
-            : ['Rendimiento', '—', 'Elija un proceso: las etapas en cadena no se suman entre sí'],
-        ].map(([label, valor, sub]) => (
-          <div key={label} className="rounded-lg border bg-card p-4">
-            <p className="text-sm text-muted-foreground">{label}</p>
-            <p className="text-2xl font-semibold tabular-nums text-foreground">{valor}</p>
-            <p className="text-xs text-muted-foreground">{sub}</p>
-          </div>
-        ))}
-      </section>
+      <KpiGrid cols={3}>
+        <KpiCard label="m³ consumidos" value={fmtM3(t.m3Consumo)} hint={`${fmtEntero(t.registrosConsumo)} registros`} icon={Gauge} />
+        <KpiCard label="m³ producidos" value={fmtM3(t.m3Produccion)} hint={`${fmtEntero(t.registrosProduccion)} registros`} icon={Factory} />
+        <KpiCard
+          label="Rendimiento"
+          value={proceso ? fmtPct(t.rendimiento) : '—'}
+          hint={proceso ? `${proceso}: producido / consumido` : 'Elija un proceso: las etapas en cadena no se suman entre sí'}
+          icon={Percent}
+          tone={proceso ? 'primary' : 'default'}
+        />
+      </KpiGrid>
 
       <Tabs defaultValue="resumen">
         <TabsList>
@@ -311,7 +274,7 @@ export function ConsumoMaquinaReportClient() {
           <TabsTrigger value="produccion">Producción ({report.producciones.length})</TabsTrigger>
         </TabsList>
         <TabsContent value="resumen">
-          <div className="overflow-x-auto rounded-lg border bg-card">
+          <TableShell>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -326,38 +289,34 @@ export function ConsumoMaquinaReportClient() {
               </TableHeader>
               <TableBody>
                 {report.porMaquina.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={7} className="py-10 text-center text-muted-foreground">
-                      Sin movimientos en el período.
-                    </TableCell>
-                  </TableRow>
+                  <TableEmptyRow colSpan={7}>Sin registros en el período seleccionado.</TableEmptyRow>
                 ) : (
                   <>
                     {report.porMaquina.map((m) => (
                       <TableRow key={`${m.proceso}-${m.maquina}`}>
                         <TableCell>{m.proceso}</TableCell>
                         <TableCell>{m.maquina}</TableCell>
-                        <TableCell className="text-right tabular-nums">{formatNumberChile(m.piezasConsumo)}</TableCell>
-                        <TableCell className="text-right tabular-nums">{formatNumberChile(m.m3Consumo, 3)}</TableCell>
-                        <TableCell className="text-right tabular-nums">{formatNumberChile(m.piezasProduccion)}</TableCell>
-                        <TableCell className="text-right tabular-nums">{formatNumberChile(m.m3Produccion, 3)}</TableCell>
-                        <TableCell className="text-right tabular-nums">{formatRendimiento(m.rendimiento)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{fmtEntero(m.piezasConsumo)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{fmtM3(m.m3Consumo)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{fmtEntero(m.piezasProduccion)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{fmtM3(m.m3Produccion)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{fmtPct(m.rendimiento)}</TableCell>
                       </TableRow>
                     ))}
                     {report.porProceso.map((p) => (
                       <TableRow key={`proc-${p.proceso}`} className="bg-muted/30 font-medium">
                         <TableCell colSpan={3}>Total {p.proceso}</TableCell>
-                        <TableCell className="text-right tabular-nums">{formatNumberChile(p.m3Consumo, 3)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{fmtM3(p.m3Consumo)}</TableCell>
                         <TableCell />
-                        <TableCell className="text-right tabular-nums">{formatNumberChile(p.m3Produccion, 3)}</TableCell>
-                        <TableCell className="text-right tabular-nums">{formatRendimiento(p.rendimiento)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{fmtM3(p.m3Produccion)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{fmtPct(p.rendimiento)}</TableCell>
                       </TableRow>
                     ))}
                   </>
                 )}
               </TableBody>
             </Table>
-          </div>
+          </TableShell>
           {report.porMaquina.some((m) => m.proceso === 'Aserradero') && (
             <p className="mt-2 text-xs text-muted-foreground">
               En aserradero el consumo de trozos se registra en la máquina &quot;Aserradero&quot; y la producción en las

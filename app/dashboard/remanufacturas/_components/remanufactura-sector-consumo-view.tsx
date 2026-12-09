@@ -1,34 +1,23 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { ExportButtons, FilterBar, FilterField, TableEmptyRow, TableShell, RowActions } from '@/components/app'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { TiempoMuertoFormDialog } from '@/components/tiempos-muertos/tiempo-muerto-form-dialog'
 import { PaqueteEtiquetaCell } from '@/components/paquetes/paquete-etiqueta-cell'
 import { RemanufacturaManualConsumoForm } from '@/app/dashboard/remanufacturas/_components/remanufactura-manual-consumo-form'
 import { RemanufacturaConsumoForm } from '@/app/dashboard/remanufacturas/consumo/remanufactura-consumo-form'
 import { parseEtiquetaPaquete } from '@/lib/parse-etiqueta-paquete'
-import { formatDateCL, getLocalDateISO } from '@/lib/date'
-import { formatNumberChile } from '@/lib/format'
+import { getLocalDateISO } from '@/lib/date'
+import { fmtEntero, fmtFecha, fmtM3 } from '@/lib/formato'
 import { deleteRemanufactura } from '@/lib/actions/remanufactura'
 import { useCanEdit } from '@/hooks/use-can-edit'
 import { useDeleteRecord } from '@/hooks/use-delete-record'
 import { useRouter } from 'next/navigation'
-import { Clock, Download, Plus } from 'lucide-react'
+import { Clock, Plus } from 'lucide-react'
 import type { RemanufacturaSectorId } from '@/lib/remanufactura-sectors'
 import type { RemanufacturaSectorConsumoRow } from '@/lib/types/remanufactura-rows'
 import { toast } from 'sonner'
@@ -76,15 +65,9 @@ function ConsumoRowPaqueteCell({ reg }: { reg: RemanufacturaSectorConsumoRow }) 
   const first = reg.entradas[0]!
   return (
     <div className="space-y-0">
-      <PaqueteEtiquetaCell
-        compact
-        codigoQr={first.paquete.codigoQr}
-        etiqueta={first.paquete.etiqueta}
-      />
+      <PaqueteEtiquetaCell compact codigoQr={first.paquete.codigoQr} etiqueta={first.paquete.etiqueta} />
       {reg.entradas.length > 1 ? (
-        <p className="text-[11px] leading-tight text-muted-foreground">
-          +{reg.entradas.length - 1} paq. más
-        </p>
+        <p className="text-[11px] leading-tight text-muted-foreground">+{reg.entradas.length - 1} paq. más</p>
       ) : null}
     </div>
   )
@@ -97,7 +80,12 @@ export function RemanufacturaSectorConsumoView({
   listPath,
 }: {
   sector: RemanufacturaSectorId
-  machines: { id: string; nombre: string; sector: string | null; codigo: string | null }[]
+  machines: {
+    id: string
+    nombre: string
+    sector: string | null
+    codigo: string | null
+  }[]
   registros: RemanufacturaSectorConsumoRow[]
   listPath: string
 }) {
@@ -132,8 +120,7 @@ export function RemanufacturaSectorConsumoView({
     return rows
   }, [registros, fechaDesde, fechaHasta, maquinaFiltro, busqueda])
 
-  const hasFiltrosActivos =
-    !!fechaDesde || fechaHasta !== getLocalDateISO() || !!busqueda.trim() || !!maquinaFiltro
+  const hasFiltrosActivos = !!fechaDesde || fechaHasta !== getLocalDateISO() || !!busqueda.trim() || !!maquinaFiltro
 
   const editManual = editing && editing.modo === 'manual'
   const editQr = editing && editing.modo === 'qr'
@@ -172,16 +159,14 @@ export function RemanufacturaSectorConsumoView({
 
   async function exportExcel() {
     if (filtered.length === 0) {
-      toast('No hay datos para exportar')
+      toast.error('No hay datos para exportar con los filtros actuales.')
       return
     }
     const historialRows = filtered.map((r) => {
       const firstQr = r.entradas[0]
-      const parsed = firstQr
-        ? parseEtiquetaPaquete(firstQr.paquete.etiqueta, firstQr.paquete.codigoQr)
-        : null
+      const parsed = firstQr ? parseEtiquetaPaquete(firstQr.paquete.etiqueta, firstQr.paquete.codigoQr) : null
       return {
-        Fecha: formatDateCL(r.fecha),
+        Fecha: fmtFecha(r.fecha),
         Turno: r.turno ?? '—',
         Máquina: r.maquinaNombre ?? '—',
         'Código paquete': parsed?.codigo ?? '—',
@@ -229,10 +214,7 @@ export function RemanufacturaSectorConsumoView({
               Tiempos muertos
             </Button>
           ) : null}
-          <Button type="button" variant="outline" onClick={exportExcel}>
-            <Download className="mr-2 h-4 w-4" />
-            Exportar Excel
-          </Button>
+          <ExportButtons onExcel={exportExcel} disabled={filtered.length === 0} />
           {canEdit && sector !== 1 ? (
             <Button
               type="button"
@@ -262,19 +244,19 @@ export function RemanufacturaSectorConsumoView({
       </div>
 
       <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="flex min-w-[200px] flex-1 flex-col">
-            <label className="mb-1 text-xs text-muted-foreground">Buscar</label>
+        <FilterBar>
+          <FilterField label="Buscar" htmlFor="rmc-f1">
             <Input
+              id="rmc-f1"
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
               placeholder="Código QR, producto, máquina…"
               className="h-9"
             />
-          </div>
-          <div className="flex flex-col">
-            <label className="mb-1 text-xs text-muted-foreground">Máquina</label>
+          </FilterField>
+          <FilterField label="Máquina" htmlFor="rmc-f2">
             <select
+              id="rmc-f2"
               className="flex h-9 w-44 rounded-md border border-input bg-background px-3 text-sm"
               value={maquinaFiltro}
               onChange={(e) => setMaquinaFiltro(e.target.value)}
@@ -286,26 +268,26 @@ export function RemanufacturaSectorConsumoView({
                 </option>
               ))}
             </select>
-          </div>
-          <div className="flex flex-col">
-            <label className="mb-1 text-xs text-muted-foreground">Fecha desde</label>
+          </FilterField>
+          <FilterField label="Fecha inicial" htmlFor="rmc-f3">
             <Input
+              id="rmc-f3"
               type="date"
               value={fechaDesde}
               onChange={(e) => setFechaDesde(e.target.value)}
               className="h-9 w-40"
             />
-          </div>
-          <div className="flex flex-col">
-            <label className="mb-1 text-xs text-muted-foreground">Fecha hasta</label>
+          </FilterField>
+          <FilterField label="Fecha final" htmlFor="rmc-f4">
             <Input
+              id="rmc-f4"
               type="date"
               value={fechaHasta}
               onChange={(e) => setFechaHasta(e.target.value)}
               className="h-9 w-40"
               min={fechaDesde || undefined}
             />
-          </div>
+          </FilterField>
           {hasFiltrosActivos && (
             <Button
               type="button"
@@ -321,10 +303,8 @@ export function RemanufacturaSectorConsumoView({
               Limpiar filtros
             </Button>
           )}
-          <div className="ml-auto self-end text-xs text-muted-foreground">
-            {filtered.length} registro(s)
-          </div>
-        </div>
+          <div className="ml-auto self-end text-xs text-muted-foreground">{filtered.length} registro(s)</div>
+        </FilterBar>
       </div>
 
       {canEdit && panel === 'manual' && (sector !== 1 || editManual) && (
@@ -354,16 +334,14 @@ export function RemanufacturaSectorConsumoView({
         </div>
       )}
 
-      <div className="dashboard-table-shell overflow-x-auto [&_td]:py-1.5 [&_th]:py-2">
+      <TableShell className="[&_td]:py-1.5 [&_th]:py-2">
         <Table>
           <TableHeader>
-            <TableRow className="dashboard-table-header-row">
+            <TableRow>
               <TableHead className="text-xs font-semibold text-foreground">Fecha</TableHead>
               <TableHead className="w-14 text-xs font-semibold text-foreground">Turno</TableHead>
               <TableHead className="text-xs font-semibold text-foreground">Máquina</TableHead>
-              <TableHead className="min-w-[12rem] text-xs font-semibold text-foreground">
-                Paquete ingresado
-              </TableHead>
+              <TableHead className="min-w-[12rem] text-xs font-semibold text-foreground">Paquete ingresado</TableHead>
               <TableHead className="w-16 text-right text-xs font-semibold text-foreground">Piezas</TableHead>
               <TableHead className="w-12 text-right text-xs font-semibold text-foreground">Paq.</TableHead>
               <TableHead className="w-20 text-right text-xs font-semibold text-foreground">M³</TableHead>
@@ -374,19 +352,13 @@ export function RemanufacturaSectorConsumoView({
           </TableHeader>
           <TableBody>
             {filtered.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={8} className="h-16 py-4 text-center text-sm text-muted-foreground">
-                  {hasFiltrosActivos
-                    ? 'No hay registros que coincidan con los filtros.'
-                    : 'No hay registros de consumo.'}
-                </TableCell>
-              </TableRow>
+              <TableEmptyRow colSpan={8}>
+                {hasFiltrosActivos ? 'No hay registros que coincidan con los filtros.' : 'No hay registros de consumo.'}
+              </TableEmptyRow>
             ) : (
               filtered.map((reg) => (
                 <TableRow key={reg.id} className="border-border">
-                  <TableCell className="whitespace-nowrap text-xs font-medium">
-                    {formatDateCL(reg.fecha)}
-                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-xs font-medium">{fmtFecha(reg.fecha)}</TableCell>
                   <TableCell className="text-xs">{reg.turno ?? '—'}</TableCell>
                   <TableCell className="max-w-[7rem] truncate text-xs" title={reg.maquinaNombre ?? undefined}>
                     {reg.maquinaNombre ?? '—'}
@@ -394,55 +366,34 @@ export function RemanufacturaSectorConsumoView({
                   <TableCell className="align-top">
                     <ConsumoRowPaqueteCell reg={reg} />
                   </TableCell>
-                  <TableCell className="text-right text-xs tabular-nums">{reg.totalPiezas}</TableCell>
-                  <TableCell className="text-right text-xs tabular-nums">{reg.numeroPaquetes ?? '—'}</TableCell>
-                  <TableCell className="text-right text-xs tabular-nums">
-                    {formatNumberChile(parseFloat(reg.mts3), 4)}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap py-1.5 text-right align-middle">
-                    <div className="inline-flex flex-nowrap items-center justify-end gap-1">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-6 shrink-0 px-2 text-xs"
-                        onClick={() => setViewing(reg)}
-                      >
-                        Ver
-                      </Button>
-                      {canEdit ? (
-                        <>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="h-6 shrink-0 px-2 text-xs"
-                            onClick={() => {
-                              setEditing(reg)
-                              setPanel(reg.modo === 'qr' ? 'qr' : 'manual')
-                              window.scrollTo({ top: 0, behavior: 'smooth' })
-                            }}
-                          >
-                            Editar
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="h-6 shrink-0 px-2 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
-                            onClick={() =>
-                              void deleteRecord({
-                                title: 'Eliminar registro de consumo',
-                                description:
-                                  'Se eliminará este registro y sus datos asociados. Los paquetes QR de ingreso pueden reactivarse. Esta acción no se puede deshacer.',
-                                action: () => deleteRemanufactura(reg.id),
-                              })
-                            }
-                          >
-                            Eliminar
-                          </Button>
-                        </>
-                      ) : null}
+                  <TableCell className="text-right text-xs tabular-nums">{fmtEntero(reg.totalPiezas)}</TableCell>
+                  <TableCell className="text-right text-xs tabular-nums">{fmtEntero(reg.numeroPaquetes)}</TableCell>
+                  <TableCell className="text-right text-xs tabular-nums">{fmtM3(parseFloat(reg.mts3))}</TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex items-center justify-end gap-1">
+                      <RowActions
+                        onView={() => setViewing(reg)}
+                        onEdit={
+                          canEdit
+                            ? () => {
+                                setEditing(reg)
+                                setPanel(reg.modo === 'qr' ? 'qr' : 'manual')
+                                window.scrollTo({ top: 0, behavior: 'smooth' })
+                              }
+                            : undefined
+                        }
+                        onDelete={
+                          canEdit
+                            ? () =>
+                                void deleteRecord({
+                                  title: 'Eliminar registro de consumo',
+                                  description:
+                                    'Se eliminará este registro y sus datos asociados. Los paquetes QR de ingreso pueden reactivarse. Esta acción no se puede deshacer.',
+                                  action: () => deleteRemanufactura(reg.id),
+                                })
+                            : undefined
+                        }
+                      />
                     </div>
                   </TableCell>
                 </TableRow>
@@ -450,7 +401,7 @@ export function RemanufacturaSectorConsumoView({
             )}
           </TableBody>
         </Table>
-      </div>
+      </TableShell>
 
       <Dialog open={!!viewing} onOpenChange={(o) => !o && setViewing(null)}>
         <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
@@ -458,7 +409,7 @@ export function RemanufacturaSectorConsumoView({
             <DialogTitle>Detalle de consumo — remanufactura</DialogTitle>
             {viewing && (
               <p className="text-sm text-muted-foreground">
-                Registro del {formatDateCL(viewing.fecha)}
+                Registro del {fmtFecha(viewing.fecha)}
                 {viewing.maquinaNombre ? ` · ${viewing.maquinaNombre}` : ''}
               </p>
             )}
@@ -468,7 +419,7 @@ export function RemanufacturaSectorConsumoView({
               <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="rounded-lg border bg-muted/30 px-3 py-2.5">
                   <dt className="text-xs font-medium text-muted-foreground">Fecha</dt>
-                  <dd className="mt-0.5 text-sm font-medium">{formatDateCL(viewing.fecha)}</dd>
+                  <dd className="mt-0.5 text-sm font-medium">{fmtFecha(viewing.fecha)}</dd>
                 </div>
                 <div className="rounded-lg border bg-muted/30 px-3 py-2.5">
                   <dt className="text-xs font-medium text-muted-foreground">Turno</dt>
@@ -480,13 +431,11 @@ export function RemanufacturaSectorConsumoView({
                 </div>
                 <div className="rounded-lg border bg-muted/30 px-3 py-2.5">
                   <dt className="text-xs font-medium text-muted-foreground">Total piezas</dt>
-                  <dd className="mt-0.5 text-sm font-medium tabular-nums">{viewing.totalPiezas}</dd>
+                  <dd className="mt-0.5 text-sm font-medium tabular-nums">{fmtEntero(viewing.totalPiezas)}</dd>
                 </div>
                 <div className="rounded-lg border bg-muted/30 px-3 py-2.5 sm:col-span-2 lg:col-span-2">
                   <dt className="text-xs font-medium text-muted-foreground">Total m³</dt>
-                  <dd className="mt-0.5 text-sm font-medium tabular-nums">
-                    {formatNumberChile(parseFloat(viewing.mts3), 4)}
-                  </dd>
+                  <dd className="mt-0.5 text-sm font-medium tabular-nums">{fmtM3(parseFloat(viewing.mts3))}</dd>
                 </div>
               </dl>
 
@@ -511,10 +460,10 @@ export function RemanufacturaSectorConsumoView({
                     Código del paquete de aserradero/re-aserrío ingresado. Al registrar consumo el QR queda
                     inhabilitado; el código nuevo se genera al registrar producción en remanufactura.
                   </p>
-                  <div className="dashboard-table-shell overflow-x-auto">
+                  <TableShell>
                     <Table>
                       <TableHeader>
-                        <TableRow className="dashboard-table-header-row hover:bg-transparent">
+                        <TableRow>
                           <TableHead className="w-10 text-center font-semibold text-foreground">#</TableHead>
                           <TableHead className="min-w-[140px] font-semibold text-foreground">Paquete</TableHead>
                           <TableHead className="w-24 text-right font-semibold text-foreground">Piezas</TableHead>
@@ -524,33 +473,24 @@ export function RemanufacturaSectorConsumoView({
                       <TableBody>
                         {viewing.entradas.map((e, i) => (
                           <TableRow key={`${viewing.id}-${e.aserrioPaqueteId}`}>
-                            <TableCell className="text-center text-muted-foreground tabular-nums">
-                              {i + 1}
-                            </TableCell>
+                            <TableCell className="text-center text-muted-foreground tabular-nums">{i + 1}</TableCell>
                             <TableCell>
-                              <PaqueteEtiquetaCell
-                                codigoQr={e.paquete.codigoQr}
-                                etiqueta={e.paquete.etiqueta}
-                              />
+                              <PaqueteEtiquetaCell codigoQr={e.paquete.codigoQr} etiqueta={e.paquete.etiqueta} />
                             </TableCell>
-                            <TableCell className="text-right tabular-nums">{e.cantidad}</TableCell>
-                            <TableCell className="text-right tabular-nums">
-                              {formatNumberChile(parseFloat(e.mts3), 4)}
-                            </TableCell>
+                            <TableCell className="text-right tabular-nums">{fmtEntero(e.cantidad)}</TableCell>
+                            <TableCell className="text-right tabular-nums">{fmtM3(parseFloat(e.mts3))}</TableCell>
                           </TableRow>
                         ))}
                         <TableRow className="border-t-2 bg-muted/40 font-medium hover:bg-muted/40">
                           <TableCell colSpan={2} className="text-right text-sm">
                             Totales
                           </TableCell>
-                          <TableCell className="text-right tabular-nums">{viewing.totalPiezas}</TableCell>
-                          <TableCell className="text-right tabular-nums">
-                            {formatNumberChile(parseFloat(viewing.mts3), 4)}
-                          </TableCell>
+                          <TableCell className="text-right tabular-nums">{fmtEntero(viewing.totalPiezas)}</TableCell>
+                          <TableCell className="text-right tabular-nums">{fmtM3(parseFloat(viewing.mts3))}</TableCell>
                         </TableRow>
                       </TableBody>
                     </Table>
-                  </div>
+                  </TableShell>
                 </div>
               )}
             </div>

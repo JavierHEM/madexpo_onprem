@@ -10,7 +10,7 @@ import {
 } from '@/components/ui/dialog'
 import type { RecepcionRow } from '@/lib/recepcion-types'
 import { formatDateCL } from '@/lib/date'
-import { formatNumberChile } from '@/lib/format'
+import { fmtEntero, fmtM3Jas } from '@/lib/formato'
 import {
   EMPRESA_COLOR_PRIMARIO,
   EMPRESA_COLOR_SUAVE,
@@ -270,17 +270,17 @@ export function RecepcionInformeDialog({
                     >
                       <td className="px-2 py-1">{fmtMedida(d.medida)}</td>
                       <td className="px-2 py-1">{d.nombre}</td>
-                      <td className="px-2 py-1 text-right">{d.cantidad}</td>
+                      <td className="px-2 py-1 text-right">{fmtEntero(d.cantidad)}</td>
                       <td className="px-2 py-1 text-right">
-                        {formatNumberChile(parseFloat(d.mts3), 4)}
+                        {fmtM3Jas(parseFloat(d.mts3))}
                       </td>
-                      <td className="px-2 py-1 text-right">{d.cantidadRechazo}</td>
+                      <td className="px-2 py-1 text-right">{fmtEntero(d.cantidadRechazo)}</td>
                       <td className="px-2 py-1 text-right">
-                        {formatNumberChile(parseFloat(d.mts3Rechazo), 5)}
+                        {fmtM3Jas(parseFloat(d.mts3Rechazo))}
                       </td>
-                      <td className="px-2 py-1 text-right font-semibold">{d.cantidad + d.cantidadRechazo}</td>
+                      <td className="px-2 py-1 text-right font-semibold">{fmtEntero(d.cantidad + d.cantidadRechazo)}</td>
                       <td className="px-2 py-1 text-right font-semibold">
-                        {formatNumberChile((parseFloat(d.mts3) || 0) + (parseFloat(d.mts3Rechazo) || 0), 4)}
+                        {fmtM3Jas((parseFloat(d.mts3) || 0) + (parseFloat(d.mts3Rechazo) || 0))}
                       </td>
                     </tr>
                   ))
@@ -293,12 +293,12 @@ export function RecepcionInformeDialog({
                     <td colSpan={2} className="px-2 py-1.5 text-right uppercase">
                       Totales
                     </td>
-                    <td className="px-2 py-1.5 text-right">{totales.cant}</td>
-                    <td className="px-2 py-1.5 text-right">{formatNumberChile(totales.m3, 4)}</td>
-                    <td className="px-2 py-1.5 text-right">{totales.cantRej}</td>
-                    <td className="px-2 py-1.5 text-right">{formatNumberChile(totales.m3Rej, 5)}</td>
-                    <td className="px-2 py-1.5 text-right">{totales.cant + totales.cantRej}</td>
-                    <td className="px-2 py-1.5 text-right">{formatNumberChile(totales.m3 + totales.m3Rej, 4)}</td>
+                    <td className="px-2 py-1.5 text-right">{fmtEntero(totales.cant)}</td>
+                    <td className="px-2 py-1.5 text-right">{fmtM3Jas(totales.m3)}</td>
+                    <td className="px-2 py-1.5 text-right">{fmtEntero(totales.cantRej)}</td>
+                    <td className="px-2 py-1.5 text-right">{fmtM3Jas(totales.m3Rej)}</td>
+                    <td className="px-2 py-1.5 text-right">{fmtEntero(totales.cant + totales.cantRej)}</td>
+                    <td className="px-2 py-1.5 text-right">{fmtM3Jas(totales.m3 + totales.m3Rej)}</td>
                   </tr>
                 )}
               </tbody>
@@ -307,14 +307,14 @@ export function RecepcionInformeDialog({
 
           {/* 5. Resumen */}
           <section className="mt-5 grid grid-cols-3 gap-3">
-            <Resumen label="Piezas aceptadas" value={String(totales.cant)} />
-            <Resumen label="Piezas rechazadas" value={String(totales.cantRej)} />
-            <Resumen label="Total piezas recepcionadas" value={String(totales.cant + totales.cantRej)} destacado />
-            <Resumen label="M³ JAS aceptados" value={formatNumberChile(row.m3Jas, 4)} />
-            <Resumen label="M³ JAS rechazados" value={formatNumberChile(row.m3Rechazo, 5)} />
+            <Resumen label="Piezas aceptadas" value={fmtEntero(totales.cant)} />
+            <Resumen label="Piezas rechazadas" value={fmtEntero(totales.cantRej)} />
+            <Resumen label="Total piezas recepcionadas" value={fmtEntero(totales.cant + totales.cantRej)} destacado />
+            <Resumen label="M³ JAS aceptados" value={fmtM3Jas(row.m3Jas)} />
+            <Resumen label="M³ JAS rechazados" value={fmtM3Jas(row.m3Rechazo)} />
             <Resumen
               label="Total M³ JAS recepcionados"
-              value={formatNumberChile(row.m3Jas + row.m3Rechazo, 4)}
+              value={fmtM3Jas(row.m3Jas + row.m3Rechazo)}
               destacado
             />
           </section>

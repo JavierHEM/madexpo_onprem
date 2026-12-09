@@ -1,15 +1,9 @@
 'use client'
 
 import { useMemo } from 'react'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
-import { formatNumberChile } from '@/lib/format'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { TableEmptyRow, TableShell } from '@/components/app'
+import { fmtEntero, fmtM3Jas } from '@/lib/formato'
 import type { DescortezadoProductionRow } from './types'
 
 function normalizeDateInput(date: string | Date): string {
@@ -94,40 +88,33 @@ export function DescortezadoMonthlySummary({ production }: { production: Descort
         acc.rechazoM3Total += item.rechazoM3Total
         return acc
       },
-      { cantidadTotal: 0, m3Total: 0, rechazoCantidadTotal: 0, rechazoM3Total: 0 }
+      {
+        cantidadTotal: 0,
+        m3Total: 0,
+        rechazoCantidadTotal: 0,
+        rechazoM3Total: 0,
+      }
     )
 
     return { monthlySummary, totals, rechazoManualM3Total }
   }, [production, firstDayStr, lastDayStr])
 
   return (
-    <div className="overflow-hidden rounded-lg border border-border bg-card">
+    <TableShell>
       <Table>
         <TableHeader>
-          <TableRow className="border-b bg-muted/50 hover:bg-muted/50">
-            <TableHead className="text-xs font-semibold uppercase text-muted-foreground">Medida</TableHead>
-            <TableHead className="text-xs font-semibold uppercase text-muted-foreground">Nombre</TableHead>
-            <TableHead className="text-right text-xs font-semibold uppercase text-muted-foreground">
-              Cantidad total
-            </TableHead>
-            <TableHead className="text-right text-xs font-semibold uppercase text-muted-foreground">
-              Rechazo (piezas)
-            </TableHead>
-            <TableHead className="text-right text-xs font-semibold uppercase text-muted-foreground">
-              Total (M³ JAS)
-            </TableHead>
-            <TableHead className="text-right text-xs font-semibold uppercase text-muted-foreground">
-              Rechazo (M³ JAS)
-            </TableHead>
+          <TableRow>
+            <TableHead>Medida</TableHead>
+            <TableHead>Nombre</TableHead>
+            <TableHead className="text-right">Cantidad total</TableHead>
+            <TableHead className="text-right">Rechazo (piezas)</TableHead>
+            <TableHead className="text-right">Total (m³ JAS)</TableHead>
+            <TableHead className="text-right">Rechazo (m³ JAS)</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {monthlySummary.length === 0 ? (
-            <TableRow>
-              <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
-                No hay registros de descortezado en el mes en curso.
-              </TableCell>
-            </TableRow>
+            <TableEmptyRow colSpan={6}>No hay registros de descortezado en el mes en curso.</TableEmptyRow>
           ) : (
             <>
               {monthlySummary.map((summary) => (
@@ -136,21 +123,25 @@ export function DescortezadoMonthlySummary({ production }: { production: Descort
                     {summary.medida.includes('"') ? summary.medida : `${summary.medida}"`}
                   </TableCell>
                   <TableCell>{summary.nombre}</TableCell>
-                  <TableCell className="text-right font-medium">{summary.cantidadTotal}</TableCell>
-                  <TableCell className="text-right font-medium">{summary.rechazoCantidadTotal}</TableCell>
-                  <TableCell className="text-right font-medium">{formatNumberChile(summary.m3Total)}</TableCell>
-                  <TableCell className="text-right font-medium">
-                    {formatNumberChile(summary.rechazoM3Total)}
+                  <TableCell className="text-right font-medium tabular-nums">
+                    {fmtEntero(summary.cantidadTotal)}
+                  </TableCell>
+                  <TableCell className="text-right font-medium tabular-nums">
+                    {fmtEntero(summary.rechazoCantidadTotal)}
+                  </TableCell>
+                  <TableCell className="text-right font-medium tabular-nums">{fmtM3Jas(summary.m3Total)}</TableCell>
+                  <TableCell className="text-right font-medium tabular-nums">
+                    {fmtM3Jas(summary.rechazoM3Total)}
                   </TableCell>
                 </TableRow>
               ))}
               <TableRow className="border-t-2 border-border bg-muted/30 font-semibold">
                 <TableCell colSpan={2}>Total del mes</TableCell>
-                <TableCell className="text-right">{totals.cantidadTotal}</TableCell>
-                <TableCell className="text-right">{totals.rechazoCantidadTotal}</TableCell>
-                <TableCell className="text-right">{formatNumberChile(totals.m3Total)}</TableCell>
-                <TableCell className="text-right">
-                  {formatNumberChile(totals.rechazoM3Total + rechazoManualM3Total)}
+                <TableCell className="text-right tabular-nums">{fmtEntero(totals.cantidadTotal)}</TableCell>
+                <TableCell className="text-right tabular-nums">{fmtEntero(totals.rechazoCantidadTotal)}</TableCell>
+                <TableCell className="text-right tabular-nums">{fmtM3Jas(totals.m3Total)}</TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {fmtM3Jas(totals.rechazoM3Total + rechazoManualM3Total)}
                 </TableCell>
               </TableRow>
               {rechazoManualM3Total > 0 ? (
@@ -158,13 +149,13 @@ export function DescortezadoMonthlySummary({ production }: { production: Descort
                   <TableCell colSpan={5} className="text-right">
                     Incluye rechazo manual (m³ JAS)
                   </TableCell>
-                  <TableCell className="text-right">{formatNumberChile(rechazoManualM3Total)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{fmtM3Jas(rechazoManualM3Total)}</TableCell>
                 </TableRow>
               ) : null}
             </>
           )}
         </TableBody>
       </Table>
-    </div>
+    </TableShell>
   )
 }

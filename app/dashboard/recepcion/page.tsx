@@ -79,13 +79,21 @@ export default async function RecepcionListPage() {
 
   return (
     <div className="space-y-6">
-      <RecepcionKpiCard
-        registrosDia={kpis.registrosDia}
-        m3JasDia={kpis.m3JasDia}
-        m3JasMes={kpis.m3JasMes}
-        diametroDia={kpis.diametroDia}
+      <RecepcionClient
+        rows={listRows}
+        largoNominal={largoNominal}
+        kpis={
+          <RecepcionKpiCard
+            registrosDia={kpis.registrosDia}
+            registrosAyer={kpis.registrosAyer}
+            m3JasDia={kpis.m3JasDia}
+            m3JasMes={kpis.m3JasMes}
+            m3JasMesAnterior={kpis.m3JasMesAnterior}
+            m3RechazoMes={kpis.m3RechazoMes}
+            diametroDia={kpis.diametroDia}
+          />
+        }
       />
-      <RecepcionClient rows={listRows} largoNominal={largoNominal} />
     </div>
   )
 }

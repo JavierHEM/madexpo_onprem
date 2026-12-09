@@ -1,12 +1,11 @@
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { formatDateCL } from '@/lib/date'
+import { fmtFecha } from '@/lib/formato'
 import { mapDbLineasToUi } from '@/lib/inventario-tomas-map'
 import { getInventarioTomaById } from '@/lib/server/inventario-tomas-list'
-import { Button } from '@/components/ui/button'
+import { PageHeader } from '@/components/app'
 import { InventarioTomaClient } from '@/app/dashboard/inventario/toma/[sectorId]/[subsectorId]/inventario-toma-client'
 
 type Params = { tomaId: string }
@@ -43,30 +42,11 @@ export default async function InventarioTomaEditarPage({ params }: { params: Pro
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-            <Link href="/dashboard/inventario/stock-paquetes" className="hover:text-foreground">
-              Ver inventarios
-            </Link>
-            <span>/</span>
-            <Link href={detailPath} className="hover:text-foreground">
-              #{tomaId}
-            </Link>
-            <span>/</span>
-            <span className="font-medium text-foreground">Editar</span>
-          </div>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight">
-            Editar inventario {formatDateCL(fechaStr)}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {raw.sector.nombre} · {raw.subsector.nombre}
-          </p>
-        </div>
-        <Button variant="outline" asChild>
-          <Link href={detailPath}>Cancelar</Link>
-        </Button>
-      </div>
+      <PageHeader
+        title={`Editar inventario ${fmtFecha(fechaStr)}`}
+        description={`#${tomaId} · ${raw.sector.nombre} · ${raw.subsector.nombre}`}
+        back={{ href: detailPath, label: 'Cancelar' }}
+      />
 
       <InventarioTomaClient
         sectorId={String(raw.sectorId)}

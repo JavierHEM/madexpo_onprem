@@ -7,17 +7,10 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { lookupPaqueteCamaraSecado, saveCamaraSecadoIngreso } from '@/lib/actions/camara-secado'
 import { getLocalDateISO } from '@/lib/date'
-import { formatNumberChile } from '@/lib/format'
+import { fmtEntero, fmtM3 } from '@/lib/formato'
 import { Loader2, Plus, QrCode, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import dynamic from 'next/dynamic'
 
 const PaqueteQrScanner = dynamic(
@@ -108,12 +101,7 @@ export function CamaraConsumoForm({ onDone }: { onDone?: () => void }) {
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <Label>Fecha de ingreso</Label>
-            <Input
-              type="date"
-              value={fechaIngreso}
-              onChange={(e) => setFechaIngreso(e.target.value)}
-              required
-            />
+            <Input type="date" value={fechaIngreso} onChange={(e) => setFechaIngreso(e.target.value)} required />
           </div>
           <div>
             <Label>Días programados de secado</Label>
@@ -188,8 +176,8 @@ export function CamaraConsumoForm({ onDone }: { onDone?: () => void }) {
                       {l.etiqueta}
                     </TableCell>
                     <TableCell>{l.productoNombre ?? '—'}</TableCell>
-                    <TableCell className="text-right">{l.cantidadPiezas}</TableCell>
-                    <TableCell className="text-right">{formatNumberChile(parseFloat(l.mts3), 4)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{fmtEntero(l.cantidadPiezas)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{fmtM3(parseFloat(l.mts3))}</TableCell>
                     <TableCell>
                       <Button
                         type="button"
@@ -206,12 +194,12 @@ export function CamaraConsumoForm({ onDone }: { onDone?: () => void }) {
               </TableBody>
             </Table>
             <div className="border-t border-border px-4 py-2 text-right text-sm text-muted-foreground">
-              Total estimado: <strong className="text-foreground">{formatNumberChile(sumM3, 4)}</strong> m³
+              Total estimado: <strong className="text-foreground">{fmtM3(sumM3)}</strong> m³
             </div>
           </div>
         )}
 
-        <Button type="submit" disabled={loading || lineas.length === 0} >
+        <Button type="submit" disabled={loading || lineas.length === 0}>
           {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           Registrar ingreso a cámara
         </Button>

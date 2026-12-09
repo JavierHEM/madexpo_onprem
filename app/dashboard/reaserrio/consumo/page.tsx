@@ -3,6 +3,7 @@ import { toPlain } from '@/lib/json'
 import { getReaserrioConsumoKPIs } from '@/lib/server/reaserrio-kpis'
 import { ReaserrioConsumoKPICard } from '@/components/reaserrio/reaserrio-consumo-kpi-card'
 import { ReaserrioConsumoView } from './reaserrio-consumo-view'
+import { PageHeader } from '@/components/app'
 
 export default async function ReaserrioConsumoPage() {
   const [kpis, machines, registros] = await Promise.all([
@@ -65,17 +66,19 @@ export default async function ReaserrioConsumoPage() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">RE-ASERRIO — CONSUMO</h1>
-        <p className="mt-1 max-w-3xl text-muted-foreground">
-          Registro de ingreso de paquetes provenientes del aserradero (código de paquete o escaneo QR). El volumen se
-          estima según el producto asociado al paquete.
-        </p>
-        <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-          <strong className="text-foreground">Impregnación / Autoclave:</strong> use este módulo (RE-ASERRIO) para
-          registrar consumo asociado a impregnación; en Remanufacturas sector 2 ya no se incluye la Autoclave.
-        </p>
-      </header>
+      <PageHeader
+        title="Re-aserrío: consumo"
+        description={
+          <>
+            Registro de ingreso de paquetes provenientes del aserradero (código de paquete o escaneo QR). El volumen se
+            estima según el producto asociado al paquete.
+            <span className="mt-2 block text-sm">
+              <strong className="text-foreground">Impregnación / Autoclave:</strong> use este módulo (re-aserrío) para
+              registrar consumo asociado a impregnación; en Remanufacturas sector 2 ya no se incluye la Autoclave.
+            </span>
+          </>
+        }
+      />
 
       <ReaserrioConsumoKPICard
         paquetesPiezasDia={kpis.paquetesPiezasDia}

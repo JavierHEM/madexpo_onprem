@@ -1,24 +1,29 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import Link from 'next/link'
+import { Plus, Search } from 'lucide-react'
+import { toast } from 'sonner'
+import {
+  BarList,
+  ChartPanel,
+  Chip,
+  ExportButtons,
+  FilterBar,
+  FilterField,
+  PageHeader,
+  RowActions,
+  TableEmptyRow,
+  TableShell,
+} from '@/components/app'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { RecepcionInformeDialog } from '@/components/recepcion/recepcion-informe-dialog'
-import { formatDateCL, getLocalDateISO } from '@/lib/date'
-import { formatNumberChile } from '@/lib/format'
+import { getLocalDateISO } from '@/lib/date'
+import { fmtEntero, fmtFecha, fmtM3Jas, fmtPct } from '@/lib/formato'
 import type { RecepcionRow } from '@/lib/recepcion-types'
-import { Download, FileText, Pencil, Plus, Search } from 'lucide-react'
-import { RecepcionDeleteButton } from './recepcion-delete-button'
-import { toast } from 'sonner'
+import { useEliminarRecepcion } from './recepcion-delete-button'
 
 function filterByDates(rows: RecepcionRow[], desde: string, hasta: string) {
   return rows.filter((r) => {
@@ -43,10 +48,13 @@ function filterSearch(rows: RecepcionRow[], q: string) {
 export function RecepcionClient({
   rows,
   largoNominal,
+  kpis,
 }: {
   rows: RecepcionRow[]
   largoNominal?: number
+  kpis?: ReactNode
 }) {
+  const eliminar = useEliminarRecepcion()
   const [searchTerm, setSearchTerm] = useState('')
   const [fechaDesde, setFechaDesde] = useState('')
   const [fechaHasta, setFechaHasta] = useState(getLocalDateISO())
@@ -67,66 +75,80 @@ export function RecepcionClient({
     return { ok, rej }
   }, [filtered])
 
+  // Gráficos: m³ JAS aceptado y % de rechazo por proveedor en el período filtrado
+  const porProveedor = useMemo(() => {
+    const mapa = new Map<string, { ok: number; rej: number }>()
+    for (const r of filtered) {
+      const nombre = r.proveedor?.nombre ?? 'Sin proveedor'
+      const acc = mapa.get(nombre) ?? { ok: 0, rej: 0 }
+      acc.ok += r.m3Jas
+      acc.rej += r.m3Rechazo
+      mapa.set(nombre, acc)
+    }
+    return Array.from(mapa, ([nombre, v]) => ({ nombre, ...v }))
+  }, [filtered])
+
+  const barrasVolumen = useMemo(
+    () =>
+      porProveedor
+        .filter((p) => p.ok > 0)
+        .sort((a, b) => b.ok - a.ok)
+        .map((p) => ({ label: p.nombre, value: p.ok, display: fmtM3Jas(p.ok) })),
+    [porProveedor]
+  )
+
+  const barrasRechazo = useMemo(
+    () =>
+      porProveedor
+        .filter((p) => p.ok + p.rej > 0 && p.rej > 0)
+        .map((p) => ({ label: p.nombre, value: p.rej / (p.ok + p.rej) }))
+        .sort((a, b) => b.value - a.value)
+        .map((p) => ({ ...p, display: fmtPct(p.value, 1) })),
+    [porProveedor]
+  )
+
+  const pctRechazoTotal = totales.ok + totales.rej > 0 ? totales.rej / (totales.ok + totales.rej) : 0
+
   async function exportExcel() {
     if (filtered.length === 0) {
-      toast('No hay datos para exportar')
+      toast.error('No hay datos para exportar con los filtros actuales.')
       return
     }
     let name = 'recepcion_trozos'
     if (fechaDesde && fechaHasta) name += `_${fechaDesde}_${fechaHasta}`
     else if (fechaDesde) name += `_desde_${fechaDesde}`
     else if (fechaHasta) name += `_hasta_${fechaHasta}`
-    try {
-      (await import('@/lib/recepcion-export')).exportRecepcionesExcel(filtered, name)
-    } catch {
-      toast.error('No se pudo generar el archivo de exportación')
-    }
+    ;(await import('@/lib/recepcion-export')).exportRecepcionesExcel(filtered, name)
   }
+
+  const hayFiltros = fechaDesde !== '' || fechaHasta !== getLocalDateISO() || searchTerm.trim() !== ''
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">Recepción de Trozos</h1>
-        <p className="mt-1 text-muted-foreground">Gestión de ingresos de materia prima.</p>
-      </header>
+      <PageHeader
+        title="Recepción de trozos"
+        description="Gestión de ingresos de materia prima."
+        actions={
+          <>
+            <ExportButtons onExcel={exportExcel} disabled={filtered.length === 0} />
+            <Button asChild>
+              <Link href="/dashboard/recepcion/nuevo">
+                <Plus aria-hidden />
+                Nueva recepción
+              </Link>
+            </Button>
+          </>
+        }
+      />
 
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
-          <div className="relative w-full min-w-[200px] sm:max-w-md">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Buscar por Guía, Proveedor o Predio..."
-              className="pl-8"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <span className="text-xs text-muted-foreground">Fecha Desde</span>
-            <Input
-              type="date"
-              value={fechaDesde}
-              onChange={(e) => setFechaDesde(e.target.value)}
-              className="w-40"
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <span className="text-xs text-muted-foreground">Fecha Hasta</span>
-            <Input
-              type="date"
-              value={fechaHasta}
-              onChange={(e) => setFechaHasta(e.target.value)}
-              className="w-40"
-              min={fechaDesde || undefined}
-            />
-          </div>
-          {(fechaDesde ||
-            fechaHasta !== getLocalDateISO() ||
-            searchTerm.trim() !== '') && (
+      {kpis}
+
+      <FilterBar
+        actions={
+          hayFiltros ? (
             <Button
               type="button"
               variant="ghost"
-              className="self-end"
               onClick={() => {
                 setFechaDesde('')
                 setFechaHasta(getLocalDateISO())
@@ -135,57 +157,73 @@ export function RecepcionClient({
             >
               Limpiar
             </Button>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="outline" onClick={exportExcel}>
-            <Download className="mr-2 h-4 w-4" />
-            Exportar Excel
-          </Button>
-          <Button
-            asChild
-            className="bg-primary text-primary-foreground hover:bg-primary/90"
-          >
-            <Link href="/dashboard/recepcion/nuevo">
-              <Plus className="mr-2 h-4 w-4" />
-              Nueva Recepción
-            </Link>
-          </Button>
-        </div>
-      </div>
+          ) : null
+        }
+      >
+        <FilterField label="Buscar" htmlFor="rec-buscar">
+          <div className="relative w-full min-w-[240px] sm:w-72">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden />
+            <Input
+              id="rec-buscar"
+              placeholder="Guía, proveedor o predio..."
+              className="pl-8"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+          </div>
+        </FilterField>
+        <FilterField label="Fecha inicial" htmlFor="rec-desde">
+          <Input
+            id="rec-desde"
+            type="date"
+            value={fechaDesde}
+            onChange={(e) => setFechaDesde(e.target.value)}
+            className="w-40"
+          />
+        </FilterField>
+        <FilterField label="Fecha final" htmlFor="rec-hasta">
+          <Input
+            id="rec-hasta"
+            type="date"
+            value={fechaHasta}
+            onChange={(e) => setFechaHasta(e.target.value)}
+            className="w-40"
+            min={fechaDesde || undefined}
+          />
+        </FilterField>
+      </FilterBar>
 
-      <div className="overflow-hidden rounded-lg border border-border bg-card">
+      <TableShell
+        title="Guías del período"
+        meta={
+          <Chip tone="madera">
+            {fmtEntero(filtered.length)} {filtered.length === 1 ? 'guía' : 'guías'} · {fmtM3Jas(totales.ok)} m³ JAS
+          </Chip>
+        }
+      >
         <Table>
           <TableHeader>
-            <TableRow className="border-b bg-muted/50 hover:bg-muted/50">
-              <TableHead className="text-xs font-semibold uppercase text-muted-foreground">ID</TableHead>
-              <TableHead className="text-xs font-semibold uppercase text-muted-foreground">Fecha</TableHead>
-              <TableHead className="text-xs font-semibold uppercase text-muted-foreground">N° Guía</TableHead>
-              <TableHead className="text-xs font-semibold uppercase text-muted-foreground">Proveedor</TableHead>
-              <TableHead className="text-xs font-semibold uppercase text-muted-foreground">Predio</TableHead>
-              <TableHead className="text-right text-xs font-semibold uppercase text-muted-foreground">
-                Cantidad (M³ JAS)
-              </TableHead>
-              <TableHead className="text-right text-xs font-semibold uppercase text-muted-foreground">
-                Rechazados (M³ JAS)
-              </TableHead>
-              <TableHead className="text-right text-xs font-semibold uppercase text-muted-foreground">
-                Acciones
-              </TableHead>
+            <TableRow>
+              <TableHead>ID</TableHead>
+              <TableHead>Fecha</TableHead>
+              <TableHead>N° guía</TableHead>
+              <TableHead>Proveedor</TableHead>
+              <TableHead>Predio</TableHead>
+              <TableHead className="text-right">Cantidad (m³ JAS)</TableHead>
+              <TableHead className="text-right">Rechazados (m³ JAS)</TableHead>
+              <TableHead className="text-right">Acciones</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {filtered.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
-                  No hay recepciones para los filtros seleccionados.
-                </TableCell>
-              </TableRow>
+              <TableEmptyRow colSpan={8}>
+                {searchTerm.trim() ? 'Sin resultados para la búsqueda.' : 'Sin registros en el período seleccionado.'}
+              </TableEmptyRow>
             ) : (
               filtered.map((r) => (
-                <TableRow key={r.id} className="border-b border-border/60">
+                <TableRow key={r.id}>
                   <TableCell className="font-mono text-sm">{r.id}</TableCell>
-                  <TableCell>{formatDateCL(r.fecha)}</TableCell>
+                  <TableCell className="whitespace-nowrap">{fmtFecha(r.fecha)}</TableCell>
                   <TableCell className="font-mono">{r.numeroGuia}</TableCell>
                   <TableCell className="max-w-[200px] truncate" title={r.proveedor?.nombre ?? undefined}>
                     {r.proveedor?.nombre ?? '—'}
@@ -193,37 +231,14 @@ export function RecepcionClient({
                   <TableCell className="max-w-[160px] truncate" title={r.predio?.nombre ?? undefined}>
                     {r.predio?.nombre ?? '—'}
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {formatNumberChile(r.m3Jas, 4)}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums text-red-500 dark:text-red-400">
-                    {formatNumberChile(r.m3Rechazo, 5)}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex flex-wrap justify-end gap-1.5">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        className="h-8 w-8 shrink-0"
-                        title="Ver informe / imprimir"
-                        onClick={() => setInformeRow(r)}
-                      >
-                        <FileText className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        className="h-8 w-8 shrink-0 text-muted-foreground"
-                        title="Editar"
-                        asChild
-                      >
-                        <Link href={`/dashboard/recepcion/${r.id}/editar`}>
-                          <Pencil className="h-4 w-4" />
-                        </Link>
-                      </Button>
-                      <RecepcionDeleteButton id={String(r.id)} />
-                    </div>
+                  <TableCell className="text-right tabular-nums">{fmtM3Jas(r.m3Jas)}</TableCell>
+                  <TableCell className="text-right tabular-nums text-destructive">{fmtM3Jas(r.m3Rechazo)}</TableCell>
+                  <TableCell>
+                    <RowActions
+                      onView={() => setInformeRow(r)}
+                      editHref={`/dashboard/recepcion/${r.id}/editar`}
+                      onDelete={() => eliminar(String(r.id))}
+                    />
                   </TableCell>
                 </TableRow>
               ))
@@ -231,19 +246,39 @@ export function RecepcionClient({
             {filtered.length > 0 && (
               <TableRow className="border-t-2 border-border bg-muted/30 font-medium">
                 <TableCell colSpan={5} className="text-right">
-                  Totales:
+                  Totales
                 </TableCell>
-                <TableCell className="text-right tabular-nums">
-                  {formatNumberChile(totales.ok, 1)}
-                </TableCell>
-                <TableCell className="text-right tabular-nums text-red-500 dark:text-red-400">
-                  {formatNumberChile(totales.rej, 1)}
-                </TableCell>
+                <TableCell className="text-right tabular-nums">{fmtM3Jas(totales.ok)}</TableCell>
+                <TableCell className="text-right tabular-nums text-destructive">{fmtM3Jas(totales.rej)}</TableCell>
                 <TableCell />
               </TableRow>
             )}
           </TableBody>
         </Table>
+      </TableShell>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <ChartPanel
+          className="lg:col-span-2"
+          title="m³ JAS por proveedor"
+          description="Volumen aceptado en el período filtrado."
+        >
+          <BarList items={barrasVolumen} max={8} formatOtros={(n) => fmtM3Jas(n)} />
+        </ChartPanel>
+        <ChartPanel title="Rechazo por proveedor" description="Rechazo sobre el total recepcionado de cada proveedor.">
+          {barrasRechazo.length > 0 ? (
+            <>
+              <BarList items={barrasRechazo.slice(0, 6)} tone="destructive" max={6} apilado escala={Math.max(...barrasRechazo.map((b) => b.value))} />
+              <p className="mt-4 border-t border-border pt-3 text-xs text-muted-foreground">
+                Rechazo total del período:{' '}
+                <span className="font-semibold text-destructive tabular-nums">{fmtPct(pctRechazoTotal, 1)}</span> (
+                {fmtM3Jas(totales.rej)} m³ JAS)
+              </p>
+            </>
+          ) : (
+            <p className="py-6 text-center text-sm text-muted-foreground">Sin rechazos en el período.</p>
+          )}
+        </ChartPanel>
       </div>
 
       <RecepcionInformeDialog

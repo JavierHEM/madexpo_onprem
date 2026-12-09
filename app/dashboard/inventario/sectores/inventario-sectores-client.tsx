@@ -2,16 +2,11 @@
 
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { FilterField, RowActions } from '@/components/app'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import {
   deleteInventarioSector,
@@ -20,7 +15,7 @@ import {
   upsertInventarioSubsector,
 } from '@/lib/actions/inventario-tomas'
 import { useDeleteRecord } from '@/hooks/use-delete-record'
-import { ChevronDown, ChevronRight, Edit, MapPinned, Plus, Search, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, MapPinned, Plus, Search } from 'lucide-react'
 import { ListPageTitle, MasterListCard } from '@/components/dashboard/list-page'
 import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
@@ -58,8 +53,7 @@ export function InventarioSectoresClient({ initial }: { initial: SectorRow[] }) 
     const q = searchTerm.trim().toLowerCase()
     if (!q) return initial
     return initial.filter(
-      (c) =>
-        c.nombre.toLowerCase().includes(q) || c.subsectores.some((s) => s.nombre.toLowerCase().includes(q))
+      (c) => c.nombre.toLowerCase().includes(q) || c.subsectores.some((s) => s.nombre.toLowerCase().includes(q))
     )
   }, [initial, searchTerm])
 
@@ -116,16 +110,19 @@ export function InventarioSectoresClient({ initial }: { initial: SectorRow[] }) 
         subtitle="Maestro usado en la toma de inventario (elija sector y subsector en planta)."
       />
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative w-full sm:w-72">
-          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Buscar sector o subsector..."
-            className="pl-8"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
-        </div>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <FilterField label="Buscar" htmlFor="sec-buscar">
+          <div className="relative w-full sm:w-72">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden />
+            <Input
+              id="sec-buscar"
+              placeholder="Buscar sector o subsector..."
+              className="pl-8"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+          </div>
+        </FilterField>
         <Button
           type="button"
           onClick={() => {
@@ -134,7 +131,7 @@ export function InventarioSectoresClient({ initial }: { initial: SectorRow[] }) 
             setCatActivo(true)
             setCatOpen(true)
           }}
-          className="w-full bg-primary text-primary-foreground sm:w-auto"
+          className="w-full sm:w-auto"
         >
           <Plus className="mr-2 h-4 w-4" /> Nuevo sector
         </Button>
@@ -144,26 +141,18 @@ export function InventarioSectoresClient({ initial }: { initial: SectorRow[] }) 
         <div className="divide-y divide-border px-0 pb-4 sm:px-0">
           {filtered.map((cat) => {
             const q = searchTerm.trim().toLowerCase()
-            const open = isSearching ? isOpenWhileSearching(cat, q) : expanded[cat.id] ?? false
+            const open = isSearching ? isOpenWhileSearching(cat, q) : (expanded[cat.id] ?? false)
             const subs = subsForSearch(cat, q)
             const count = cat.subsectores.length
 
             return (
               <div key={cat.id} className="bg-card">
-                <div
-                  className={cn(
-                    'flex flex-wrap items-center gap-2 px-4 py-3 sm:px-6',
-                    'hover:bg-accent/40'
-                  )}
-                >
+                <div className={cn('flex flex-wrap items-center gap-2 px-4 py-3 sm:px-6', 'hover:bg-accent/40')}>
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className={cn(
-                      'h-8 w-8 shrink-0 rounded-full',
-                      open ? 'text-primary' : 'text-muted-foreground'
-                    )}
+                    className={cn('h-8 w-8 shrink-0 rounded-full', open ? 'text-primary' : 'text-muted-foreground')}
                     aria-expanded={open}
                     onClick={() => toggle(cat.id)}
                   >
@@ -173,7 +162,7 @@ export function InventarioSectoresClient({ initial }: { initial: SectorRow[] }) 
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium text-foreground">{cat.nombre}</span>
                       {!cat.activo ? (
-                        <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase text-muted-foreground">
+                        <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
                           Inactivo
                         </span>
                       ) : null}
@@ -184,35 +173,21 @@ export function InventarioSectoresClient({ initial }: { initial: SectorRow[] }) 
                     <span className="hidden text-sm text-muted-foreground sm:inline">
                       {count === 1 ? '1 subsector' : `${count} subsectores`}
                     </span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-8 w-8 p-0 text-blue-600 hover:text-blue-800"
-                      onClick={() => {
+                    <RowActions
+                      onEdit={() => {
                         setEditingCat(cat)
                         setCatNombre(cat.nombre)
                         setCatActivo(cat.activo)
                         setCatOpen(true)
                       }}
-                    >
-                      <Edit className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-8 w-8 p-0 text-red-600 hover:text-red-800"
-                      onClick={() =>
+                      onDelete={() =>
                         void deleteRecord({
                           title: 'Eliminar sector de inventario',
                           description: `Se eliminará "${cat.nombre}" y todos sus subsectores. No es posible si hay tomas de inventario asociadas.`,
                           action: () => deleteInventarioSector(cat.id),
                         })
                       }
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                    />
                   </div>
                 </div>
 
@@ -249,7 +224,7 @@ export function InventarioSectoresClient({ initial }: { initial: SectorRow[] }) 
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="font-medium text-foreground">{s.nombre}</span>
                               {!s.activo ? (
-                                <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase text-muted-foreground">
+                                <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
                                   Inactivo
                                 </span>
                               ) : null}
@@ -257,42 +232,28 @@ export function InventarioSectoresClient({ initial }: { initial: SectorRow[] }) 
                             <div className="text-xs text-muted-foreground">ID: {s.id}</div>
                           </div>
                           <div className="flex shrink-0 gap-1">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              className="h-8 w-8 p-0 text-blue-600 hover:text-blue-800"
-                              onClick={() => {
+                            <RowActions
+                              onEdit={() => {
                                 setEditingSub(s)
                                 setSubNombre(s.nombre)
                                 setSubActivo(s.activo)
                                 setSubSectorId(cat.id)
                                 setSubOpen(true)
                               }}
-                            >
-                              <Edit className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              className="h-8 w-8 p-0 text-red-600 hover:text-red-800"
-                              onClick={() =>
+                              onDelete={() =>
                                 void deleteRecord({
                                   title: 'Eliminar subsector',
                                   description: `Se eliminará "${s.nombre}". Si hay tomas de inventario en este subsector, no podrá eliminarse.`,
                                   action: () => deleteInventarioSubsector(s.id),
                                 })
                               }
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
+                            />
                           </div>
                         </li>
                       ))}
                       {subs.length === 0 && (
                         <li className="py-4 text-center text-sm text-muted-foreground">
-                          {isSearching ? 'Ningún subsector coincide con la búsqueda.' : 'Sin subsectores.'}
+                          {isSearching ? 'Sin resultados para la búsqueda.' : 'Sin subsectores.'}
                         </li>
                       )}
                     </ul>
@@ -303,7 +264,9 @@ export function InventarioSectoresClient({ initial }: { initial: SectorRow[] }) 
           })}
 
           {filtered.length === 0 && (
-            <div className="px-6 py-12 text-center text-muted-foreground">No hay resultados</div>
+            <div className="px-6 py-12 text-center text-muted-foreground">
+              {isSearching ? 'Sin resultados para la búsqueda.' : 'Sin registros.'}
+            </div>
           )}
         </div>
       </MasterListCard>
@@ -320,10 +283,7 @@ export function InventarioSectoresClient({ initial }: { initial: SectorRow[] }) 
             </div>
             <div>
               <Label>Estado</Label>
-              <Select
-                value={catActivo ? '1' : '0'}
-                onValueChange={(v) => setCatActivo(v === '1')}
-              >
+              <Select value={catActivo ? '1' : '0'} onValueChange={(v) => setCatActivo(v === '1')}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
@@ -333,7 +293,7 @@ export function InventarioSectoresClient({ initial }: { initial: SectorRow[] }) 
                 </SelectContent>
               </Select>
             </div>
-            <Button type="submit" disabled={catPending} className="bg-primary">
+            <Button type="submit" disabled={catPending}>
               Guardar
             </Button>
           </form>
@@ -352,10 +312,7 @@ export function InventarioSectoresClient({ initial }: { initial: SectorRow[] }) 
             </div>
             <div>
               <Label>Estado</Label>
-              <Select
-                value={subActivo ? '1' : '0'}
-                onValueChange={(v) => setSubActivo(v === '1')}
-              >
+              <Select value={subActivo ? '1' : '0'} onValueChange={(v) => setSubActivo(v === '1')}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
@@ -365,7 +322,7 @@ export function InventarioSectoresClient({ initial }: { initial: SectorRow[] }) 
                 </SelectContent>
               </Select>
             </div>
-            <Button type="submit" disabled={subPending} className="bg-primary">
+            <Button type="submit" disabled={subPending}>
               Guardar
             </Button>
           </form>

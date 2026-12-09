@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { toPlain } from '@/lib/json'
+import { PageHeader } from '@/components/app'
 import { Button } from '@/components/ui/button'
 import { InventarioHomeClient, type SectorHome } from './inventario-home-client'
 
@@ -35,25 +36,27 @@ export default async function InventarioPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Inventario</h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+      <PageHeader
+        title="Inventario"
+        description={
+          <>
             Toma de inventario por ubicación (sector y subsector). Las cantidades se registran en{' '}
             <strong className="text-foreground">piezas</strong> (el QR refleja las piezas reales del paquete).
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {canVerHistorial ? (
+          </>
+        }
+        actions={
+          <>
+            {canVerHistorial ? (
+              <Button variant="outline" asChild>
+                <Link href="/dashboard/inventario/stock-paquetes">Ver inventarios</Link>
+              </Button>
+            ) : null}
             <Button variant="outline" asChild>
-              <Link href="/dashboard/inventario/stock-paquetes">Ver Inventarios</Link>
+              <Link href="/dashboard/ventas-salidas">Salidas</Link>
             </Button>
-          ) : null}
-          <Button variant="outline" asChild>
-            <Link href="/dashboard/ventas-salidas">Salidas</Link>
-          </Button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       <InventarioHomeClient sectors={sectors} canEdit={session?.user?.canEdit ?? false} />
     </div>

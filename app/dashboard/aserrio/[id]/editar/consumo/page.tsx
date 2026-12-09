@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation'
 import { prisma } from '@/lib/prisma'
 import { toPlain } from '@/lib/json'
 import { ConsumoForm } from '../../../consumo-form'
+import { PageHeader } from '@/components/app'
 
 export default async function EditarConsumoPage({ params }: { params: { id: string } }) {
   const [reg, trozos] = await Promise.all([
@@ -21,7 +22,7 @@ export default async function EditarConsumoPage({ params }: { params: { id: stri
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Editar consumo</h1>
+      <PageHeader title="Editar consumo" back={{ href: '/dashboard/aserrio/consumo', label: 'Volver a consumo' }} />
       <ConsumoForm
         trozos={toPlain(trozos).map((t: { id: string; medida: string; mts3: string }) => ({
           id: String(t.id),

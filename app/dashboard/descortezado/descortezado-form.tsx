@@ -8,17 +8,18 @@ import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { saveDescortezado } from '@/lib/actions/descortezado'
 import { getLocalDateISO } from '@/lib/date'
-import { formatNumberChile } from '@/lib/format'
+import { fmtM3Jas, fmtNumero } from '@/lib/formato'
 import { Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import {
-  filterMaquinasByModulo,
-  maquinaSectorEmptyHint,
-  maquinaSectorForModulo,
-} from '@/lib/maquina-sectores'
+import { filterMaquinasByModulo, maquinaSectorEmptyHint, maquinaSectorForModulo } from '@/lib/maquina-sectores'
 import { toast } from 'sonner'
 
-type M = { id: string; nombre: string; sector: string | null; codigo?: string | null }
+type M = {
+  id: string
+  nombre: string
+  sector: string | null
+  codigo?: string | null
+}
 type T = { id: string; nombre: string; medida: string; mts3: string }
 
 type Edit = {
@@ -174,25 +175,17 @@ export function DescortezadoForm({
       </div>
 
       <div className="space-y-2">
-        <h2 className="text-base font-semibold text-foreground">
-          Detalle de Trozos (cantidad y rechazo por diámetro)
-        </h2>
+        <h2 className="text-base font-semibold text-foreground">Detalle de trozos (cantidad y rechazo por diámetro)</h2>
         <div className="max-h-[min(60vh,520px)] overflow-auto rounded-lg border border-border">
           <Table>
             <TableHeader className="sticky top-0 z-10 bg-muted/95 backdrop-blur">
               <TableRow>
-                <TableHead className="text-xs font-semibold uppercase text-muted-foreground">Medida</TableHead>
-                <TableHead className="text-xs font-semibold uppercase text-muted-foreground">Factor m³ JAS</TableHead>
-                <TableHead className="text-center text-xs font-semibold uppercase text-muted-foreground">
-                  Cantidad
-                </TableHead>
-                <TableHead className="text-center text-xs font-semibold uppercase text-muted-foreground">m³ JAS</TableHead>
-                <TableHead className="text-center text-xs font-semibold uppercase text-muted-foreground">
-                  Cant. rechazo (sistema)
-                </TableHead>
-                <TableHead className="text-center text-xs font-semibold uppercase text-muted-foreground">
-                  m³ JAS rechazo
-                </TableHead>
+                <TableHead>Medida</TableHead>
+                <TableHead>Factor m³ JAS</TableHead>
+                <TableHead className="text-center">Cantidad</TableHead>
+                <TableHead className="text-center">m³ JAS</TableHead>
+                <TableHead className="text-center">Cant. rechazo (sistema)</TableHead>
+                <TableHead className="text-center">m³ JAS rechazo</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -204,9 +197,7 @@ export function DescortezadoForm({
                 return (
                   <TableRow key={t.id}>
                     <TableCell className="font-medium">{fmtMedida(t.medida)}</TableCell>
-                    <TableCell className="tabular-nums text-muted-foreground">
-                      {formatNumberChile(factor, 5)}
-                    </TableCell>
+                    <TableCell className="tabular-nums text-muted-foreground">{fmtNumero(factor, 5)}</TableCell>
                     <TableCell className="text-center">
                       <Input
                         type="number"
@@ -216,12 +207,15 @@ export function DescortezadoForm({
                         onChange={(e) =>
                           setCant((p) => ({
                             ...p,
-                            [t.id]: { ...c, ok: parseInt(e.target.value, 10) || 0 },
+                            [t.id]: {
+                              ...c,
+                              ok: parseInt(e.target.value, 10) || 0,
+                            },
                           }))
                         }
                       />
                     </TableCell>
-                    <TableCell className="text-center text-sm tabular-nums">{formatNumberChile(m3ok, 4)}</TableCell>
+                    <TableCell className="text-center text-sm tabular-nums">{fmtM3Jas(m3ok)}</TableCell>
                     <TableCell className="text-center">
                       <Input
                         type="number"
@@ -231,19 +225,19 @@ export function DescortezadoForm({
                         onChange={(e) =>
                           setCant((p) => ({
                             ...p,
-                            [t.id]: { ...c, rej: parseInt(e.target.value, 10) || 0 },
+                            [t.id]: {
+                              ...c,
+                              rej: parseInt(e.target.value, 10) || 0,
+                            },
                           }))
                         }
                         title="Rechazo por sistema (curvatura, sobre diámetro, etc.)"
                       />
                     </TableCell>
                     <TableCell
-                      className={cn(
-                        'text-center text-sm tabular-nums',
-                        m3rej > 0 && 'font-medium text-red-500 dark:text-red-400'
-                      )}
+                      className={cn('text-center text-sm tabular-nums', m3rej > 0 && 'font-medium text-destructive')}
                     >
-                      {formatNumberChile(m3rej, 5)}
+                      {fmtM3Jas(m3rej)}
                     </TableCell>
                   </TableRow>
                 )
@@ -251,9 +245,9 @@ export function DescortezadoForm({
               <TableRow className="border-t-2 border-border bg-muted/40 font-semibold">
                 <TableCell colSpan={2}>Totales</TableCell>
                 <TableCell className="text-center">{totalCantidad}</TableCell>
-                <TableCell className="text-center">{formatNumberChile(totalM3, 1)} m³ JAS</TableCell>
+                <TableCell className="text-center">{fmtM3Jas(totalM3)} m³ JAS</TableCell>
                 <TableCell className="text-center">{totalRechazoPiezas}</TableCell>
-                <TableCell className="text-center">{formatNumberChile(totalM3RechazoSistema, 1)} m³ JAS</TableCell>
+                <TableCell className="text-center">{fmtM3Jas(totalM3RechazoSistema)} m³ JAS</TableCell>
               </TableRow>
             </TableBody>
           </Table>
@@ -264,8 +258,7 @@ export function DescortezadoForm({
         <div>
           <h2 className="text-base font-semibold text-foreground">Rechazo manual</h2>
           <p className="text-sm text-muted-foreground mt-1">
-            Ingrese m³ JAS rechazados sin detallar cantidad de trozos ni diámetro (complementa el rechazo por
-            sistema).
+            Ingrese m³ JAS rechazados sin detallar cantidad de trozos ni diámetro (complementa el rechazo por sistema).
           </p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2 max-w-xl">
@@ -284,7 +277,7 @@ export function DescortezadoForm({
           <div className="space-y-2">
             <Label>Total rechazo (sistema + manual)</Label>
             <p className="flex h-10 items-center text-sm font-semibold tabular-nums">
-              {formatNumberChile(totalM3Rechazo, 3)} m³ JAS
+              {fmtM3Jas(totalM3Rechazo)} m³ JAS
             </p>
           </div>
         </div>
@@ -296,10 +289,7 @@ export function DescortezadoForm({
         </Button>
         <Button
           type="submit"
-          disabled={
-            loading ||
-            (totalCantidad === 0 && totalRechazoPiezas === 0 && m3RechazoManualNum <= 0)
-          }
+          disabled={loading || (totalCantidad === 0 && totalRechazoPiezas === 0 && m3RechazoManualNum <= 0)}
           className="bg-primary text-primary-foreground hover:bg-primary/90"
         >
           {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

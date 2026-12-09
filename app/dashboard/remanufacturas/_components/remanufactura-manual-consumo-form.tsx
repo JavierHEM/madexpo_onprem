@@ -9,12 +9,8 @@ import { ProductoSearchSelect } from '@/components/productos/producto-search-sel
 import { saveRemanufacturaConsumo } from '@/lib/actions/remanufactura'
 import type { ProductoSelectOption } from '@/lib/producto-select-types'
 import { getLocalDateISO } from '@/lib/date'
-import { formatNumberChile } from '@/lib/format'
-import {
-  filterMaquinasByModulo,
-  maquinaSectorEmptyHint,
-  maquinaSectorForModulo,
-} from '@/lib/maquina-sectores'
+import { fmtM3 } from '@/lib/formato'
+import { filterMaquinasByModulo, maquinaSectorEmptyHint, maquinaSectorForModulo } from '@/lib/maquina-sectores'
 import { TURNOS, type RemanufacturaSectorId } from '@/lib/remanufactura-sectors'
 import { Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -130,10 +126,7 @@ export function RemanufacturaManualConsumoForm({
   const isModal = variant === 'modal'
 
   return (
-    <form
-      onSubmit={onSubmit}
-      className={cn(isModal ? 'space-y-4' : 'mx-auto max-w-xl space-y-4')}
-    >
+    <form onSubmit={onSubmit} className={cn(isModal ? 'space-y-4' : 'mx-auto max-w-xl space-y-4')}>
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <Label>Fecha</Label>
@@ -218,7 +211,7 @@ export function RemanufacturaManualConsumoForm({
       <div>
         <Label>m³ (estimado)</Label>
         <div className="flex h-10 items-center rounded-md border border-input bg-muted/30 px-3 text-sm">
-          {cantidadPiezas > 0 && selectedProduct ? formatNumberChile(m3, 4) : '—'}
+          {cantidadPiezas > 0 && selectedProduct ? fmtM3(m3) : '—'}
         </div>
       </div>
       <div>
@@ -229,10 +222,7 @@ export function RemanufacturaManualConsumoForm({
         <Button type="button" variant="outline" onClick={handleCancel}>
           Cancelar
         </Button>
-        <Button
-          type="submit"
-          disabled={loading}
-        >
+        <Button type="submit" disabled={loading}>
           {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           Guardar consumo
         </Button>

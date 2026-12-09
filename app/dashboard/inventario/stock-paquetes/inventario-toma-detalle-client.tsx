@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { KpiScorecardStrip } from '@/components/kpi/kpi-scorecard-strip'
+import { ExportButtons, KpiCard, KpiGrid, TableEmptyRow, TableShell } from '@/components/app'
 import { Button } from '@/components/ui/button'
 import {
   Table,
@@ -11,11 +11,10 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { formatDateCL } from '@/lib/date'
-import { formatNumberChile } from '@/lib/format'
+import { fmtEntero, fmtFecha, fmtM3 } from '@/lib/formato'
 import type { InventarioTomaDetalle } from '@/lib/inventario-tomas-types'
 import { CanEdit } from '@/components/auth/can-edit'
-import { Download, Pencil } from 'lucide-react'
+import { Pencil } from 'lucide-react'
 import { toast } from 'sonner'
 
 function slugDetalle(toma: InventarioTomaDetalle) {
@@ -58,58 +57,41 @@ export function InventarioTomaDetalleClient({
 
   return (
     <div className="space-y-6">
-      <KpiScorecardStrip
-        items={[
-          { label: 'Líneas', value: String(toma.lineasCount) },
-          {
-            label: 'Piezas totales',
-            value: formatNumberChile(toma.totalPiezas, 0),
-            variant: 'primary',
-          },
-          {
-            label: 'm³ estimado',
-            value: formatNumberChile(toma.totalM3, 3),
-            hint: 'Por producto y piezas',
-          },
-          { label: 'Productos', value: String(productosDistintos) },
-        ]}
-      />
+      <KpiGrid>
+        <KpiCard label="Líneas" value={fmtEntero(toma.lineasCount)} />
+        <KpiCard label="Piezas totales" value={fmtEntero(toma.totalPiezas)} tone="primary" />
+        <KpiCard label="m³ estimado" value={fmtM3(toma.totalM3)} hint="Por producto y piezas" />
+        <KpiCard label="Productos" value={fmtEntero(productosDistintos)} />
+      </KpiGrid>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 print:hidden">
         <CanEdit>
-          <Button asChild className="gap-2">
+          <Button asChild>
             <Link href={editHref}>
-              <Pencil className="h-4 w-4" />
+              <Pencil aria-hidden />
               Editar inventario
             </Link>
           </Button>
         </CanEdit>
-        <Button type="button" variant="outline" className="gap-2" onClick={exportDetalle}>
-          <Download className="h-4 w-4" />
-          Exportar Excel
-        </Button>
+        <ExportButtons onExcel={exportDetalle} />
       </div>
 
-      <div className="space-y-3">
-        <h2 className="text-sm font-semibold">Líneas del inventario</h2>
-        <div className="rounded-xl border">
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold">Líneas del inventario</h2>
+        <TableShell>
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Tipo</TableHead>
                 <TableHead>Producto</TableHead>
                 <TableHead className="text-right">Piezas</TableHead>
-                <TableHead>QR / Origen</TableHead>
+                <TableHead>QR / origen</TableHead>
                 <TableHead className="text-right">m³</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {toma.lineas.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={5} className="text-muted-foreground">
-                    Sin líneas registradas.
-                  </TableCell>
-                </TableRow>
+                <TableEmptyRow colSpan={5}>Sin líneas registradas.</TableEmptyRow>
               ) : (
                 toma.lineas.map((l) => (
                   <TableRow key={l.id}>
@@ -119,7 +101,7 @@ export function InventarioTomaDetalleClient({
                       </span>
                     </TableCell>
                     <TableCell>{l.productoNombre}</TableCell>
-                    <TableCell className="text-right">{l.cantidadPiezas}</TableCell>
+                    <TableCell className="text-right tabular-nums">{fmtEntero(l.cantidadPiezas)}</TableCell>
                     <TableCell className="max-w-[240px]">
                       {l.codigoQr ? (
                         <span className="block truncate font-mono text-xs">{l.codigoQr}</span>
@@ -130,17 +112,17 @@ export function InventarioTomaDetalleClient({
                         !l.codigoQr && <span className="text-muted-foreground">—</span>
                       )}
                     </TableCell>
-                    <TableCell className="text-right">{formatNumberChile(l.mts3Linea, 3)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{fmtM3(l.mts3Linea)}</TableCell>
                   </TableRow>
                 ))
               )}
             </TableBody>
           </Table>
-        </div>
-      </div>
+        </TableShell>
+      </section>
 
       <p className="text-xs text-muted-foreground">
-        Toma del {formatDateCL(toma.fechaInventario)} · {toma.sectorNombre} / {toma.subsectorNombre} ·{' '}
+        Toma del {fmtFecha(toma.fechaInventario)} · {toma.sectorNombre} / {toma.subsectorNombre} ·{' '}
         {toma.responsableNombre}
       </p>
     </div>

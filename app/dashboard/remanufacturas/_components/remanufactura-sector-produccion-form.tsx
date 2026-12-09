@@ -9,12 +9,8 @@ import { ProductoSearchSelect } from '@/components/productos/producto-search-sel
 import { saveRemanufacturaProduccion } from '@/lib/actions/remanufactura'
 import type { ProductoSelectOption } from '@/lib/producto-select-types'
 import { getLocalDateISO } from '@/lib/date'
-import { formatNumberChile } from '@/lib/format'
-import {
-  filterMaquinasByModulo,
-  maquinaSectorEmptyHint,
-  maquinaSectorForModulo,
-} from '@/lib/maquina-sectores'
+import { fmtM3 } from '@/lib/formato'
+import { filterMaquinasByModulo, maquinaSectorEmptyHint, maquinaSectorForModulo } from '@/lib/maquina-sectores'
 import {
   TURNOS_PRODUCCION,
   normalizeTurnoProduccionValue,
@@ -62,10 +58,7 @@ export function RemanufacturaSectorProduccionForm({
   const [selectedProduct, setSelectedProduct] = useState<ProductoSelectOption | null>(null)
   const [loading, setLoading] = useState(false)
 
-  const m3 =
-    selectedProduct && cantidad > 0
-      ? cantidad * parseFloat(String(selectedProduct.mts3).replace(',', '.'))
-      : 0
+  const m3 = selectedProduct && cantidad > 0 ? cantidad * parseFloat(String(selectedProduct.mts3).replace(',', '.')) : 0
   const ppp = selectedProduct?.piezasPorPaquete ?? null
   const invalidoMayor = ppp != null && cantidad > ppp
 
@@ -133,10 +126,7 @@ export function RemanufacturaSectorProduccionForm({
   const isModal = variant === 'modal'
 
   return (
-    <form
-      onSubmit={onSubmit}
-      className={cn(isModal ? 'space-y-4' : 'mx-auto max-w-xl space-y-4')}
-    >
+    <form onSubmit={onSubmit} className={cn(isModal ? 'space-y-4' : 'mx-auto max-w-xl space-y-4')}>
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <Label>Fecha</Label>
@@ -223,30 +213,25 @@ export function RemanufacturaSectorProduccionForm({
       <div className="flex flex-col gap-2">
         <Label>m³</Label>
         <div className="flex h-10 items-center rounded-md border border-input bg-muted/30 px-3 text-sm">
-          {cantidad > 0 && selectedProduct ? formatNumberChile(m3, 4) : '—'}
+          {cantidad > 0 && selectedProduct ? fmtM3(m3) : '—'}
         </div>
       </div>
       {ppp != null && (
         <p className="text-sm text-muted-foreground">
           Piezas por paquete estándar: <strong>{ppp}</strong>
-          {invalidoMayor && (
-            <span className="block text-destructive">La cantidad no puede superar {ppp}.</span>
-          )}
+          {invalidoMayor && <span className="block text-destructive">La cantidad no puede superar {ppp}.</span>}
         </p>
       )}
       {!isModal && (
         <p className="text-sm">
-          Volumen salida: <strong>{formatNumberChile(m3, 4)}</strong> m³
+          Volumen salida: <strong>{fmtM3(m3)}</strong> m³
         </p>
       )}
       <div className={cn('flex gap-3', isModal && 'justify-end pt-2')}>
         <Button type="button" variant="outline" onClick={handleCancel}>
           Cancelar
         </Button>
-        <Button
-          type="submit"
-          disabled={loading || invalidoMayor}
-        >
+        <Button type="submit" disabled={loading || invalidoMayor}>
           {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           {isModal ? 'Guardar' : 'Guardar producción'}
         </Button>

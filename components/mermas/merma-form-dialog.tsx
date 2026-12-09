@@ -13,7 +13,7 @@ import {
   upsertMerma,
 } from '@/lib/actions/mermas'
 import { getLocalDateISO } from '@/lib/date'
-import { formatNumberChile } from '@/lib/format'
+import { fmtM3 } from '@/lib/formato'
 import {
   type ModuloMaquina,
   type MaquinaConSector,
@@ -257,13 +257,13 @@ export function MermaFormDialog({
               <p>
                 Total x dia:{' '}
                 <span className="font-mono font-medium text-foreground">
-                  {totalesLoading ? '…' : formatNumberChile(previewDia, 3)}
+                  {totalesLoading ? '…' : fmtM3(previewDia)}
                 </span>
               </p>
               <p>
                 Total acumulado mes:{' '}
                 <span className="font-mono font-medium text-foreground">
-                  {totalesLoading ? '…' : formatNumberChile(previewMes, 3)}
+                  {totalesLoading ? '…' : fmtM3(previewMes)}
                 </span>
               </p>
             </div>

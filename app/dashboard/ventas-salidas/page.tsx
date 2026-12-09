@@ -7,6 +7,7 @@ import {
   listSalidaDocumentos,
   salidasListKpisFromRows,
 } from '@/lib/server/salidas-list'
+import { PageHeader } from '@/components/app'
 import { SalidasListView } from '@/components/ventas-salidas/salidas-list-view'
 import { Button } from '@/components/ui/button'
 
@@ -33,28 +34,30 @@ export default async function VentasSalidasListPage({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Salidas</h1>
-          <p className="text-sm text-muted-foreground">
+      <PageHeader
+        title="Salidas"
+        description={
+          <>
             Registro operativo de salida de paquetes (venta / traslado / muestra). Para consultar stock use{' '}
             <Link href="/dashboard/inventario" className="text-primary underline underline-offset-2">
               Inventario
             </Link>
             . Usuario: <span className="font-medium text-foreground">{session?.user?.rut ?? '—'}</span>
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" asChild>
-            <Link href="/dashboard/inventario">Inventario</Link>
-          </Button>
-          {session?.user?.canEdit ? (
-            <Button asChild>
-              <Link href="/dashboard/ventas-salidas/nuevo">Nuevo documento</Link>
+          </>
+        }
+        actions={
+          <>
+            <Button variant="outline" asChild>
+              <Link href="/dashboard/inventario">Inventario</Link>
             </Button>
-          ) : null}
-        </div>
-      </div>
+            {session?.user?.canEdit ? (
+              <Button asChild>
+                <Link href="/dashboard/ventas-salidas/nuevo">Nuevo documento</Link>
+              </Button>
+            ) : null}
+          </>
+        }
+      />
 
       <SalidasListView
         rows={rows}

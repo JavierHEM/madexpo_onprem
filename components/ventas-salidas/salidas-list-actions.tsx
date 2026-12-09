@@ -1,13 +1,11 @@
 'use client'
 
-import Link from 'next/link'
-import { Button } from '@/components/ui/button'
+import { RowActions } from '@/components/app'
 import { deleteSalidaDraft } from '@/lib/actions/salida-documentos'
 import { SALIDA_DOC_ESTADO } from '@/lib/salida-constants'
 import { useCanEdit } from '@/hooks/use-can-edit'
 import { useConfirmAction } from '@/hooks/use-delete-record'
 import { useRouter } from 'next/navigation'
-import { Eye, Pencil, Trash2 } from 'lucide-react'
 
 type Props = {
   id: string
@@ -37,33 +35,10 @@ export function SalidasListActions({ id, estado, cliente }: Props) {
   }
 
   return (
-    <div className="inline-flex flex-nowrap items-center justify-end gap-1">
-      <Button variant="outline" size="sm" className="h-7 shrink-0 gap-1 px-2 text-xs" asChild>
-        <Link href={base}>
-          <Eye className="h-3.5 w-3.5" />
-          Ver
-        </Link>
-      </Button>
-      {esBorrador && canEdit ? (
-        <>
-          <Button variant="outline" size="sm" className="h-7 shrink-0 gap-1 px-2 text-xs" asChild>
-            <Link href={base}>
-              <Pencil className="h-3.5 w-3.5" />
-              Editar
-            </Link>
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-7 shrink-0 gap-1 px-2 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
-            onClick={() => void eliminarBorrador()}
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-            Eliminar
-          </Button>
-        </>
-      ) : null}
-    </div>
+    <RowActions
+      viewHref={base}
+      editHref={esBorrador && canEdit ? base : undefined}
+      onDelete={esBorrador && canEdit ? () => void eliminarBorrador() : undefined}
+    />
   )
 }

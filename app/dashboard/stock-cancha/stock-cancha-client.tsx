@@ -1,9 +1,20 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { Calendar, Layers } from 'lucide-react'
+import { toast } from 'sonner'
+import {
+  ExportButtons,
+  FilterBar,
+  FilterField,
+  KpiCard,
+  KpiGrid,
+  PageHeader,
+  TableEmptyRow,
+  TableShell,
+} from '@/components/app'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import {
   Table,
   TableBody,
@@ -13,9 +24,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { formatDateCL, getLocalDateISO } from '@/lib/date'
-import { formatNumberChile } from '@/lib/format'
-import { Calendar, Download, Layers } from 'lucide-react'
-import { toast } from 'sonner'
+import { fmtEntero, fmtFecha, fmtM3Jas } from '@/lib/formato'
 
 export type StockCanchaRow = {
   id: string
@@ -57,12 +66,13 @@ export function StockCanchaClient({
 
   async function exportExcel() {
     if (filtered.length === 0) return
+    const r4 = (v: unknown) => Math.round(Number(v) * 10_000) / 10_000
     const data = filtered.map((r) => ({
       Fecha: formatDateCL(r.fecha),
-      'Total Recepción (m³ JAS)': Number(r.m3Recepcion),
-      'Consumo descortezado (m³)': Number(r.m3Descortezado),
-      'Consumo Aserradero (m³)': Number(r.m3AserrioConsumo),
-      'Stock en Cancha (m³)': Number(r.m3StockCancha),
+      'Total Recepción (m³ JAS)': r4(r.m3Recepcion),
+      'Consumo descortezado (m³)': r4(r.m3Descortezado),
+      'Consumo Aserradero (m³)': r4(r.m3AserrioConsumo),
+      'Stock en Cancha (m³)': r4(r.m3StockCancha),
     }))
     let XLSX: typeof import('xlsx')
     try {
@@ -81,61 +91,32 @@ export function StockCanchaClient({
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="relative rounded-lg border border-border bg-card px-4 py-5 pr-12 shadow-sm">
-          <Calendar className="absolute right-3 top-3 h-5 w-5 text-primary/90" />
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Stock en Cancha x Día
-          </p>
-          <p className="mt-2 text-3xl font-bold tabular-nums">
-            {formatNumberChile(kpis.stockDia, 3)}
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">m³ JAS · hoy (recepción − descortezado)</p>
-        </div>
-        <div className="relative rounded-lg border border-border bg-card px-4 py-5 pr-12 shadow-sm">
-          <Layers className="absolute right-3 top-3 h-5 w-5 text-primary/90" />
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Stock en Cancha x Mes
-          </p>
-          <p className="mt-2 text-3xl font-bold tabular-nums">
-            {formatNumberChile(kpis.stockMes, 3)}
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            m³ JAS · acumulado del mes (suma de diferenciales diarios)
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        title="Stock en cancha"
+        description="Diferencia automática entre m³ JAS recepcionados y m³ ingresados a descortezado. Solo consulta; se actualiza al registrar recepción o descortezado. El consumo de aserradero se muestra como referencia y no entra en el cálculo."
+        actions={<ExportButtons onExcel={exportExcel} disabled={filtered.length === 0} />}
+      />
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex flex-wrap items-end gap-3">
-          <div>
-            <Label htmlFor="sc-desde" className="text-xs text-muted-foreground">
-              Filtrado por fecha
-            </Label>
-            <div className="mt-1 flex flex-wrap items-center gap-2">
-              <Input
-                id="sc-desde"
-                type="date"
-                value={fechaDesde}
-                onChange={(e) => {
-                  setFechaDesde(e.target.value)
-                  setPage(1)
-                }}
-                className="w-auto"
-              />
-              <span className="text-sm text-muted-foreground">—</span>
-              <Input
-                type="date"
-                value={fechaHasta}
-                onChange={(e) => {
-                  setFechaHasta(e.target.value)
-                  setPage(1)
-                }}
-                className="w-auto"
-              />
-            </div>
-          </div>
-          {(fechaDesde || fechaHasta !== getLocalDateISO()) && (
+      <KpiGrid cols={2}>
+        <KpiCard
+          label="Stock en cancha por día"
+          value={fmtM3Jas(kpis.stockDia)}
+          hint="m³ JAS · hoy (recepción − descortezado)"
+          icon={Calendar}
+          tone="primary"
+        />
+        <KpiCard
+          label="Stock en cancha por mes"
+          value={fmtM3Jas(kpis.stockMes)}
+          hint="m³ JAS · acumulado del mes (suma de diferenciales diarios)"
+          icon={Layers}
+          tone="primary"
+        />
+      </KpiGrid>
+
+      <FilterBar
+        actions={
+          fechaDesde || fechaHasta !== getLocalDateISO() ? (
             <Button
               type="button"
               variant="ghost"
@@ -147,58 +128,70 @@ export function StockCanchaClient({
             >
               Limpiar
             </Button>
-          )}
-        </div>
-        <Button type="button" variant="outline" onClick={exportExcel} disabled={filtered.length === 0}>
-          <Download className="mr-2 h-4 w-4" />
-          Excel
-        </Button>
-      </div>
+          ) : null
+        }
+      >
+        <FilterField label="Fecha inicial" htmlFor="sc-desde">
+          <Input
+            id="sc-desde"
+            type="date"
+            value={fechaDesde}
+            onChange={(e) => {
+              setFechaDesde(e.target.value)
+              setPage(1)
+            }}
+            className="w-40"
+          />
+        </FilterField>
+        <FilterField label="Fecha final" htmlFor="sc-hasta">
+          <Input
+            id="sc-hasta"
+            type="date"
+            value={fechaHasta}
+            min={fechaDesde || undefined}
+            onChange={(e) => {
+              setFechaHasta(e.target.value)
+              setPage(1)
+            }}
+            className="w-40"
+          />
+        </FilterField>
+      </FilterBar>
 
-      <div className="overflow-x-auto rounded-lg border border-border">
+      <TableShell>
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>Fecha</TableHead>
-              <TableHead className="text-right">Total Recepción</TableHead>
+              <TableHead className="text-right">Total recepción</TableHead>
               <TableHead className="text-right">Consumo descortezado</TableHead>
-              <TableHead className="text-right">Consumo Aserradero</TableHead>
-              <TableHead className="text-right">Stock en Cancha</TableHead>
+              <TableHead className="text-right">Consumo aserradero</TableHead>
+              <TableHead className="text-right">Stock en cancha</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {pageRows.map((r) => (
               <TableRow key={r.id}>
-                <TableCell className="whitespace-nowrap">{formatDateCL(r.fecha)}</TableCell>
-                <TableCell className="text-right font-mono text-sm">
-                  {formatNumberChile(r.m3Recepcion, 3)}
+                <TableCell className="whitespace-nowrap">{fmtFecha(r.fecha)}</TableCell>
+                <TableCell className="text-right tabular-nums">{fmtM3Jas(r.m3Recepcion)}</TableCell>
+                <TableCell className="text-right tabular-nums">{fmtM3Jas(r.m3Descortezado)}</TableCell>
+                <TableCell className="text-right tabular-nums text-muted-foreground">
+                  {fmtM3Jas(r.m3AserrioConsumo)}
                 </TableCell>
-                <TableCell className="text-right font-mono text-sm">
-                  {formatNumberChile(r.m3Descortezado, 3)}
-                </TableCell>
-                <TableCell className="text-right font-mono text-sm text-muted-foreground">
-                  {formatNumberChile(r.m3AserrioConsumo, 3)}
-                </TableCell>
-                <TableCell className="text-right font-mono text-sm font-semibold">
-                  {formatNumberChile(r.m3StockCancha, 3)}
-                </TableCell>
+                <TableCell className="text-right tabular-nums font-semibold">{fmtM3Jas(r.m3StockCancha)}</TableCell>
               </TableRow>
             ))}
             {pageRows.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={5} className="py-10 text-center text-muted-foreground">
-                  No hay datos de stock en cancha para el rango seleccionado
-                </TableCell>
-              </TableRow>
+              <TableEmptyRow colSpan={5}>Sin registros en el período seleccionado.</TableEmptyRow>
             )}
           </TableBody>
         </Table>
-      </div>
+      </TableShell>
 
       {filtered.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
           <span>
-            {filtered.length} día{filtered.length === 1 ? '' : 's'}
+            {fmtEntero(filtered.length)} día{filtered.length === 1 ? '' : 's'}
           </span>
           <div className="flex items-center gap-2">
             <Button

@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { ArrowLeft, ChevronRight } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
+import { PageHeader } from '@/components/app'
 import { Button } from '@/components/ui/button'
 import { DASHBOARD_HELP_ARTICLES, getHelpArticle, getHelpSlugs } from '@/lib/dashboard-help-content'
 
@@ -23,27 +24,22 @@ export default async function AyudaArticlePage({ params }: Props) {
   if (!article) notFound()
 
   return (
-    <article className="mx-auto max-w-2xl space-y-8">
-      <div>
-        <Button variant="ghost" size="sm" className="-ml-2 mb-4 h-8 gap-1 text-muted-foreground" asChild>
-          <Link href="/dashboard/ayuda">
-            <ArrowLeft className="h-4 w-4" />
-            Todas las guías
-          </Link>
-        </Button>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">{article.title}</h1>
-        <p className="mt-2 text-muted-foreground">{article.summary}</p>
-        {article.href ? (
-          <p className="mt-4">
-            <Button variant="outline" size="sm" asChild>
+    <article className="max-w-3xl space-y-6">
+      <PageHeader
+        title={article.title}
+        description={article.summary}
+        back={{ href: '/dashboard/ayuda', label: 'Todas las guías' }}
+        actions={
+          article.href ? (
+            <Button variant="outline" asChild>
               <Link href={article.href}>
                 Ir al módulo
-                <ChevronRight className="ml-1 h-4 w-4 opacity-70" />
+                <ChevronRight aria-hidden />
               </Link>
             </Button>
-          </p>
-        ) : null}
-      </div>
+          ) : undefined
+        }
+      />
 
       <div className="space-y-8 border-t border-border pt-8">
         {article.sections.map((section) => (

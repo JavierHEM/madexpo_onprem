@@ -36,20 +36,9 @@ export default async function StockCanchaPage() {
   }))
 
   return (
-    <div className="space-y-6">
-      <header>
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">Stock en Cancha</h1>
-        <p className="mt-1 max-w-3xl text-muted-foreground">
-          Diferencia automática entre m³ JAS recepcionados y m³ ingresados a descortezado. Solo consulta; se
-          actualiza al registrar recepción o descortezado. El consumo de aserradero se muestra como referencia y no
-          entra en el cálculo.
-        </p>
-      </header>
-
-      <StockCanchaClient
-        rows={rows}
-        kpis={{ stockDia: kpis.stockDia, stockMes: kpis.stockMes }}
-      />
-    </div>
+    <StockCanchaClient
+      rows={rows}
+      kpis={{ stockDia: kpis.stockDia, stockMes: kpis.stockMes }}
+    />
   )
 }

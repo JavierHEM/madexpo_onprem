@@ -1,8 +1,17 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useMemo, useState, useTransition } from 'react'
-import { KpiScorecardStrip } from '@/components/kpi/kpi-scorecard-strip'
+import { useState, useTransition } from 'react'
+import { toast } from 'sonner'
+import {
+  ExportButtons,
+  FilterBar,
+  FilterField,
+  KpiCard,
+  KpiGrid,
+  TableEmptyRow,
+  TableShell,
+} from '@/components/app'
 import { SalidasListActions } from '@/components/ventas-salidas/salidas-list-actions'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -15,11 +24,10 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { formatDateTimeCL, getLocalDateISO } from '@/lib/date'
+import { fmtEntero } from '@/lib/formato'
 import type { SalidaListRow, SalidasListKpis } from '@/lib/salidas-list-types'
 import type { SalidasScorecardGlobal } from '@/lib/server/salidas-scorecard'
 import { SALIDA_DOC_ESTADO, SALIDA_TIPO } from '@/lib/salida-constants'
-import { Download } from 'lucide-react'
-import { toast } from 'sonner'
 
 function labelTipo(tipo: string): string {
   if (tipo === SALIDA_TIPO.venta) return 'Venta'
@@ -68,33 +76,6 @@ export function SalidasListView({ rows, listKpis, globalKpi, initialDesde, initi
     startTransition(() => router.push(basePath))
   }
 
-  const filterScorecards = useMemo(
-    () => [
-      {
-        label: 'Documentos',
-        value: String(listKpis.total),
-        hint: hasFilter ? 'En el rango filtrado' : 'Últimos 500 registros',
-      },
-      {
-        label: 'Borradores',
-        value: String(listKpis.borradores),
-        variant: 'muted' as const,
-      },
-      {
-        label: 'Confirmadas',
-        value: String(listKpis.confirmadas),
-        variant: 'primary' as const,
-      },
-      { label: 'Anuladas', value: String(listKpis.anuladas) },
-      {
-        label: 'Líneas (paquetes)',
-        value: String(listKpis.lineasTotales),
-        hint: 'Suma de líneas en el filtro',
-      },
-    ],
-    [listKpis, hasFilter]
-  )
-
   async function exportExcel() {
     const data = rows.map((r) => ({
       'N° documento': r.numeroDocumento,
@@ -123,73 +104,67 @@ export function SalidasListView({ rows, listKpis, globalKpi, initialDesde, initi
 
   return (
     <div className="space-y-6">
-      <div className="space-y-2">
-        <h2 className="text-sm font-semibold text-muted-foreground">Resumen operativo</h2>
-        <KpiScorecardStrip
-          items={[
-            {
-              label: 'Borradores (total)',
-              value: String(globalKpi.borradores),
-              hint: 'Pendientes de confirmar',
-            },
-            {
-              label: 'Confirmadas (total)',
-              value: String(globalKpi.confirmadas),
-              variant: 'primary',
-            },
-            {
-              label: 'Hoy · confirmadas',
-              value: String(globalKpi.docsConfirmadosHoy),
-              hint: `${globalKpi.paquetesLineasHoy} paquetes`,
-            },
-            {
-              label: 'Mes · confirmadas',
-              value: String(globalKpi.docsConfirmadosMes),
-              hint: `${globalKpi.paquetesLineasMes} paquetes`,
-            },
-          ]}
-        />
-      </div>
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold">Resumen operativo</h2>
+        <KpiGrid>
+          <KpiCard label="Borradores (total)" value={fmtEntero(globalKpi.borradores)} hint="Pendientes de confirmar" />
+          <KpiCard label="Confirmadas (total)" value={fmtEntero(globalKpi.confirmadas)} tone="primary" />
+          <KpiCard
+            label="Hoy · confirmadas"
+            value={fmtEntero(globalKpi.docsConfirmadosHoy)}
+            hint={`${fmtEntero(globalKpi.paquetesLineasHoy)} paquetes`}
+          />
+          <KpiCard
+            label="Mes · confirmadas" tone="madera"
+            value={fmtEntero(globalKpi.docsConfirmadosMes)}
+            hint={`${fmtEntero(globalKpi.paquetesLineasMes)} paquetes`}
+          />
+        </KpiGrid>
+      </section>
 
-      <div className="space-y-2">
-        <h2 className="text-sm font-semibold text-muted-foreground">
-          {hasFilter ? 'Resultado del filtro' : 'Listado'}
-        </h2>
-        <KpiScorecardStrip items={filterScorecards} />
-      </div>
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold">{hasFilter ? 'Resultado del filtro' : 'Listado'}</h2>
+        <KpiGrid cols={5}>
+          <KpiCard
+            label="Documentos"
+            value={fmtEntero(listKpis.total)}
+            hint={hasFilter ? 'En el rango filtrado' : 'Últimos 500 registros'}
+          />
+          <KpiCard label="Borradores" value={fmtEntero(listKpis.borradores)} />
+          <KpiCard label="Confirmadas" value={fmtEntero(listKpis.confirmadas)} tone="primary" />
+          <KpiCard label="Anuladas" value={fmtEntero(listKpis.anuladas)} />
+          <KpiCard
+            label="Líneas (paquetes)"
+            value={fmtEntero(listKpis.lineasTotales)}
+            hint="Suma de líneas en el filtro"
+          />
+        </KpiGrid>
+      </section>
 
-      <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-muted/20 p-4">
-        <div>
-          <label className="mb-1 block text-xs text-muted-foreground">Fecha desde</label>
-          <Input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} className="w-[160px]" />
-        </div>
-        <div>
-          <label className="mb-1 block text-xs text-muted-foreground">Fecha hasta</label>
-          <Input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} className="w-[160px]" />
-        </div>
-        <Button type="button" onClick={applyFilters} disabled={pending}>
-          Aplicar filtros
-        </Button>
-        {hasFilter ? (
-          <Button type="button" variant="ghost" onClick={clearFilters} disabled={pending}>
-            Limpiar
-          </Button>
-        ) : null}
-        <div className="ml-auto flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            className="gap-2"
-            onClick={exportExcel}
-            disabled={rows.length === 0}
-          >
-            <Download className="h-4 w-4" />
-            Exportar Excel
-          </Button>
-        </div>
-      </div>
+      <FilterBar
+        actions={
+          <>
+            <Button type="button" onClick={applyFilters} disabled={pending}>
+              Aplicar filtros
+            </Button>
+            {hasFilter ? (
+              <Button type="button" variant="ghost" onClick={clearFilters} disabled={pending}>
+                Limpiar
+              </Button>
+            ) : null}
+            <ExportButtons onExcel={exportExcel} disabled={rows.length === 0} />
+          </>
+        }
+      >
+        <FilterField label="Fecha inicial" htmlFor="sal-desde">
+          <Input id="sal-desde" type="date" value={desde} onChange={(e) => setDesde(e.target.value)} className="w-40" />
+        </FilterField>
+        <FilterField label="Fecha final" htmlFor="sal-hasta">
+          <Input id="sal-hasta" type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} className="w-40" />
+        </FilterField>
+      </FilterBar>
 
-      <div className="rounded-xl border">
+      <TableShell>
         <Table>
           <TableHeader>
             <TableRow>
@@ -204,13 +179,11 @@ export function SalidasListView({ rows, listKpis, globalKpi, initialDesde, initi
           </TableHeader>
           <TableBody>
             {rows.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={7} className="text-muted-foreground">
-                  {hasFilter
-                    ? 'No hay documentos en el período seleccionado.'
-                    : 'No hay documentos. Cree un borrador para comenzar.'}
-                </TableCell>
-              </TableRow>
+              <TableEmptyRow colSpan={7}>
+                {hasFilter
+                  ? 'Sin registros en el período seleccionado.'
+                  : 'Sin documentos. Cree un borrador para comenzar.'}
+              </TableEmptyRow>
             ) : (
               rows.map((d) => (
                 <TableRow key={d.id}>
@@ -235,8 +208,8 @@ export function SalidasListView({ rows, listKpis, globalKpi, initialDesde, initi
                       {labelEstado(d.estado)}
                     </span>
                   </TableCell>
-                  <TableCell className="text-right">{d.lineasCount}</TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="text-right tabular-nums">{fmtEntero(d.lineasCount)}</TableCell>
+                  <TableCell>
                     <SalidasListActions id={d.id} estado={d.estado} cliente={d.cliente} />
                   </TableCell>
                 </TableRow>
@@ -244,7 +217,7 @@ export function SalidasListView({ rows, listKpis, globalKpi, initialDesde, initi
             )}
           </TableBody>
         </Table>
-      </div>
+      </TableShell>
 
       {rows.length >= 500 ? (
         <p className="text-xs text-muted-foreground">

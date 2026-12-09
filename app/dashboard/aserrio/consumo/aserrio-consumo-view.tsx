@@ -1,28 +1,17 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { ExportButtons, FilterBar, FilterField, TableEmptyRow, TableShell, RowActions, ResumenGrafico, type SerieGrafico } from '@/components/app'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ConsumoForm } from '../consumo-form'
 import { TiempoMuertoFormDialog } from '@/components/tiempos-muertos/tiempo-muerto-form-dialog'
-import { formatDateCL, getLocalDateISO } from '@/lib/date'
-import { formatNumberChile } from '@/lib/format'
+import { getLocalDateISO } from '@/lib/date'
+import { fmtEntero, fmtFecha, fmtM3Jas } from '@/lib/formato'
 import { useCanEdit } from '@/hooks/use-can-edit'
-import { Clock, Download, Plus } from 'lucide-react'
+import { Clock, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 
 export type ConsumoRow = {
@@ -50,6 +39,15 @@ function filterByDates(rows: ConsumoRow[], desde: string, hasta: string) {
   })
 }
 
+
+const GRAFICO_MEDIDA: SerieGrafico<ConsumoRow> = {
+  title: 'm³ JAS consumidos por medida de trozo',
+  description: 'Período filtrado.',
+  clave: () => null,
+  valor: () => 0,
+  desglose: (r) => r.entradas.map((e) => [`${e.trozo.medida}"`, parseFloat(e.mts3)]),
+}
+
 export function AserrioConsumoView({
   trozos,
   registros,
@@ -67,10 +65,7 @@ export function AserrioConsumoView({
   const [viewing, setViewing] = useState<ConsumoRow | null>(null)
   const [tiempoMuertoOpen, setTiempoMuertoOpen] = useState(false)
 
-  const filtered = useMemo(
-    () => filterByDates(registros, fechaDesde, fechaHasta),
-    [registros, fechaDesde, fechaHasta]
-  )
+  const filtered = useMemo(() => filterByDates(registros, fechaDesde, fechaHasta), [registros, fechaDesde, fechaHasta])
 
   const editPayload = editing
     ? {
@@ -85,11 +80,11 @@ export function AserrioConsumoView({
 
   async function exportExcel() {
     if (filtered.length === 0) {
-      toast('No hay datos para exportar')
+      toast.error('No hay datos para exportar con los filtros actuales.')
       return
     }
     const historialRows = filtered.map((r) => ({
-      Fecha: formatDateCL(r.fecha),
+      Fecha: fmtFecha(r.fecha),
       'Cantidad trozos': r.total,
       'M³ JAS': parseFloat(r.mts3),
     }))
@@ -97,7 +92,7 @@ export function AserrioConsumoView({
     filtered.forEach((r) => {
       r.entradas.forEach((e) => {
         detalleRows.push({
-          Fecha: formatDateCL(r.fecha),
+          Fecha: fmtFecha(r.fecha),
           Medida: e.trozo.medida ? `${e.trozo.medida}"` : '—',
           Cantidad: e.cantidad,
           'M³ JAS': parseFloat(e.mts3),
@@ -123,7 +118,7 @@ export function AserrioConsumoView({
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <h2 className="text-lg font-semibold text-foreground">Historial de consumo (M³ JAS)</h2>
+        <h2 className="text-lg font-semibold text-foreground">Historial de consumo (m³ JAS)</h2>
         <div className="flex flex-wrap items-center gap-2">
           {canEdit ? (
             <Button
@@ -137,10 +132,7 @@ export function AserrioConsumoView({
               Tiempos muertos
             </Button>
           ) : null}
-          <Button type="button" variant="outline" onClick={exportExcel}>
-            <Download className="mr-2 h-4 w-4" />
-            Exportar Excel
-          </Button>
+          <ExportButtons onExcel={exportExcel} disabled={filtered.length === 0} />
           {canEdit ? (
             <Button
               type="button"
@@ -156,26 +148,19 @@ export function AserrioConsumoView({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="flex flex-col">
-          <label className="mb-1 text-xs text-muted-foreground">Fecha desde</label>
+      <FilterBar>
+        <FilterField label="Fecha inicial" htmlFor="asc-f1">
+          <Input id="asc-f1" type="date" value={fechaDesde} onChange={(e) => setFechaDesde(e.target.value)} />
+        </FilterField>
+        <FilterField label="Fecha final" htmlFor="asc-f2">
           <Input
-            type="date"
-            value={fechaDesde}
-            onChange={(e) => setFechaDesde(e.target.value)}
-            className="w-40"
-          />
-        </div>
-        <div className="flex flex-col">
-          <label className="mb-1 text-xs text-muted-foreground">Fecha hasta</label>
-          <Input
+            id="asc-f2"
             type="date"
             value={fechaHasta}
             onChange={(e) => setFechaHasta(e.target.value)}
-            className="w-40"
             min={fechaDesde || undefined}
           />
-        </div>
+        </FilterField>
         {(fechaDesde || fechaHasta !== getLocalDateISO()) && (
           <Button
             type="button"
@@ -188,8 +173,8 @@ export function AserrioConsumoView({
             Limpiar
           </Button>
         )}
-        <div className="ml-auto text-xs text-muted-foreground">{filtered.length} registro(s)</div>
-      </div>
+        <div className="ml-auto text-xs text-muted-foreground">{fmtEntero(filtered.length)} registro(s)</div>
+      </FilterBar>
 
       {canEdit && isFormOpen && (
         <div className="dashboard-panel">
@@ -204,57 +189,39 @@ export function AserrioConsumoView({
         </div>
       )}
 
-      <div className="dashboard-table-shell">
+      <TableShell>
         <Table>
           <TableHeader>
-            <TableRow className="dashboard-table-header-row">
-              <TableHead className="font-semibold text-foreground">Fecha</TableHead>
-              <TableHead className="font-semibold text-foreground">Cantidad de trozos</TableHead>
-              <TableHead className="text-right font-semibold text-foreground">Volumen M³ JAS</TableHead>
-              <TableHead className="text-right font-semibold text-foreground">Acciones</TableHead>
+            <TableRow>
+              <TableHead>Fecha</TableHead>
+              <TableHead>Cantidad de trozos</TableHead>
+              <TableHead className="text-right">Volumen M³ JAS</TableHead>
+              <TableHead className="text-right">Acciones</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {filtered.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={4} className="h-24 text-center text-muted-foreground">
-                  No hay registros de consumo.
-                </TableCell>
-              </TableRow>
+              <TableEmptyRow colSpan={4}>No hay registros de consumo.</TableEmptyRow>
             ) : (
               filtered.map((reg) => (
                 <TableRow key={reg.id} className="border-border">
-                  <TableCell className="font-medium">{formatDateCL(reg.fecha)}</TableCell>
-                  <TableCell>{reg.total}</TableCell>
+                  <TableCell className="font-medium">{fmtFecha(reg.fecha)}</TableCell>
+                  <TableCell className="tabular-nums">{fmtEntero(reg.total)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{fmtM3Jas(parseFloat(reg.mts3))}</TableCell>
                   <TableCell className="text-right">
-                    {formatNumberChile(parseFloat(reg.mts3), 4)}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex justify-end gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-7 gap-1.5 border-primary/40 text-primary hover:bg-primary/10"
-                        onClick={() => setViewing(reg)}
-                      >
-                        Ver detalle
-                      </Button>
-                      {canEdit ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="h-7 text-muted-foreground opacity-80 hover:opacity-100"
-                          onClick={() => {
-                            setEditing(reg)
-                            setIsFormOpen(true)
-                            window.scrollTo({ top: 0, behavior: 'smooth' })
-                          }}
-                        >
-                          Editar
-                        </Button>
-                      ) : null}
+                    <div className="flex items-center justify-end gap-1">
+                      <RowActions
+                        onView={() => setViewing(reg)}
+                        onEdit={
+                          canEdit
+                            ? () => {
+                                setEditing(reg)
+                                setIsFormOpen(true)
+                                window.scrollTo({ top: 0, behavior: 'smooth' })
+                              }
+                            : undefined
+                        }
+                      />
                     </div>
                   </TableCell>
                 </TableRow>
@@ -262,14 +229,16 @@ export function AserrioConsumoView({
             )}
           </TableBody>
         </Table>
-      </div>
+      </TableShell>
+
+      <ResumenGrafico rows={filtered} principal={GRAFICO_MEDIDA} formato={fmtM3Jas} />
 
       <Dialog open={!!viewing} onOpenChange={(o) => !o && setViewing(null)}>
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>
               Detalle consumo
-              {viewing ? ` — ${formatDateCL(viewing.fecha)}` : ''}
+              {viewing ? ` — ${fmtFecha(viewing.fecha)}` : ''}
             </DialogTitle>
           </DialogHeader>
           {viewing && (
@@ -286,8 +255,8 @@ export function AserrioConsumoView({
                   {viewing.entradas.map((e) => (
                     <TableRow key={`${viewing.id}-${e.trozoId}`}>
                       <TableCell>{e.trozo.medida}&quot;</TableCell>
-                      <TableCell className="text-right">{e.cantidad}</TableCell>
-                      <TableCell className="text-right">{formatNumberChile(parseFloat(e.mts3), 4)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{fmtEntero(e.cantidad)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{fmtM3Jas(parseFloat(e.mts3))}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

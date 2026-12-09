@@ -1,25 +1,19 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { ExportButtons, FilterBar, FilterField, TableEmptyRow, TableShell, RowActions } from '@/components/app'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { PaqueteEtiquetaCell } from '@/components/paquetes/paquete-etiqueta-cell'
 import { CamaraConsumoForm } from './camara-consumo-form'
 import { TiempoMuertoFormDialog } from '@/components/tiempos-muertos/tiempo-muerto-form-dialog'
-import { formatDateCL, getLocalDateISO } from '@/lib/date'
-import { formatNumberChile } from '@/lib/format'
+import { getLocalDateISO } from '@/lib/date'
+import { fmtEntero, fmtFecha, fmtM3 } from '@/lib/formato'
 import { deleteCamaraSecado } from '@/lib/actions/camara-secado'
 import { useDeleteRecord } from '@/hooks/use-delete-record'
 import { useRouter } from 'next/navigation'
-import { Clock, Download, Plus } from 'lucide-react'
+import { Clock, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 
 export type CamaraConsumoRow = {
@@ -44,13 +38,7 @@ function filterByDates(rows: CamaraConsumoRow[], desde: string, hasta: string) {
 
 type MaquinaOpt = { id: string; nombre: string; sector?: string | null }
 
-export function CamaraConsumoView({
-  registros,
-  maquinas,
-}: {
-  registros: CamaraConsumoRow[]
-  maquinas: MaquinaOpt[]
-}) {
+export function CamaraConsumoView({ registros, maquinas }: { registros: CamaraConsumoRow[]; maquinas: MaquinaOpt[] }) {
   const router = useRouter()
   const deleteRecord = useDeleteRecord()
   const [fechaDesde, setFechaDesde] = useState('')
@@ -58,24 +46,21 @@ export function CamaraConsumoView({
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [tiempoMuertoOpen, setTiempoMuertoOpen] = useState(false)
 
-  const filtered = useMemo(
-    () => filterByDates(registros, fechaDesde, fechaHasta),
-    [registros, fechaDesde, fechaHasta]
-  )
+  const filtered = useMemo(() => filterByDates(registros, fechaDesde, fechaHasta), [registros, fechaDesde, fechaHasta])
 
   async function exportExcel() {
     if (filtered.length === 0) {
-      toast('No hay datos para exportar')
+      toast.error('No hay datos para exportar con los filtros actuales.')
       return
     }
     const rows = filtered.map((r) => ({
-      'Fecha ingreso': formatDateCL(r.fechaIngreso),
+      'Fecha ingreso': fmtFecha(r.fechaIngreso),
       Código: r.paquete.codigoQr,
       Etiqueta: r.paquete.etiqueta,
       'Días prog.': r.diasProgramados,
-      'Salida est.': r.fechaSalidaEstimada ? formatDateCL(r.fechaSalidaEstimada) : '—',
+      'Salida est.': r.fechaSalidaEstimada ? fmtFecha(r.fechaSalidaEstimada) : '—',
       Estado: r.estado ?? '—',
-      'M³ est.': parseFloat(r.mts3),
+      'm³ est.': parseFloat(r.mts3),
     }))
     let XLSX: typeof import('xlsx')
     try {
@@ -104,45 +89,27 @@ export function CamaraConsumoView({
             <Clock className="mr-2 h-4 w-4" />
             Tiempos muertos
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={exportExcel}
-          >
-            <Download className="mr-2 h-4 w-4" />
-            Exportar Excel
-          </Button>
-          <Button
-            type="button"
-            onClick={() => setIsFormOpen((o) => !o)}
-            
-          >
+          <ExportButtons onExcel={exportExcel} disabled={filtered.length === 0} />
+          <Button type="button" onClick={() => setIsFormOpen((o) => !o)}>
             <Plus className="mr-2 h-4 w-4" />
             {isFormOpen ? 'Ocultar formulario' : 'Nuevo ingreso'}
           </Button>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="flex flex-col">
-          <label className="mb-1 text-xs text-muted-foreground">Fecha desde</label>
+      <FilterBar>
+        <FilterField label="Fecha inicial" htmlFor="cac-f1">
+          <Input id="cac-f1" type="date" value={fechaDesde} onChange={(e) => setFechaDesde(e.target.value)} />
+        </FilterField>
+        <FilterField label="Fecha final" htmlFor="cac-f2">
           <Input
-            type="date"
-            value={fechaDesde}
-            onChange={(e) => setFechaDesde(e.target.value)}
-            className="w-40"
-          />
-        </div>
-        <div className="flex flex-col">
-          <label className="mb-1 text-xs text-muted-foreground">Fecha hasta</label>
-          <Input
+            id="cac-f2"
             type="date"
             value={fechaHasta}
             onChange={(e) => setFechaHasta(e.target.value)}
-            className="w-40"
             min={fechaDesde || undefined}
           />
-        </div>
+        </FilterField>
         {(fechaDesde || fechaHasta !== getLocalDateISO()) && (
           <Button
             type="button"
@@ -155,8 +122,8 @@ export function CamaraConsumoView({
             Limpiar
           </Button>
         )}
-        <div className="ml-auto text-xs text-muted-foreground">{filtered.length} registro(s)</div>
-      </div>
+        <div className="ml-auto text-xs text-muted-foreground">{fmtEntero(filtered.length)} registro(s)</div>
+      </FilterBar>
 
       {isFormOpen && (
         <div className="dashboard-panel">
@@ -169,47 +136,37 @@ export function CamaraConsumoView({
         </div>
       )}
 
-      <div className="dashboard-table-shell">
+      <TableShell>
         <Table>
           <TableHeader>
-            <TableRow className="dashboard-table-header-row">
-              <TableHead className="font-semibold text-foreground">Ingreso</TableHead>
-              <TableHead className="min-w-[14rem] font-semibold text-foreground">Paquete</TableHead>
-              <TableHead className="font-semibold text-foreground">Días prog.</TableHead>
-              <TableHead className="font-semibold text-foreground">Salida est.</TableHead>
-              <TableHead className="font-semibold text-foreground">Estado</TableHead>
-              <TableHead className="text-right font-semibold text-foreground">M³ est.</TableHead>
-              <TableHead className="text-right font-semibold text-foreground">Acciones</TableHead>
+            <TableRow>
+              <TableHead>Ingreso</TableHead>
+              <TableHead className="min-w-[14rem]">Paquete</TableHead>
+              <TableHead>Días prog.</TableHead>
+              <TableHead>Salida est.</TableHead>
+              <TableHead>Estado</TableHead>
+              <TableHead className="text-right">m³ est.</TableHead>
+              <TableHead className="text-right">Acciones</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {filtered.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
-                  No hay registros.
-                </TableCell>
-              </TableRow>
+              <TableEmptyRow colSpan={7}>No hay registros.</TableEmptyRow>
             ) : (
               filtered.map((r) => (
                 <TableRow key={r.id} className="border-border">
-                  <TableCell className="font-medium">{formatDateCL(r.fechaIngreso)}</TableCell>
+                  <TableCell className="font-medium">{fmtFecha(r.fechaIngreso)}</TableCell>
                   <TableCell>
                     <PaqueteEtiquetaCell codigoQr={r.paquete.codigoQr} etiqueta={r.paquete.etiqueta} />
                   </TableCell>
-                  <TableCell>{r.diasProgramados}</TableCell>
-                  <TableCell>
-                    {r.fechaSalidaEstimada ? formatDateCL(r.fechaSalidaEstimada) : '—'}
-                  </TableCell>
+                  <TableCell className="tabular-nums">{fmtEntero(r.diasProgramados)}</TableCell>
+                  <TableCell>{r.fechaSalidaEstimada ? fmtFecha(r.fechaSalidaEstimada) : '—'}</TableCell>
                   <TableCell>{r.estado ?? '—'}</TableCell>
-                  <TableCell className="text-right">{formatNumberChile(parseFloat(r.mts3), 4)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{fmtM3(parseFloat(r.mts3))}</TableCell>
                   <TableCell className="text-right">
                     {r.estado === 'en_proceso' && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="text-destructive"
-                        onClick={() =>
+                      <RowActions
+                        onDelete={() =>
                           void deleteRecord({
                             title: 'Eliminar ingreso a cámara',
                             description:
@@ -217,9 +174,7 @@ export function CamaraConsumoView({
                             action: () => deleteCamaraSecado(r.id),
                           })
                         }
-                      >
-                        Eliminar
-                      </Button>
+                      />
                     )}
                   </TableCell>
                 </TableRow>
@@ -227,7 +182,7 @@ export function CamaraConsumoView({
             )}
           </TableBody>
         </Table>
-      </div>
+      </TableShell>
 
       <TiempoMuertoFormDialog
         open={tiempoMuertoOpen}

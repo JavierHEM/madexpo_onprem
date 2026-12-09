@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useState } from 'react'
+import { TableShell } from '@/components/app'
 import { EncabezadoEmpresaPrint } from '@/components/empresa/encabezado-empresa-print'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -18,7 +19,7 @@ import { buscarPaqueteQr } from '@/lib/actions/consulta-qr'
 import type { ConsultaQrResult } from '@/lib/consulta-qr-types'
 import { origenLabel } from '@/lib/consulta-qr-types'
 import { formatDateCL, formatDateTimeCL } from '@/lib/date'
-import { formatNumberChile } from '@/lib/format'
+import { fmtEntero, fmtM3 } from '@/lib/formato'
 import { Loader2, Printer, QrCode, Search, AlertTriangle } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -41,7 +42,7 @@ function estadoBadge(estado: string | null) {
     <span
       className={cn(
         'inline-flex rounded-full px-2 py-0.5 text-xs font-medium',
-        activo ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' : 'bg-muted text-muted-foreground'
+        activo ? 'bg-success/10 text-success' : 'bg-muted text-muted-foreground'
       )}
     >
       {estado ?? 'activo'}
@@ -154,7 +155,7 @@ export function ConsultaQrClient() {
               <p className="text-sm text-muted-foreground">
                 QR consultado: {estadoBadge(result.paquete.estado)}
                 {!result.paquete.qrConsultadoEsVigente && (
-                  <span className="ml-2 text-amber-700 dark:text-amber-400">· QR inhabilitado</span>
+                  <span className="ml-2 text-warning">· QR inhabilitado</span>
                 )}
               </p>
             </div>
@@ -171,11 +172,11 @@ export function ConsultaQrClient() {
           </div>
 
           {!result.paquete.qrConsultadoEsVigente && result.paquete.sectorActual === 'Salida' && (
-            <div className="flex gap-3 rounded-lg border border-blue-300/80 bg-blue-50 p-4 text-sm text-blue-950 dark:border-blue-700 dark:bg-blue-950/30 dark:text-blue-100 print:border-neutral-400 print:bg-neutral-50 print:text-black">
+            <div className="flex gap-3 rounded-lg border border-info/30 bg-info/10 p-4 text-sm text-info print:border-neutral-400 print:bg-neutral-50 print:text-black">
               <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
               <div>
                 <p className="font-semibold">Paquete en salida</p>
-                <p className="mt-1 text-blue-900/90 dark:text-blue-100/90 print:text-neutral-700">
+                <p className="mt-1 text-foreground print:text-neutral-700">
                   Este paquete fue vendido / despachado y ya no está en circulación operativa.
                   {result.paquete.sectorActualDetalle ? ` ${result.paquete.sectorActualDetalle}` : null}
                 </p>
@@ -184,11 +185,11 @@ export function ConsultaQrClient() {
           )}
 
           {!result.paquete.qrConsultadoEsVigente && result.paquete.sectorActual !== 'Salida' && (
-            <div className="flex gap-3 rounded-lg border border-amber-300/80 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-100 print:border-neutral-400 print:bg-neutral-50 print:text-black">
+            <div className="flex gap-3 rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm text-warning print:border-neutral-400 print:bg-neutral-50 print:text-black">
               <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
               <div>
                 <p className="font-semibold">Este QR ya no está habilitado</p>
-                <p className="mt-1 text-amber-900/90 dark:text-amber-100/90 print:text-neutral-700">
+                <p className="mt-1 text-foreground print:text-neutral-700">
                   El paquete ingresó a un nuevo sector o fue reemplazado por una nueva etiqueta. Use el código vigente
                   {result.paquete.codigoQrVigente ? (
                     <>
@@ -218,8 +219,8 @@ export function ConsultaQrClient() {
             <InfoItem label="Categoría" value={result.paquete.categoriaNombre ?? '—'} />
             <InfoItem label="Centro de costo" value={result.paquete.centroCostoNombre ?? '—'} />
             <InfoItem label="Máquina" value={result.paquete.maquinaNombre ?? '—'} />
-            <InfoItem label="Piezas" value={String(result.paquete.cantidadPiezas)} />
-            <InfoItem label="Volumen (m³ JAS)" value={formatNumberChile(result.paquete.m3, 4)} />
+            <InfoItem label="Piezas" value={fmtEntero(result.paquete.cantidadPiezas)} />
+            <InfoItem label="Volumen (m³)" value={fmtM3(result.paquete.m3)} />
             <InfoItem label="Fecha producción" value={result.paquete.fechaProduccion ?? '—'} />
             <InfoItem label="Tipo salida" value={result.paquete.tipoSalida ?? '—'} />
             {(result.paquete.espesor ?? result.paquete.largo ?? result.paquete.ancho) ? (
@@ -242,10 +243,10 @@ export function ConsultaQrClient() {
                 Cadena de etiquetas: al ingresar a un nuevo sector el QR anterior queda inhabilitado y se genera uno
                 nuevo. Si el paquete ingresó a salida, fue vendido / despachado.
               </p>
-              <div className="overflow-hidden rounded-lg border border-border">
+              <TableShell>
                 <Table>
                   <TableHeader>
-                    <TableRow className="bg-muted/40">
+                    <TableRow>
                       <TableHead>#</TableHead>
                       <TableHead>Sector creación</TableHead>
                       <TableHead>Código QR</TableHead>
@@ -260,13 +261,13 @@ export function ConsultaQrClient() {
                         key={h.codigoQr}
                         className={cn(h.esConsultado && 'bg-primary/5')}
                       >
-                        <TableCell>{h.orden}</TableCell>
+                        <TableCell className="tabular-nums">{fmtEntero(h.orden)}</TableCell>
                         <TableCell>{h.sectorCreacion}</TableCell>
                         <TableCell className="font-mono text-xs">{h.codigoQr}</TableCell>
                         <TableCell>{estadoBadge(h.estado)}</TableCell>
                         <TableCell>
                           {h.qrHabilitado ? (
-                            <span className="text-emerald-700 dark:text-emerald-400">Sí</span>
+                            <span className="text-success">Sí</span>
                           ) : (
                             <span className="text-muted-foreground">No</span>
                           )}
@@ -284,17 +285,17 @@ export function ConsultaQrClient() {
                     ))}
                   </TableBody>
                 </Table>
-              </div>
+              </TableShell>
             </div>
           )}
 
           {result.historialQr.length === 0 && result.vinculados.length > 1 && (
             <div className="space-y-2">
               <h3 className="text-base font-semibold">Paquetes vinculados</h3>
-              <div className="overflow-hidden rounded-lg border border-border">
+              <TableShell>
                 <Table>
                   <TableHeader>
-                    <TableRow className="bg-muted/40">
+                    <TableRow>
                       <TableHead>Rol</TableHead>
                       <TableHead>Origen</TableHead>
                       <TableHead>Código QR</TableHead>
@@ -312,7 +313,7 @@ export function ConsultaQrClient() {
                     ))}
                   </TableBody>
                 </Table>
-              </div>
+              </TableShell>
             </div>
           )}
 
@@ -321,10 +322,10 @@ export function ConsultaQrClient() {
             {result.movimientos.length === 0 ? (
               <p className="text-sm text-muted-foreground">Sin movimientos registrados además de la producción.</p>
             ) : (
-              <div className="overflow-hidden rounded-lg border border-border">
+              <TableShell>
                 <Table>
                   <TableHeader>
-                    <TableRow className="bg-muted/40">
+                    <TableRow>
                       <TableHead>Fecha</TableHead>
                       <TableHead>Tipo</TableHead>
                       <TableHead>Sector</TableHead>
@@ -344,7 +345,7 @@ export function ConsultaQrClient() {
                     ))}
                   </TableBody>
                 </Table>
-              </div>
+              </TableShell>
             )}
           </div>
         </div>
@@ -384,7 +385,7 @@ function InfoItem({
 }) {
   return (
     <div className={className}>
-      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
       <p
         className={cn(
           'mt-0.5 text-sm font-medium text-foreground',

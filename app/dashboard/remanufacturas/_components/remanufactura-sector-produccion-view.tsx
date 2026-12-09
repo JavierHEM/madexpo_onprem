@@ -1,33 +1,22 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { ExportButtons, FilterBar, FilterField, TableEmptyRow, TableShell, RowActions, ResumenGrafico, type SerieGrafico } from '@/components/app'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { TiempoMuertoFormDialog } from '@/components/tiempos-muertos/tiempo-muerto-form-dialog'
 import { MermaFormDialog } from '@/components/mermas/merma-form-dialog'
 import { PaqueteEtiquetaDialog } from '@/components/aserrio/paquete-etiqueta-dialog'
 import { RemanufacturaSectorProduccionForm } from '@/app/dashboard/remanufacturas/_components/remanufactura-sector-produccion-form'
-import { formatDateCL, formatEtiquetaProduccionTimestamp, getLocalDateISO } from '@/lib/date'
-import { formatNumberChile } from '@/lib/format'
+import { formatEtiquetaProduccionTimestamp, getLocalDateISO } from '@/lib/date'
+import { fmtEntero, fmtFecha, fmtM3 } from '@/lib/formato'
 import { deleteRemanufactura } from '@/lib/actions/remanufactura'
 import { useCanEdit } from '@/hooks/use-can-edit'
 import { useDeleteRecord } from '@/hooks/use-delete-record'
 import { useRouter } from 'next/navigation'
-import { Clock, Download, Eye, PackageX, Plus, QrCode, Trash2 } from 'lucide-react'
+import { Clock, PackageX, Plus, QrCode } from 'lucide-react'
 import {
   labelTurnoRemanufacturaProduccion,
   normalizeTurnoProduccionValue,
@@ -38,7 +27,12 @@ import { toast } from 'sonner'
 
 export type { RemanufacturaSectorProduccionRow }
 
-type M = { id: string; nombre: string; sector: string | null; codigo: string | null }
+type M = {
+  id: string
+  nombre: string
+  sector: string | null
+  codigo: string | null
+}
 
 function filterByDates(rows: RemanufacturaSectorProduccionRow[], desde: string, hasta: string) {
   return rows.filter((r) => {
@@ -53,6 +47,20 @@ function filterByProduct(rows: RemanufacturaSectorProduccionRow[], q: string) {
   const s = q.trim().toLowerCase()
   if (!s) return rows
   return rows.filter((r) => (r.productoNombre || '').toLowerCase().includes(s))
+}
+
+
+const GRAFICO_MAQUINA: SerieGrafico<RemanufacturaSectorProduccionRow> = {
+  title: 'm³ producidos por máquina',
+  description: 'Período filtrado.',
+  clave: (r) => r.maquina,
+  valor: (r) => parseFloat(r.mts3),
+}
+const GRAFICO_PRODUCTO: SerieGrafico<RemanufacturaSectorProduccionRow> = {
+  title: 'Productos con más m³',
+  description: 'Período filtrado.',
+  clave: (r) => r.productoNombre,
+  valor: (r) => parseFloat(r.mts3),
 }
 
 export function RemanufacturaSectorProduccionView({
@@ -100,12 +108,12 @@ export function RemanufacturaSectorProduccionView({
 
   async function exportExcel() {
     if (filtered.length === 0) {
-      toast('No hay datos para exportar')
+      toast.error('No hay datos para exportar con los filtros actuales.')
       return
     }
     const rows = filtered.map((r) => ({
       Correlativo: r.correlativo ?? '—',
-      Fecha: formatDateCL(r.fecha),
+      Fecha: fmtFecha(r.fecha),
       Turno: labelTurnoRemanufacturaProduccion(r.turno),
       Máquina: r.maquina ?? '—',
       Producto: r.productoNombre ?? '—',
@@ -159,10 +167,7 @@ export function RemanufacturaSectorProduccionView({
               </Button>
             </>
           ) : null}
-          <Button type="button" variant="outline" onClick={exportExcel}>
-            <Download className="mr-2 h-4 w-4" />
-            Exportar Excel
-          </Button>
+          <ExportButtons onExcel={exportExcel} disabled={filtered.length === 0} />
           {canEdit ? (
             <Button
               type="button"
@@ -178,34 +183,27 @@ export function RemanufacturaSectorProduccionView({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="flex min-w-[180px] flex-1 flex-col">
-          <label className="mb-1 text-xs text-muted-foreground">Producto</label>
+      <FilterBar>
+        <FilterField label="Producto" htmlFor="rmp-f1">
           <Input
+            id="rmp-f1"
             value={productoQ}
             onChange={(e) => setProductoQ(e.target.value)}
             placeholder="Filtrar por nombre de producto..."
           />
-        </div>
-        <div className="flex flex-col">
-          <label className="mb-1 text-xs text-muted-foreground">Fecha desde</label>
+        </FilterField>
+        <FilterField label="Fecha inicial" htmlFor="rmp-f2">
+          <Input id="rmp-f2" type="date" value={fechaDesde} onChange={(e) => setFechaDesde(e.target.value)} />
+        </FilterField>
+        <FilterField label="Fecha final" htmlFor="rmp-f3">
           <Input
-            type="date"
-            value={fechaDesde}
-            onChange={(e) => setFechaDesde(e.target.value)}
-            className="w-40"
-          />
-        </div>
-        <div className="flex flex-col">
-          <label className="mb-1 text-xs text-muted-foreground">Fecha hasta</label>
-          <Input
+            id="rmp-f3"
             type="date"
             value={fechaHasta}
             onChange={(e) => setFechaHasta(e.target.value)}
-            className="w-40"
             min={fechaDesde || undefined}
           />
-        </div>
+        </FilterField>
         {(fechaDesde || fechaHasta !== getLocalDateISO() || productoQ.trim() !== '') && (
           <Button
             type="button"
@@ -219,60 +217,42 @@ export function RemanufacturaSectorProduccionView({
             Limpiar
           </Button>
         )}
-        <div className="ml-auto text-xs text-muted-foreground">{filtered.length} registro(s)</div>
-      </div>
+        <div className="ml-auto text-xs text-muted-foreground">{fmtEntero(filtered.length)} registro(s)</div>
+      </FilterBar>
 
-      <div className="dashboard-table-shell overflow-x-auto">
+      <TableShell>
         <Table>
           <TableHeader>
-            <TableRow className="dashboard-table-header-row border-b">
-              <TableHead className="min-w-[100px] text-xs font-semibold uppercase text-muted-foreground">
-                Código
-              </TableHead>
-              <TableHead className="text-xs font-semibold uppercase text-muted-foreground">Fecha</TableHead>
-              <TableHead className="text-xs font-semibold uppercase text-muted-foreground">Turno</TableHead>
-              <TableHead className="text-xs font-semibold uppercase text-muted-foreground">Máquina</TableHead>
-              <TableHead className="text-xs font-semibold uppercase text-muted-foreground">Producto</TableHead>
-              <TableHead className="text-xs font-semibold uppercase text-muted-foreground">Piezas</TableHead>
-              <TableHead className="text-xs font-semibold uppercase text-muted-foreground">Paq.</TableHead>
-              <TableHead className="text-xs font-semibold uppercase text-muted-foreground">m³</TableHead>
-              <TableHead className="text-right text-xs font-semibold uppercase text-muted-foreground">
-                Acciones
-              </TableHead>
+            <TableRow>
+              <TableHead className="min-w-[100px]">Código</TableHead>
+              <TableHead>Fecha</TableHead>
+              <TableHead>Turno</TableHead>
+              <TableHead>Máquina</TableHead>
+              <TableHead>Producto</TableHead>
+              <TableHead>Piezas</TableHead>
+              <TableHead>Paq.</TableHead>
+              <TableHead>m³</TableHead>
+              <TableHead className="text-right">Acciones</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {filtered.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={9} className="h-24 text-center text-muted-foreground">
-                  No hay registros de producción.
-                </TableCell>
-              </TableRow>
+              <TableEmptyRow colSpan={9}>No hay registros de producción.</TableEmptyRow>
             ) : (
               filtered.map((r) => (
                 <TableRow key={r.id} className="border-b border-border/60">
                   <TableCell className="font-mono text-xs">{r.correlativo ?? '—'}</TableCell>
-                  <TableCell className="font-medium">{formatDateCL(r.fecha)}</TableCell>
+                  <TableCell className="font-medium">{fmtFecha(r.fecha)}</TableCell>
                   <TableCell>{labelTurnoRemanufacturaProduccion(r.turno)}</TableCell>
                   <TableCell>{r.maquina ?? '—'}</TableCell>
                   <TableCell className="max-w-[220px] truncate" title={r.productoNombre ?? undefined}>
                     {r.productoNombre ?? '—'}
                   </TableCell>
-                  <TableCell>{r.totalPiezas}</TableCell>
-                  <TableCell>{r.numeroPaquetes ?? '—'}</TableCell>
-                  <TableCell>{formatNumberChile(parseFloat(r.mts3), 4)}</TableCell>
-                  <TableCell className="whitespace-nowrap text-right">
-                    <div className="inline-flex flex-nowrap items-center justify-end gap-1.5">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-8 gap-1.5"
-                        onClick={() => setViewing(r)}
-                      >
-                        <Eye className="h-4 w-4" />
-                        Ver
-                      </Button>
+                  <TableCell className="tabular-nums">{fmtEntero(r.totalPiezas)}</TableCell>
+                  <TableCell className="tabular-nums">{fmtEntero(r.numeroPaquetes)}</TableCell>
+                  <TableCell className="tabular-nums">{fmtM3(parseFloat(r.mts3))}</TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex items-center justify-end gap-1">
                       <Button
                         type="button"
                         variant="outline"
@@ -285,38 +265,28 @@ export function RemanufacturaSectorProduccionView({
                         <QrCode className="h-4 w-4" />
                         Etiqueta
                       </Button>
-                      {canEdit ? (
-                        <>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="h-8"
-                            onClick={() => {
-                              setEditing(r)
-                              setIsModalOpen(true)
-                            }}
-                          >
-                            Editar
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            className="h-8 text-destructive"
-                            onClick={() =>
-                              void deleteRecord({
-                                title: 'Eliminar registro de producción',
-                                description:
-                                  'Se eliminará este registro y sus datos asociados. Esta acción no se puede deshacer.',
-                                action: () => deleteRemanufactura(r.id),
-                              })
-                            }
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </>
-                      ) : null}
+                      <RowActions
+                        onView={() => setViewing(r)}
+                        onEdit={
+                          canEdit
+                            ? () => {
+                                setEditing(r)
+                                setIsModalOpen(true)
+                              }
+                            : undefined
+                        }
+                        onDelete={
+                          canEdit
+                            ? () =>
+                                void deleteRecord({
+                                  title: 'Eliminar registro de producción',
+                                  description:
+                                    'Se eliminará este registro y sus datos asociados. Esta acción no se puede deshacer.',
+                                  action: () => deleteRemanufactura(r.id),
+                                })
+                            : undefined
+                        }
+                      />
                     </div>
                   </TableCell>
                 </TableRow>
@@ -324,7 +294,9 @@ export function RemanufacturaSectorProduccionView({
             )}
           </TableBody>
         </Table>
-      </div>
+      </TableShell>
+
+      <ResumenGrafico rows={filtered} principal={GRAFICO_MAQUINA} secundaria={GRAFICO_PRODUCTO} formato={fmtM3} />
 
       <Dialog
         open={isModalOpen}
@@ -371,15 +343,12 @@ export function RemanufacturaSectorProduccionView({
                 <span className="text-muted-foreground">Producto:</span> {viewing.productoNombre ?? '—'}
               </p>
               <p>
-                <span className="text-muted-foreground">Piezas:</span> {viewing.totalPiezas}
+                <span className="text-muted-foreground">Piezas:</span> {fmtEntero(viewing.totalPiezas)}
               </p>
               <p>
-                <span className="text-muted-foreground">m³:</span>{' '}
-                {formatNumberChile(parseFloat(viewing.mts3), 4)}
+                <span className="text-muted-foreground">m³:</span> {fmtM3(parseFloat(viewing.mts3))}
               </p>
-              {viewing.paquete && (
-                <p className="break-all font-mono text-xs">{viewing.paquete.codigoQr}</p>
-              )}
+              {viewing.paquete && <p className="break-all font-mono text-xs">{viewing.paquete.codigoQr}</p>}
             </div>
           )}
         </DialogContent>

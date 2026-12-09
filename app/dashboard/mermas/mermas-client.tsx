@@ -1,14 +1,14 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { FilterField, RowActions, TableEmptyRow } from '@/components/app'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useDeleteRecord } from '@/hooks/use-delete-record'
 import { deleteMerma } from '@/lib/actions/mermas'
-import { formatDateCL } from '@/lib/date'
-import { formatNumberChile } from '@/lib/format'
-import { Edit, PackageX, Plus, Search, Trash2 } from 'lucide-react'
+import { fmtFecha, fmtM3 } from '@/lib/formato'
+import { PackageX, Plus, Search } from 'lucide-react'
 import { ListPageTitle, MasterListCard, masterTableHeaderProps } from '@/components/dashboard/list-page'
 import { MermaFormDialog, type MermaEditRow } from '@/components/mermas/merma-form-dialog'
 import type { MaquinaConSector } from '@/lib/maquina-sectores'
@@ -53,7 +53,7 @@ export function MermasClient({
     const q = searchTerm.toLowerCase().trim()
     if (!q) return initial
     return initial.filter((r) => {
-      const hay = [r.maquinaNombre, r.centroCostoLabel, formatDateCL(r.fecha), r.totalM3]
+      const hay = [r.maquinaNombre, r.centroCostoLabel, fmtFecha(r.fecha), r.totalM3]
         .filter(Boolean)
         .join(' ')
         .toLowerCase()
@@ -81,85 +81,56 @@ export function MermasClient({
 
   return (
     <div className="space-y-6">
-      <ListPageTitle
-        title="Mermas por máquina"
-        subtitle="Registro de m³ de merma por centro de costo y máquina"
-      />
+      <ListPageTitle title="Mermas por máquina" subtitle="Registro de m³ de merma por centro de costo y máquina" />
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative w-full sm:w-72">
-          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Buscar máquina, centro, fecha..."
-            className="pl-8"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
-        </div>
-        <Button
-          type="button"
-          onClick={openNew}
-          className="w-full bg-primary text-primary-foreground sm:w-auto"
-        >
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <FilterField label="Buscar" htmlFor="mer-buscar">
+          <div className="relative w-full sm:w-72">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden />
+            <Input
+              id="mer-buscar"
+              placeholder="Buscar máquina, centro, fecha..."
+              className="pl-8"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+          </div>
+        </FilterField>
+        <Button type="button" onClick={openNew} className="w-full sm:w-auto">
           <Plus className="mr-2 h-4 w-4" /> Nuevo registro
         </Button>
       </div>
 
       <MasterListCard title="Listado de mermas" icon={PackageX}>
-        <div className="overflow-x-auto pb-4">
-          <Table>
-            <TableHeader {...masterTableHeaderProps()}>
-              <TableRow>
-                <TableHead>Fecha</TableHead>
-                <TableHead>Centro de costo</TableHead>
-                <TableHead>Máquina</TableHead>
-                <TableHead className="text-right">m³ merma</TableHead>
-                <TableHead className="text-right">Acciones</TableHead>
+        <Table>
+          <TableHeader {...masterTableHeaderProps()}>
+            <TableRow>
+              <TableHead>Fecha</TableHead>
+              <TableHead>Centro de costo</TableHead>
+              <TableHead>Máquina</TableHead>
+              <TableHead className="text-right">m³ merma</TableHead>
+              <TableHead className="text-right">Acciones</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {filtered.map((r) => (
+              <TableRow key={r.id} className="hover:bg-accent/50">
+                <TableCell className="whitespace-nowrap">{fmtFecha(r.fecha)}</TableCell>
+                <TableCell>{r.centroCostoLabel || '—'}</TableCell>
+                <TableCell>{r.maquinaNombre || '—'}</TableCell>
+                <TableCell className="text-right font-mono text-sm">{fmtM3(r.totalM3)}</TableCell>
+                <TableCell className="text-right">
+                  <RowActions onEdit={() => openEdit(r)} onDelete={() => onDel(r)} />
+                </TableCell>
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filtered.map((r) => (
-                <TableRow key={r.id} className="hover:bg-accent/50">
-                  <TableCell className="whitespace-nowrap">{formatDateCL(r.fecha)}</TableCell>
-                  <TableCell>{r.centroCostoLabel || '—'}</TableCell>
-                  <TableCell>{r.maquinaNombre || '—'}</TableCell>
-                  <TableCell className="text-right font-mono text-sm">
-                    {formatNumberChile(r.totalM3, 3)}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex justify-end gap-1">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 w-8 p-0 text-blue-600 hover:text-blue-800"
-                        onClick={() => openEdit(r)}
-                      >
-                        <Edit className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 w-8 p-0 text-red-600 hover:text-red-800"
-                        onClick={() => onDel(r)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-              {filtered.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={5} className="py-10 text-center text-muted-foreground">
-                    No hay resultados
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </div>
+            ))}
+            {filtered.length === 0 && (
+              <TableEmptyRow colSpan={5}>
+                {searchTerm ? 'Sin resultados para la búsqueda.' : 'Sin registros.'}
+              </TableEmptyRow>
+            )}
+          </TableBody>
+        </Table>
       </MasterListCard>
 
       <MermaFormDialog

@@ -4,6 +4,7 @@ import { getAserrioProduccionKPIs } from '@/lib/server/aserrio-kpis'
 import { AserrioProduccionKPICard } from '@/components/aserrio/aserrio-produccion-kpi-card'
 import { AserrioProduccionView } from './aserrio-produccion-view'
 import type { ProduccionRow } from './aserrio-produccion-view'
+import { PageHeader } from '@/components/app'
 
 export default async function AserrioProduccionPage() {
   const [kpis, produccionesRaw, machines] = await Promise.all([
@@ -55,11 +56,9 @@ export default async function AserrioProduccionPage() {
     }) => {
       const detalles = r.detalles || []
       const primerDetalle = detalles[0]
-      const totalPiezas =
-        detalles.reduce((sum, d) => sum + (d.cantidad || 0), 0) || r.total || 0
+      const totalPiezas = detalles.reduce((sum, d) => sum + (d.cantidad || 0), 0) || r.total || 0
       const piezasPorPaquete = primerDetalle?.producto?.piezasPorPaquete ?? null
-      const diferencia =
-        piezasPorPaquete != null ? piezasPorPaquete - totalPiezas : null
+      const diferencia = piezasPorPaquete != null ? piezasPorPaquete - totalPiezas : null
       const detalleConPaquete = detalles.find((d) => d.paqueteId)
       const paquete = detalleConPaquete?.paquete ?? null
       const paqueteId = paquete ? String(paquete.id) : null
@@ -70,8 +69,7 @@ export default async function AserrioProduccionPage() {
         mts3: String(r.mts3),
         maquina: r.maquina?.nombre ?? null,
         turno: r.turno,
-        productoNombre:
-          primerDetalle?.producto?.nombre ?? primerDetalle?.tipoSalida ?? null,
+        productoNombre: primerDetalle?.producto?.nombre ?? primerDetalle?.tipoSalida ?? null,
         piezasPorPaquete,
         diferencia,
         totalPiezas,
@@ -106,18 +104,20 @@ export default async function AserrioProduccionPage() {
   )
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">ASERRADERO - PRODUCCIÓN</h1>
-        <p className="mt-1 max-w-3xl text-foreground/80">
-          Proceso 2: transformar los trozos ya registrados en Consumo en productos (laterales, basas, PT verde,
-          paquetes con QR). Desde Producción se trabaja en m³.
-        </p>
-        <p className="mt-2 max-w-3xl text-sm text-foreground/75">
-          Los paquetes pueden haber pasado antes por otros sectores; aquí se emite el QR de salida de aserradero. Si más
-          adelante un proceso genera <strong className="text-foreground">otro</strong> QR para el mismo paquete físico,
-          el código anterior debe quedar inhabilitado, venga de aserradero, re-aserrío o remanufactura.
-        </p>
-      </header>
+      <PageHeader
+        title="Aserradero: producción"
+        description={
+          <>
+            Proceso 2: transformar los trozos ya registrados en Consumo en productos (laterales, basas, PT verde,
+            paquetes con QR). Desde Producción se trabaja en m³.
+            <span className="mt-2 block text-sm">
+              Los paquetes pueden haber pasado antes por otros sectores; aquí se emite el QR de salida de aserradero. Si
+              más adelante un proceso genera <strong className="text-foreground">otro</strong> QR para el mismo paquete
+              físico, el código anterior debe quedar inhabilitado, venga de aserradero, re-aserrío o remanufactura.
+            </span>
+          </>
+        }
+      />
 
       <AserrioProduccionKPICard
         cantidadDia={kpis.cantidadDia}

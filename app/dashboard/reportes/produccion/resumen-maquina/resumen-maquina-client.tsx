@@ -1,10 +1,7 @@
 'use client'
 
-import Link from 'next/link'
 import { useMemo, useState } from 'react'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import {
   Select,
   SelectContent,
@@ -31,9 +28,16 @@ import type {
   MaquinaReportOption,
 } from '@/lib/server/aserrio-report-data'
 import { getLocalDateISO } from '@/lib/date'
-import { formatNumberChile } from '@/lib/format'
-import { ArrowLeft, Download, FileText } from 'lucide-react'
 import { toast } from 'sonner'
+import {
+  ExportButtons,
+  FilterBar,
+  FilterField,
+  PageHeader,
+  TableEmptyRow,
+  TableShell,
+} from '@/components/app'
+import { fmtEntero, fmtM3 } from '@/lib/formato'
 
 const TODAS_MAQUINAS = 'all'
 
@@ -122,75 +126,50 @@ export function ResumenMaquinaReportClient({
 
   return (
     <div className="space-y-6">
-      <header className="space-y-3">
-        <Button variant="ghost" size="sm" className="-ml-2 w-fit" asChild>
-          <Link href="/dashboard/reportes">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Volver a reportes
-          </Link>
-        </Button>
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">
-            Resumen de producción por máquina
-          </h1>
-          <p className="mt-1 text-muted-foreground">
-            Totales de producción en aserradero agrupados por equipo: registros, piezas, m³ y paquetes.
-          </p>
-        </div>
-      </header>
+      <PageHeader
+        title="Resumen de producción por máquina"
+        description="Totales de producción en aserradero agrupados por equipo: registros, piezas, m³ y paquetes."
+        back={{ href: '/dashboard/reportes', label: 'Volver a reportes' }}
+        actions={<ExportButtons onExcel={exportExcel} onPdf={exportPdf} disabled={report.filas.length === 0} />}
+      />
 
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="flex min-w-[220px] flex-col gap-1">
-            <Label htmlFor="maquina-reporte">Máquina</Label>
-            <Select value={maquinaId} onValueChange={setMaquinaId}>
-              <SelectTrigger id="maquina-reporte" className="w-full sm:w-64">
-                <SelectValue placeholder="Todas las máquinas" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={TODAS_MAQUINAS}>Todas las máquinas</SelectItem>
-                {maquinas.map((m) => (
-                  <SelectItem key={m.id} value={m.id}>
-                    {m.nombre}
-                    {m.codigo ? ` (${m.codigo})` : ''}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="fecha-desde">Fecha inicial</Label>
-            <Input
-              id="fecha-desde"
-              type="date"
-              value={fechaDesde}
-              onChange={(e) => setFechaDesde(e.target.value)}
-              className="w-40"
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="fecha-hasta">Fecha final</Label>
-            <Input
-              id="fecha-hasta"
-              type="date"
-              value={fechaHasta}
-              onChange={(e) => setFechaHasta(e.target.value)}
-              className="w-40"
-              min={fechaDesde || undefined}
-            />
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" onClick={exportExcel}>
-            <Download className="mr-2 h-4 w-4" />
-            Exportar Excel
-          </Button>
-          <Button type="button" onClick={exportPdf}>
-            <FileText className="mr-2 h-4 w-4" />
-            Exportar PDF
-          </Button>
-        </div>
-      </div>
+      <FilterBar>
+        <FilterField label="Máquina" htmlFor="maquina-reporte">
+          <Select value={maquinaId} onValueChange={setMaquinaId}>
+            <SelectTrigger id="maquina-reporte" className="w-full sm:w-64">
+              <SelectValue placeholder="Todas las máquinas" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={TODAS_MAQUINAS}>Todas las máquinas</SelectItem>
+              {maquinas.map((m) => (
+                <SelectItem key={m.id} value={m.id}>
+                  {m.nombre}
+                  {m.codigo ? ` (${m.codigo})` : ''}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FilterField>
+        <FilterField label="Fecha inicial" htmlFor="fecha-desde">
+          <Input
+            id="fecha-desde"
+            type="date"
+            value={fechaDesde}
+            onChange={(e) => setFechaDesde(e.target.value)}
+            className="w-40"
+          />
+        </FilterField>
+        <FilterField label="Fecha final" htmlFor="fecha-hasta">
+          <Input
+            id="fecha-hasta"
+            type="date"
+            value={fechaHasta}
+            onChange={(e) => setFechaHasta(e.target.value)}
+            className="w-40"
+            min={fechaDesde || undefined}
+          />
+        </FilterField>
+      </FilterBar>
 
       <section className="rounded-lg border bg-card p-4">
         <p className="text-sm font-medium text-foreground">
@@ -202,7 +181,7 @@ export function ResumenMaquinaReportClient({
         </p>
       </section>
 
-      <div className="overflow-hidden rounded-lg border bg-card">
+      <TableShell>
         <Table>
           <TableHeader>
             <TableRow>
@@ -216,43 +195,39 @@ export function ResumenMaquinaReportClient({
           </TableHeader>
           <TableBody>
             {report.filas.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={6} className="py-10 text-center text-muted-foreground">
-                  No hay producción para el período seleccionado.
-                </TableCell>
-              </TableRow>
+              <TableEmptyRow colSpan={6}>Sin registros en el período seleccionado.</TableEmptyRow>
             ) : (
               <>
                 {report.filas.map((f) => (
                   <TableRow key={`${f.maquina}-${f.codigo}`}>
                     <TableCell className="font-medium">{f.maquina}</TableCell>
                     <TableCell>{f.codigo}</TableCell>
-                    <TableCell className="text-right tabular-nums">{f.registros}</TableCell>
+                    <TableCell className="text-right tabular-nums">{fmtEntero(f.registros)}</TableCell>
                     <TableCell className="text-right tabular-nums">
-                      {formatNumberChile(f.totalPiezas)}
+                      {fmtEntero(f.totalPiezas)}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
-                      {formatNumberChile(f.totalMts3, 3)}
+                      {fmtM3(f.totalMts3)}
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">{f.paquetes}</TableCell>
+                    <TableCell className="text-right tabular-nums">{fmtEntero(f.paquetes)}</TableCell>
                   </TableRow>
                 ))}
-                <TableRow className="border-t-2 bg-muted/30 font-semibold">
+                <TableRow className="border-t-2 border-border bg-muted/30 font-semibold">
                   <TableCell colSpan={2}>Totales</TableCell>
-                  <TableCell className="text-right tabular-nums">{report.totales.registros}</TableCell>
+                  <TableCell className="text-right tabular-nums">{fmtEntero(report.totales.registros)}</TableCell>
                   <TableCell className="text-right tabular-nums">
-                    {formatNumberChile(report.totales.totalPiezas)}
+                    {fmtEntero(report.totales.totalPiezas)}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">
-                    {formatNumberChile(report.totales.totalMts3, 3)}
+                    {fmtM3(report.totales.totalMts3)}
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">{report.totales.paquetes}</TableCell>
+                  <TableCell className="text-right tabular-nums">{fmtEntero(report.totales.paquetes)}</TableCell>
                 </TableRow>
               </>
             )}
           </TableBody>
         </Table>
-      </div>
+      </TableShell>
     </div>
   )
 }

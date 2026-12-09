@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { FilterField, RowActions, TableEmptyRow } from '@/components/app'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -10,8 +11,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { useDeleteRecord } from '@/hooks/use-delete-record'
 import { deleteTrozo, upsertTrozo } from '@/lib/actions/maestros'
 import { getActionErrorMessage } from '@/lib/action-errors'
-import { formatNumberChile } from '@/lib/format'
-import { Box, Edit, Plus, Search, Trash2 } from 'lucide-react'
+import { fmtNumero } from '@/lib/formato'
+import { Box, Plus, Search } from 'lucide-react'
 import { ListPageTitle, MasterListCard, masterTableHeaderProps } from '@/components/dashboard/list-page'
 import { toast } from 'sonner'
 
@@ -88,76 +89,59 @@ export function TrozosClient({ initial }: { initial: Row[] }) {
 
   return (
     <div className="space-y-6">
-      <ListPageTitle title="Trozos" subtitle="Medidas y factor m³ JAS por pieza (recepción, descortezado y consumo aserradero)" />
+      <ListPageTitle
+        title="Trozos"
+        subtitle="Medidas y factor m³ JAS por pieza (recepción, descortezado y consumo aserradero)"
+      />
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative w-full sm:w-72">
-          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Buscar trozo, medida o Softland..."
-            className="pl-8"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
-        </div>
-        <Button type="button" onClick={openNew} className="w-full bg-primary text-primary-foreground sm:w-auto">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <FilterField label="Buscar" htmlFor="tro-buscar">
+          <div className="relative w-full sm:w-72">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden />
+            <Input
+              id="tro-buscar"
+              placeholder="Buscar trozo, medida o Softland..."
+              className="pl-8"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+          </div>
+        </FilterField>
+        <Button type="button" onClick={openNew} className="w-full sm:w-auto">
           <Plus className="mr-2 h-4 w-4" /> Nuevo trozo
         </Button>
       </div>
 
       <MasterListCard title="Listado de trozos" icon={Box}>
-        <div className="overflow-x-auto pb-4">
-          <Table>
-            <TableHeader {...masterTableHeaderProps()}>
-              <TableRow>
-                <TableHead>Nombre</TableHead>
-                <TableHead>Medida</TableHead>
-                <TableHead>m³ JAS</TableHead>
-                <TableHead>Softland</TableHead>
-                <TableHead className="text-right">Acciones</TableHead>
+        <Table>
+          <TableHeader {...masterTableHeaderProps()}>
+            <TableRow>
+              <TableHead>Nombre</TableHead>
+              <TableHead>Medida</TableHead>
+              <TableHead>m³ JAS</TableHead>
+              <TableHead>Softland</TableHead>
+              <TableHead className="text-right">Acciones</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {filtered.map((r) => (
+              <TableRow key={r.id} className="hover:bg-accent/50">
+                <TableCell className="font-medium">{r.nombre}</TableCell>
+                <TableCell>{r.medida}</TableCell>
+                <TableCell>{fmtNumero(r.mts3, 5)}</TableCell>
+                <TableCell className="text-muted-foreground">{r.codSoftland || '—'}</TableCell>
+                <TableCell className="text-right">
+                  <RowActions onEdit={() => openEdit(r)} onDelete={() => confirmDelete(r)} />
+                </TableCell>
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filtered.map((r) => (
-                <TableRow key={r.id} className="hover:bg-accent/50">
-                  <TableCell className="font-medium">{r.nombre}</TableCell>
-                  <TableCell>{r.medida}</TableCell>
-                  <TableCell>{formatNumberChile(r.mts3)}</TableCell>
-                  <TableCell className="text-muted-foreground">{r.codSoftland || '—'}</TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex justify-end gap-1">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 w-8 p-0 text-blue-600 hover:text-blue-800"
-                        onClick={() => openEdit(r)}
-                      >
-                        <Edit className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 w-8 p-0 text-red-600 hover:text-red-800"
-                        onClick={() => confirmDelete(r)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-              {filtered.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={5} className="py-10 text-center text-muted-foreground">
-                    No hay resultados
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </div>
+            ))}
+            {filtered.length === 0 && (
+              <TableEmptyRow colSpan={5}>
+                {searchTerm ? 'Sin resultados para la búsqueda.' : 'Sin registros.'}
+              </TableEmptyRow>
+            )}
+          </TableBody>
+        </Table>
       </MasterListCard>
 
       <Dialog open={open} onOpenChange={setOpen}>
@@ -182,7 +166,7 @@ export function TrozosClient({ initial }: { initial: Row[] }) {
               <Label>Código Softland</Label>
               <Input value={cod} onChange={(e) => setCod(e.target.value)} />
             </div>
-            <Button type="submit" disabled={pending} className="bg-primary">
+            <Button type="submit" disabled={pending}>
               Guardar
             </Button>
           </form>

@@ -3,6 +3,8 @@ import { Plus } from 'lucide-react'
 import { listUsuariosForAdmin } from '@/lib/server/usuario-admin-read'
 import { ROL_USUARIO_LABELS } from '@/lib/server/usuario-form-roles'
 import { UsuariosListActions } from '@/components/usuarios/usuarios-list-actions'
+import { PageHeader, TableEmptyRow, TableShell } from '@/components/app'
+import { fmtEntero } from '@/lib/formato'
 import { Button } from '@/components/ui/button'
 import {
   Table,
@@ -23,23 +25,25 @@ export default async function UsuariosListPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Usuarios y permisos</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Solo el rol <strong>administrador</strong> puede gestionar usuarios. Asigne rol y permisos de vista
-            según corresponda.
-          </p>
-        </div>
-        <Button asChild className="shrink-0">
-          <Link href="/dashboard/usuarios/nuevo">
-            <Plus className="h-4 w-4" />
-            Nuevo usuario
-          </Link>
-        </Button>
-      </div>
+      <PageHeader
+        title="Usuarios y permisos"
+        description={
+          <>
+            Solo el rol <strong>administrador</strong> puede gestionar usuarios. Asigne rol y permisos de vista según
+            corresponda.
+          </>
+        }
+        actions={
+          <Button asChild>
+            <Link href="/dashboard/usuarios/nuevo">
+              <Plus aria-hidden />
+              Nuevo usuario
+            </Link>
+          </Button>
+        }
+      />
 
-      <div className="rounded-xl border">
+      <TableShell>
         <Table>
           <TableHeader>
             <TableRow>
@@ -53,11 +57,7 @@ export default async function UsuariosListPage() {
           </TableHeader>
           <TableBody>
             {usuarios.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={6} className="text-muted-foreground">
-                  No hay usuarios.
-                </TableCell>
-              </TableRow>
+              <TableEmptyRow colSpan={6}>Sin registros.</TableEmptyRow>
             ) : (
               usuarios.map((u) => {
                 const rol = u.rolNombre?.toLowerCase() ?? ''
@@ -74,7 +74,7 @@ export default async function UsuariosListPage() {
                         ? '— (acceso total)'
                         : isViewer
                           ? '— (solo lectura)'
-                          : `${nPerm} vista(s)`}
+                          : `${fmtEntero(nPerm)} vista(s)`}
                     </TableCell>
                     <TableCell>
                       <span
@@ -98,7 +98,7 @@ export default async function UsuariosListPage() {
             )}
           </TableBody>
         </Table>
-      </div>
+      </TableShell>
     </div>
   )
 }

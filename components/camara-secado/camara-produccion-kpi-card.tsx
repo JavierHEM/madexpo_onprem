@@ -1,4 +1,5 @@
-import { formatNumberChile } from '@/lib/format'
+import { KpiCard, KpiGrid } from '@/components/app'
+import { fmtEntero, fmtM3 } from '@/lib/formato'
 
 interface Props {
   salidasDia: number
@@ -9,23 +10,11 @@ interface Props {
 
 export function CamaraProduccionKPICard({ salidasDia, salidasMes, m3Dia, m3Mes }: Props) {
   return (
-    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-      <div className="dashboard-kpi-tile">
-        <p className="dashboard-kpi-tile-label">Salidas (día)</p>
-        <p className="mt-2 text-2xl font-bold tabular-nums text-foreground">{salidasDia}</p>
-      </div>
-      <div className="dashboard-kpi-tile">
-        <p className="dashboard-kpi-tile-label">Salidas (mes)</p>
-        <p className="mt-2 text-2xl font-bold tabular-nums text-foreground">{salidasMes}</p>
-      </div>
-      <div className="dashboard-kpi-tile">
-        <p className="dashboard-kpi-tile-label">M³ (día)</p>
-        <p className="mt-2 text-2xl font-bold tabular-nums text-foreground">{formatNumberChile(m3Dia, 4)}</p>
-      </div>
-      <div className="dashboard-kpi-tile">
-        <p className="dashboard-kpi-tile-label">M³ (mes)</p>
-        <p className="mt-2 text-2xl font-bold tabular-nums text-foreground">{formatNumberChile(m3Mes, 4)}</p>
-      </div>
-    </div>
+    <KpiGrid>
+      <KpiCard label="Salidas (día)" value={fmtEntero(salidasDia)} />
+      <KpiCard label="Salidas (mes)" tone="madera" value={fmtEntero(salidasMes)} />
+      <KpiCard label="m³ (día)" value={fmtM3(m3Dia)} />
+      <KpiCard label="m³ (mes)" tone="madera" value={fmtM3(m3Mes)} />
+    </KpiGrid>
   )
 }

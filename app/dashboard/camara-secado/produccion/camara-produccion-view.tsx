@@ -1,29 +1,18 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { ExportButtons, FilterBar, FilterField, TableEmptyRow, TableShell } from '@/components/app'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { PaqueteEtiquetaCell } from '@/components/paquetes/paquete-etiqueta-cell'
-import { formatDateCL, getLocalDateISO } from '@/lib/date'
-import { formatNumberChile } from '@/lib/format'
+import { getLocalDateISO } from '@/lib/date'
+import { fmtEntero, fmtFecha, fmtM3 } from '@/lib/formato'
 import { registrarSalidaCamaraSecado } from '@/lib/actions/camara-secado'
 import { useRouter } from 'next/navigation'
-import { Download, LogOut } from 'lucide-react'
+import { LogOut } from 'lucide-react'
 import { toast } from 'sonner'
 
 export type CamaraProduccionRow = {
@@ -52,23 +41,20 @@ export function CamaraProduccionView({ enProceso }: { enProceso: CamaraProduccio
   const [fechaSalida, setFechaSalida] = useState(getLocalDateISO())
   const [pending, setPending] = useState(false)
 
-  const filtered = useMemo(
-    () => filterByDates(enProceso, fechaDesde, fechaHasta),
-    [enProceso, fechaDesde, fechaHasta]
-  )
+  const filtered = useMemo(() => filterByDates(enProceso, fechaDesde, fechaHasta), [enProceso, fechaDesde, fechaHasta])
 
   async function exportExcel() {
     if (filtered.length === 0) {
-      toast('No hay datos para exportar')
+      toast.error('No hay datos para exportar con los filtros actuales.')
       return
     }
     const rows = filtered.map((r) => ({
-      'Fecha ingreso': formatDateCL(r.fechaIngreso),
+      'Fecha ingreso': fmtFecha(r.fechaIngreso),
       Código: r.paquete.codigoQr,
       Etiqueta: r.paquete.etiqueta,
       'Días prog.': r.diasProgramados,
-      'Salida est.': r.fechaSalidaEstimada ? formatDateCL(r.fechaSalidaEstimada) : '—',
-      'M³ est.': parseFloat(r.mts3),
+      'Salida est.': r.fechaSalidaEstimada ? fmtFecha(r.fechaSalidaEstimada) : '—',
+      'm³ est.': parseFloat(r.mts3),
     }))
     let XLSX: typeof import('xlsx')
     try {
@@ -86,7 +72,10 @@ export function CamaraProduccionView({ enProceso }: { enProceso: CamaraProduccio
     if (!salidaId) return
     setPending(true)
     try {
-      await registrarSalidaCamaraSecado({ id: salidaId, fechaSalidaReal: fechaSalida })
+      await registrarSalidaCamaraSecado({
+        id: salidaId,
+        fechaSalidaReal: fechaSalida,
+      })
       setSalidaId(null)
       router.refresh()
     } catch (e) {
@@ -100,36 +89,22 @@ export function CamaraProduccionView({ enProceso }: { enProceso: CamaraProduccio
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <h2 className="text-lg font-semibold text-foreground">Paquetes en cámara (listos para salida)</h2>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={exportExcel}
-          >
-          <Download className="mr-2 h-4 w-4" />
-          Exportar Excel
-        </Button>
+        <ExportButtons onExcel={exportExcel} disabled={filtered.length === 0} />
       </div>
 
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="flex flex-col">
-          <label className="mb-1 text-xs text-muted-foreground">Ingreso desde</label>
+      <FilterBar>
+        <FilterField label="Ingreso desde" htmlFor="cap-f1">
+          <Input id="cap-f1" type="date" value={fechaDesde} onChange={(e) => setFechaDesde(e.target.value)} />
+        </FilterField>
+        <FilterField label="Ingreso hasta" htmlFor="cap-f2">
           <Input
-            type="date"
-            value={fechaDesde}
-            onChange={(e) => setFechaDesde(e.target.value)}
-            className="w-40"
-          />
-        </div>
-        <div className="flex flex-col">
-          <label className="mb-1 text-xs text-muted-foreground">Ingreso hasta</label>
-          <Input
+            id="cap-f2"
             type="date"
             value={fechaHasta}
             onChange={(e) => setFechaHasta(e.target.value)}
-            className="w-40"
             min={fechaDesde || undefined}
           />
-        </div>
+        </FilterField>
         {(fechaDesde || fechaHasta !== getLocalDateISO()) && (
           <Button
             type="button"
@@ -142,51 +117,45 @@ export function CamaraProduccionView({ enProceso }: { enProceso: CamaraProduccio
             Limpiar
           </Button>
         )}
-        <div className="ml-auto text-xs text-muted-foreground">{filtered.length} en proceso</div>
-      </div>
+        <div className="ml-auto text-xs text-muted-foreground">{fmtEntero(filtered.length)} en proceso</div>
+      </FilterBar>
 
-      <div className="dashboard-table-shell">
+      <TableShell>
         <Table>
           <TableHeader>
-            <TableRow className="dashboard-table-header-row">
-              <TableHead className="font-semibold text-foreground">Ingreso</TableHead>
-              <TableHead className="min-w-[14rem] font-semibold text-foreground">Paquete</TableHead>
-              <TableHead className="font-semibold text-foreground">Días prog.</TableHead>
-              <TableHead className="font-semibold text-foreground">Salida est.</TableHead>
-              <TableHead className="text-right font-semibold text-foreground">M³ est.</TableHead>
-              <TableHead className="text-right font-semibold text-foreground">Acción</TableHead>
+            <TableRow>
+              <TableHead>Ingreso</TableHead>
+              <TableHead className="min-w-[14rem]">Paquete</TableHead>
+              <TableHead>Días prog.</TableHead>
+              <TableHead>Salida est.</TableHead>
+              <TableHead className="text-right">m³ est.</TableHead>
+              <TableHead className="text-right">Acción</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {filtered.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
-                  No hay paquetes en proceso en cámara.
-                </TableCell>
-              </TableRow>
+              <TableEmptyRow colSpan={6}>No hay paquetes en proceso en cámara.</TableEmptyRow>
             ) : (
               filtered.map((r) => (
                 <TableRow key={r.id} className="border-border">
-                  <TableCell className="font-medium">{formatDateCL(r.fechaIngreso)}</TableCell>
+                  <TableCell className="font-medium">{fmtFecha(r.fechaIngreso)}</TableCell>
                   <TableCell>
                     <PaqueteEtiquetaCell codigoQr={r.paquete.codigoQr} etiqueta={r.paquete.etiqueta} />
                   </TableCell>
-                  <TableCell>{r.diasProgramados}</TableCell>
-                  <TableCell>
-                    {r.fechaSalidaEstimada ? formatDateCL(r.fechaSalidaEstimada) : '—'}
-                  </TableCell>
-                  <TableCell className="text-right">{formatNumberChile(parseFloat(r.mts3), 4)}</TableCell>
+                  <TableCell className="tabular-nums">{fmtEntero(r.diasProgramados)}</TableCell>
+                  <TableCell>{r.fechaSalidaEstimada ? fmtFecha(r.fechaSalidaEstimada) : '—'}</TableCell>
+                  <TableCell className="text-right tabular-nums">{fmtM3(parseFloat(r.mts3))}</TableCell>
                   <TableCell className="text-right">
                     <Button
                       type="button"
                       size="sm"
-                      
+
                       onClick={() => {
                         setSalidaId(r.id)
                         setFechaSalida(getLocalDateISO())
                       }}
                     >
-                      <LogOut className="mr-1.5 h-4 w-4" />
+                      <LogOut aria-hidden />
                       Registrar salida
                     </Button>
                   </TableCell>
@@ -195,7 +164,7 @@ export function CamaraProduccionView({ enProceso }: { enProceso: CamaraProduccio
             )}
           </TableBody>
         </Table>
-      </div>
+      </TableShell>
 
       <Dialog open={!!salidaId} onOpenChange={(o) => !o && setSalidaId(null)}>
         <DialogContent>
@@ -210,12 +179,7 @@ export function CamaraProduccionView({ enProceso }: { enProceso: CamaraProduccio
             <p className="text-xs text-muted-foreground">
               Se calcularán los días reales entre el ingreso y esta fecha y el estado pasará a completado.
             </p>
-            <Button
-              type="button"
-              disabled={pending}
-              className="w-full"
-              onClick={() => void confirmarSalida()}
-            >
+            <Button type="button" disabled={pending} className="w-full" onClick={() => void confirmarSalida()}>
               Confirmar salida
             </Button>
           </div>

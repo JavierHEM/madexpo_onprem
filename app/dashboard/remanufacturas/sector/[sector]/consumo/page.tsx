@@ -12,12 +12,9 @@ import {
 } from '@/lib/remanufactura-sectors'
 import { RemanufacturaConsumoKPICard } from '@/components/remanufactura/remanufactura-consumo-kpi-card'
 import { RemanufacturaSectorConsumoView } from '@/app/dashboard/remanufacturas/_components/remanufactura-sector-consumo-view'
+import { PageHeader } from '@/components/app'
 
-export default async function RemanufacturaSectorConsumoPage({
-  params,
-}: {
-  params: { sector: string }
-}) {
+export default async function RemanufacturaSectorConsumoPage({ params }: { params: { sector: string } }) {
   const sn = Number(params.sector)
   if (sn !== 1 && sn !== 2) notFound()
   const sector = sn as 1 | 2
@@ -38,20 +35,16 @@ export default async function RemanufacturaSectorConsumoPage({
   ])
 
   const machineOpts = filterMaquinasForRemanufactura(
-    toPlain(machinesRaw).map(
-      (m: { id: string; nombre: string; sector?: string | null; codigo?: string | null }) => ({
-        id: String(m.id),
-        nombre: m.nombre,
-        sector: m.sector ?? null,
-        codigo: m.codigo ?? null,
-      })
-    ),
+    toPlain(machinesRaw).map((m: { id: string; nombre: string; sector?: string | null; codigo?: string | null }) => ({
+      id: String(m.id),
+      nombre: m.nombre,
+      sector: m.sector ?? null,
+      codigo: m.codigo ?? null,
+    })),
     sector
   )
 
-  const regs = mapRemanufacturaConsumoRows(
-    toPlain(registrosRaw) as Parameters<typeof mapRemanufacturaConsumoRows>[0]
-  )
+  const regs = mapRemanufacturaConsumoRows(toPlain(registrosRaw) as Parameters<typeof mapRemanufacturaConsumoRows>[0])
 
   const title = sector === 1 ? 'Sector 1 — Consumo' : 'Sector 2 — Consumo'
   const desc = sector === 1 ? REMANUFACTURA_SECTOR1_DESC : REMANUFACTURA_SECTOR2_DESC
@@ -60,17 +53,12 @@ export default async function RemanufacturaSectorConsumoPage({
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">
-          REMANUFACTURAS — {title.toUpperCase()}
-        </h1>
-        <p className="mt-1 max-w-3xl text-muted-foreground">{desc}</p>
-        {machineHint && (
-          <p className="mt-2 max-w-3xl rounded-md border border-border bg-muted/50 px-3 py-2 text-sm text-foreground">
-            {machineHint}
-          </p>
-        )}
-      </header>
+      <PageHeader title={`Remanufacturas — ${title}`} description={desc} />
+      {machineHint && (
+        <p className="max-w-3xl rounded-md border border-border bg-muted/50 px-3 py-2 text-sm text-foreground">
+          {machineHint}
+        </p>
+      )}
 
       <RemanufacturaConsumoKPICard
         paquetesDia={kpis.paquetesDia}
@@ -79,12 +67,7 @@ export default async function RemanufacturaSectorConsumoPage({
         m3Mes={kpis.m3Mes}
       />
 
-      <RemanufacturaSectorConsumoView
-        sector={sector}
-        machines={machineOpts}
-        registros={regs}
-        listPath={listPath}
-      />
+      <RemanufacturaSectorConsumoView sector={sector} machines={machineOpts} registros={regs} listPath={listPath} />
     </div>
   )
 }

@@ -1,61 +1,80 @@
 'use client'
 
-import { formatNumberChile } from '@/lib/format'
-import { BarChart3, Calendar, Pencil, TreePine } from 'lucide-react'
+import { Calendar, Ruler, TreePine } from 'lucide-react'
+import { KpiCard, KpiGrid, type KpiTrend } from '@/components/app'
+import { fmtEntero, fmtM3Jas, fmtPct } from '@/lib/formato'
+
+function signo(n: number, texto: string) {
+  return n > 0 ? `+${texto}` : texto
+}
 
 export function RecepcionKpiCard({
   registrosDia,
+  registrosAyer,
   m3JasDia,
   m3JasMes,
+  m3JasMesAnterior,
+  m3RechazoMes,
   diametroDia,
 }: {
   registrosDia: number
+  registrosAyer: number
   m3JasDia: number
   m3JasMes: number
+  m3JasMesAnterior: number
+  m3RechazoMes: number
   diametroDia: string | null
 }) {
-  const cards = [
-    {
-      title: 'Registro del día (camiones)',
-      value: String(registrosDia),
-      subtitle: 'Cantidad de recepciones del día',
-      icon: Calendar,
-    },
-    {
-      title: 'M³ JAS día',
-      value: formatNumberChile(m3JasDia, 1),
-      subtitle: 'Metros cúbicos JAS del día',
-      icon: TreePine,
-    },
-    {
-      title: 'M³ JAS acumulado del mes',
-      value: formatNumberChile(m3JasMes, 2),
-      subtitle: 'Metros cúbicos JAS del mes en curso',
-      icon: BarChart3,
-    },
-    {
-      title: 'Diámetro (trozo con mayor recepción del día)',
-      value: diametroDia ?? '—',
-      subtitle: 'Medida del trozo más recepcionado hoy',
-      icon: Pencil,
-    },
-  ]
+  const difCamiones = registrosDia - registrosAyer
+  const trendCamiones: KpiTrend = {
+    texto: difCamiones === 0 ? '= ayer' : signo(difCamiones, fmtEntero(difCamiones)),
+    bueno: difCamiones === 0 ? null : difCamiones > 0,
+    title: `Ayer: ${fmtEntero(registrosAyer)} recepciones`,
+  }
+
+  const varMes = m3JasMesAnterior > 0 ? (m3JasMes - m3JasMesAnterior) / m3JasMesAnterior : null
+  const trendMes: KpiTrend | null =
+    varMes == null
+      ? null
+      : {
+          texto: signo(varMes, fmtPct(varMes, 1)),
+          bueno: varMes === 0 ? null : varMes > 0,
+          title: `Mismo período del mes anterior: ${fmtM3Jas(m3JasMesAnterior)} m³ JAS`,
+        }
+
+  const totalMes = m3JasMes + m3RechazoMes
+  const pctRechazo = totalMes > 0 ? m3RechazoMes / totalMes : null
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {cards.map((c) => (
-        <div
-          key={c.title}
-          className="relative rounded-lg border border-border bg-card px-4 py-4 pr-14 shadow-sm"
-        >
-          <c.icon className="absolute right-3 top-3 h-5 w-5 text-muted-foreground/80" />
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            {c.title}
-          </p>
-          <p className="mt-2 text-2xl font-bold tabular-nums text-foreground">{c.value}</p>
-          <p className="mt-1 text-xs text-muted-foreground">{c.subtitle}</p>
-        </div>
-      ))}
-    </div>
+    <KpiGrid cols={5}>
+      <KpiCard
+        label="Camiones hoy"
+        value={fmtEntero(registrosDia)}
+        hint="Recepciones del día"
+        icon={Calendar}
+        trend={trendCamiones}
+      />
+      <KpiCard label="m³ JAS hoy" value={fmtM3Jas(m3JasDia)} hint="Aceptado, sin rechazo" icon={TreePine} />
+      <KpiCard
+        label="m³ JAS del mes"
+        tone="madera"
+        value={fmtM3Jas(m3JasMes)}
+        hint="vs. mismo período del mes anterior"
+        trend={trendMes}
+      />
+      <KpiCard
+        label="Rechazo del mes"
+        tone="destructive"
+        value={fmtM3Jas(m3RechazoMes)}
+        hint="m³ JAS rechazados"
+        trend={pctRechazo == null ? null : { texto: fmtPct(pctRechazo, 1), bueno: null, title: 'Rechazo sobre el total recepcionado del mes' }}
+      />
+      <KpiCard
+        label="Diámetro más recepcionado hoy"
+        value={diametroDia ?? '—'}
+        hint="Medida con más trozos del día"
+        icon={Ruler}
+      />
+    </KpiGrid>
   )
 }

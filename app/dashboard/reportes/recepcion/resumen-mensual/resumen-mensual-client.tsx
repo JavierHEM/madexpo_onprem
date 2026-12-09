@@ -1,8 +1,6 @@
 'use client'
 
-import Link from 'next/link'
 import { useMemo, useState } from 'react'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
   Table,
@@ -18,9 +16,16 @@ import {
 } from '@/lib/recepcion-resumen-mensual-report'
 import type { RecepcionMensualSourceRow } from '@/lib/server/recepciones-report-data'
 import { getLocalDateISO } from '@/lib/date'
-import { formatNumberChile } from '@/lib/format'
-import { ArrowLeft, Download, FileText } from 'lucide-react'
 import { toast } from 'sonner'
+import {
+  ExportButtons,
+  FilterBar,
+  FilterField,
+  PageHeader,
+  TableEmptyRow,
+  TableShell,
+} from '@/components/app'
+import { fmtM3Jas } from '@/lib/formato'
 
 function getDefaultMonthRange() {
   const now = new Date()
@@ -81,61 +86,39 @@ export function ResumenMensualReportClient({ rows }: { rows: RecepcionMensualSou
 
   return (
     <div className="space-y-6">
-      <header className="space-y-3">
-        <Button variant="ghost" size="sm" className="-ml-2 w-fit" asChild>
-          <Link href="/dashboard/reportes">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Volver a reportes
-          </Link>
-        </Button>
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">
-            Resumen de recepción mensual
-          </h1>
-          <p className="mt-1 text-muted-foreground">
-            Vista resumida por proveedor: nombre, RUT, Mts³ JAS y diámetro medio (moda).
-          </p>
-        </div>
-      </header>
+      <PageHeader
+        title="Resumen de recepción mensual"
+        description="Vista resumida por proveedor: nombre, RUT, Mts³ JAS y diámetro medio (moda)."
+        back={{ href: '/dashboard/reportes', label: 'Volver a reportes' }}
+        actions={<ExportButtons onExcel={exportExcel} onPdf={exportPdf} disabled={report.filas.length === 0} />}
+      />
 
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="flex flex-col gap-1">
-            <span className="text-xs text-muted-foreground">Fecha inicial</span>
-            <Input
-              type="date"
-              value={fechaDesde}
-              onChange={(e) => setFechaDesde(e.target.value)}
-              className="w-40"
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <span className="text-xs text-muted-foreground">Fecha final</span>
-            <Input
-              type="date"
-              value={fechaHasta}
-              onChange={(e) => setFechaHasta(e.target.value)}
-              className="w-40"
-              min={fechaDesde || undefined}
-            />
-          </div>
-          <p className="pb-2 text-sm text-muted-foreground">
-            {formatRecepcionMensualDateRange(fechaDesde, fechaHasta)}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" onClick={exportExcel}>
-            <Download className="mr-2 h-4 w-4" />
-            Exportar Excel
-          </Button>
-          <Button type="button" onClick={exportPdf}>
-            <FileText className="mr-2 h-4 w-4" />
-            Exportar PDF
-          </Button>
-        </div>
-      </div>
+      <FilterBar>
+        <FilterField label="Fecha inicial" htmlFor="fecha-desde">
+          <Input
+            id="fecha-desde"
+            type="date"
+            value={fechaDesde}
+            onChange={(e) => setFechaDesde(e.target.value)}
+            className="w-40"
+          />
+        </FilterField>
+        <FilterField label="Fecha final" htmlFor="fecha-hasta">
+          <Input
+            id="fecha-hasta"
+            type="date"
+            value={fechaHasta}
+            onChange={(e) => setFechaHasta(e.target.value)}
+            className="w-40"
+            min={fechaDesde || undefined}
+          />
+        </FilterField>
+        <p className="pb-2 text-sm text-muted-foreground">
+          {formatRecepcionMensualDateRange(fechaDesde, fechaHasta)}
+        </p>
+      </FilterBar>
 
-      <div className="overflow-hidden rounded-lg border border-border bg-card">
+      <TableShell>
         <Table>
           <TableHeader>
             <TableRow>
@@ -147,27 +130,23 @@ export function ResumenMensualReportClient({ rows }: { rows: RecepcionMensualSou
           </TableHeader>
           <TableBody>
             {report.filas.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={4} className="py-10 text-center text-muted-foreground">
-                  No hay recepciones para el período seleccionado.
-                </TableCell>
-              </TableRow>
+              <TableEmptyRow colSpan={4}>Sin registros en el período seleccionado.</TableEmptyRow>
             ) : (
               <>
                 {report.filas.map((f) => (
                   <TableRow key={`${f.proveedor}-${f.rut}`}>
                     <TableCell className="font-medium">{f.proveedor}</TableCell>
                     <TableCell className="text-right tabular-nums">
-                      {formatNumberChile(f.mts3Jas, 3)}
+                      {fmtM3Jas(f.mts3Jas)}
                     </TableCell>
                     <TableCell className="font-mono text-sm">{f.rut}</TableCell>
                     <TableCell className="text-right tabular-nums">{f.diametroModa}</TableCell>
                   </TableRow>
                 ))}
-                <TableRow className="border-t-2 bg-muted/30 font-semibold">
+                <TableRow className="border-t-2 border-border bg-muted/30 font-semibold">
                   <TableCell>Total mensual</TableCell>
                   <TableCell className="text-right tabular-nums">
-                    {formatNumberChile(report.totales.mts3Jas, 3)}
+                    {fmtM3Jas(report.totales.mts3Jas)}
                   </TableCell>
                   <TableCell />
                   <TableCell className="text-right tabular-nums">
@@ -178,7 +157,7 @@ export function ResumenMensualReportClient({ rows }: { rows: RecepcionMensualSou
             )}
           </TableBody>
         </Table>
-      </div>
+      </TableShell>
     </div>
   )
 }

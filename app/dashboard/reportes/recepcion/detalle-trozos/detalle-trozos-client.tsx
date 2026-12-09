@@ -1,23 +1,25 @@
 'use client'
 
-import Link from 'next/link'
 import { useMemo, useState } from 'react'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
-import { RecepcionInformeDialog } from '@/components/recepcion/recepcion-informe-dialog'
-import { formatDateCL, getLocalDateISO } from '@/lib/date'
-import { formatNumberChile } from '@/lib/format'
-import type { RecepcionRow } from '@/lib/recepcion-types'
-import { ArrowLeft, Download, FileText, Search } from 'lucide-react'
+import { Search } from 'lucide-react'
 import { toast } from 'sonner'
+import {
+  ExportButtons,
+  FilterBar,
+  FilterField,
+  KpiCard,
+  KpiGrid,
+  PageHeader,
+  RowActions,
+  TableEmptyRow,
+  TableShell,
+} from '@/components/app'
+import { Input } from '@/components/ui/input'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { RecepcionInformeDialog } from '@/components/recepcion/recepcion-informe-dialog'
+import { getLocalDateISO } from '@/lib/date'
+import { fmtEntero, fmtFecha, fmtM3Jas } from '@/lib/formato'
+import type { RecepcionRow } from '@/lib/recepcion-types'
 
 function filterByDates(rows: RecepcionRow[], desde: string, hasta: string) {
   return rows.filter((r) => {
@@ -84,75 +86,58 @@ export function DetalleTrozosReportClient({
 
   return (
     <div className="space-y-6">
-      <header className="space-y-3">
-        <Button variant="ghost" size="sm" className="-ml-2 w-fit" asChild>
-          <Link href="/dashboard/reportes">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Volver a reportes
-          </Link>
-        </Button>
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">Detalle de recepción de trozos</h1>
-          <p className="mt-1 text-muted-foreground">
-            Informe por guía con detalle por medida y trozo. Mismo formato del módulo de recepción.
-          </p>
-        </div>
-      </header>
+      <PageHeader
+        title="Detalle de recepción de trozos"
+        description="Informe por guía con detalle por medida y trozo. Mismo formato del módulo de recepción."
+        back={{ href: '/dashboard/reportes', label: 'Volver a reportes' }}
+        actions={<ExportButtons onExcel={exportExcel} disabled={filtered.length === 0} />}
+      />
 
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
-          <div className="relative w-full min-w-[200px] sm:max-w-md">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+      <FilterBar>
+        <FilterField label="Buscar" htmlFor="dt-buscar">
+          <div className="relative w-full min-w-[240px] sm:w-72">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden />
             <Input
-              placeholder="Buscar por guía, proveedor o predio..."
+              id="dt-buscar"
+              placeholder="Guía, proveedor o predio..."
               className="pl-8"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
-          <div className="flex flex-col gap-1">
-            <span className="text-xs text-muted-foreground">Fecha desde</span>
-            <Input
-              type="date"
-              value={fechaDesde}
-              onChange={(e) => setFechaDesde(e.target.value)}
-              className="w-40"
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <span className="text-xs text-muted-foreground">Fecha hasta</span>
-            <Input
-              type="date"
-              value={fechaHasta}
-              onChange={(e) => setFechaHasta(e.target.value)}
-              className="w-40"
-              min={fechaDesde || undefined}
-            />
-          </div>
-        </div>
-        <Button type="button" variant="outline" onClick={exportExcel}>
-          <Download className="mr-2 h-4 w-4" />
-          Exportar Excel
-        </Button>
-      </div>
+        </FilterField>
+        <FilterField label="Fecha inicial" htmlFor="dt-desde">
+          <Input
+            id="dt-desde"
+            type="date"
+            value={fechaDesde}
+            onChange={(e) => setFechaDesde(e.target.value)}
+            className="w-40"
+          />
+        </FilterField>
+        <FilterField label="Fecha final" htmlFor="dt-hasta">
+          <Input
+            id="dt-hasta"
+            type="date"
+            value={fechaHasta}
+            onChange={(e) => setFechaHasta(e.target.value)}
+            className="w-40"
+            min={fechaDesde || undefined}
+          />
+        </FilterField>
+      </FilterBar>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:max-w-xl">
-        <div className="rounded-lg border bg-card px-4 py-3">
-          <p className="text-xs text-muted-foreground">Guías en el período</p>
-          <p className="text-2xl font-semibold tabular-nums">{filtered.length}</p>
-        </div>
-        <div className="rounded-lg border bg-card px-4 py-3">
-          <p className="text-xs text-muted-foreground">Total Mts³ JAS (período)</p>
-          <p className="text-2xl font-semibold tabular-nums">{formatNumberChile(totales.m3, 3)}</p>
-        </div>
-      </div>
+      <KpiGrid cols={2}>
+        <KpiCard label="Guías en el período" value={fmtEntero(filtered.length)} />
+        <KpiCard label="Total Mts³ JAS (período)" value={fmtM3Jas(totales.m3)} />
+      </KpiGrid>
 
-      <div className="overflow-hidden rounded-lg border border-border bg-card">
+      <TableShell>
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>Fecha</TableHead>
-              <TableHead>N° Guía</TableHead>
+              <TableHead>N° guía</TableHead>
               <TableHead>Proveedor</TableHead>
               <TableHead>Predio</TableHead>
               <TableHead className="text-right">Cant. trozos</TableHead>
@@ -162,34 +147,22 @@ export function DetalleTrozosReportClient({
           </TableHeader>
           <TableBody>
             {filtered.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={7} className="py-10 text-center text-muted-foreground">
-                  No hay recepciones para los filtros seleccionados.
-                </TableCell>
-              </TableRow>
+              <TableEmptyRow colSpan={7}>
+                {searchTerm.trim() ? 'Sin resultados para la búsqueda.' : 'Sin registros en el período seleccionado.'}
+              </TableEmptyRow>
             ) : (
               filtered.map((r) => {
                 const cantTrozos = r.detalles.reduce((s, d) => s + d.cantidad, 0)
                 return (
                   <TableRow key={r.id}>
-                    <TableCell>{formatDateCL(r.fecha)}</TableCell>
+                    <TableCell className="whitespace-nowrap">{fmtFecha(r.fecha)}</TableCell>
                     <TableCell className="font-medium">{r.numeroGuia}</TableCell>
                     <TableCell>{r.proveedor?.nombre ?? '—'}</TableCell>
                     <TableCell>{r.predio?.nombre ?? '—'}</TableCell>
-                    <TableCell className="text-right tabular-nums">{cantTrozos}</TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {formatNumberChile(r.m3Jas, 3)}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setInformeRow(r)}
-                      >
-                        <FileText className="mr-1 h-4 w-4" />
-                        Ver
-                      </Button>
+                    <TableCell className="text-right tabular-nums">{fmtEntero(cantTrozos)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{fmtM3Jas(r.m3Jas)}</TableCell>
+                    <TableCell>
+                      <RowActions onView={() => setInformeRow(r)} />
                     </TableCell>
                   </TableRow>
                 )
@@ -197,7 +170,7 @@ export function DetalleTrozosReportClient({
             )}
           </TableBody>
         </Table>
-      </div>
+      </TableShell>
 
       <RecepcionInformeDialog
         open={informeRow != null}
