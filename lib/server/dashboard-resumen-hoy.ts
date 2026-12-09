@@ -24,6 +24,7 @@ export async function getDashboardResumenHoy() {
     recep,
     paquetesSalida,
     inventarioFilas,
+    ultimas,
   ] = await Promise.all([
     getAserrioProduccionKPIs(),
     getReaserrioProduccionKPIs(),
@@ -41,6 +42,17 @@ export async function getDashboardResumenHoy() {
       },
     }),
     prisma.inventario.count(),
+    prisma.recepcion.findMany({
+      orderBy: [{ fecha: 'desc' }, { id: 'desc' }],
+      take: 5,
+      select: {
+        id: true,
+        numeroGuia: true,
+        fecha: true,
+        proveedor: { select: { nombre: true } },
+        detalles: { select: { mts3: true } },
+      },
+    }),
   ])
 
   return {
@@ -54,5 +66,22 @@ export async function getDashboardResumenHoy() {
     remanufacturaM3: rem1.m3Dia + rem2.m3Dia,
     paquetesSalidaHoy: paquetesSalida,
     inventarioFilas,
+    // Mes en curso, por proceso (mismas fuentes que las pantallas de cada proceso)
+    mes: {
+      recepcionM3: recep.m3JasMes,
+      recepcionRechazoM3: recep.m3RechazoMes,
+      descortezadoM3: desc.cantidadM3Mes,
+      aserrioM3: aserrio.cantidadM3Mes,
+      reaserrioM3: reaserrio.cantidadM3Mes,
+      camaraSalidasM3: camara.m3Mes,
+      remanufacturaM3: rem1.m3Mes + rem2.m3Mes,
+    },
+    ultimasRecepciones: ultimas.map((r) => ({
+      id: r.id,
+      numeroGuia: r.numeroGuia,
+      fecha: r.fecha.toISOString(),
+      proveedor: r.proveedor?.nombre ?? '—',
+      m3Jas: r.detalles.reduce((a, d) => a + parseFloat(d.mts3.toString()), 0),
+    })),
   }
 }
