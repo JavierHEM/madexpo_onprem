@@ -13,6 +13,7 @@ import {
 
 /** Rutas de maestros + usuarios: solo rol `admin` (JWT `rolNombre`). */
 const MAESTRO_PREFIXES = [
+  '/dashboard/maestros',
   '/dashboard/proveedores',
   '/dashboard/predios',
   '/dashboard/categorias',

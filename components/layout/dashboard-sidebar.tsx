@@ -3,126 +3,33 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useSession } from 'next-auth/react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import Image from 'next/image'
+import { ChevronRight } from 'lucide-react'
+import { EMPRESA, EMPRESA_LOGO_URL } from '@/lib/empresa'
 import { cn } from '@/lib/utils'
 import { canSeeNavHref } from '@/lib/permissions'
-import {
-  LayoutDashboard,
-  Package,
-  Settings,
-  Truck,
-  Box,
-  Wallet,
-  ClipboardCheck,
-  Axe,
-  Tag,
-  ChevronRight,
-  Scissors,
-  Sliders,
-  Wind,
-  Layers,
-  Timer,
-  PackageX,
-  PackageOpen,
-  Warehouse,
-  Users,
-  BookOpen,
-  QrCode,
-  MapPinned,
-  BarChart3,
-  Trees,
-} from 'lucide-react'
 import { canAccessReportes } from '@/lib/roles'
+import { esGrupo, itemActivo, menuAreas, menuAyuda, type MenuGroup, type MenuItem } from './menu-config'
 
-interface MenuItem {
-  title: string
-  href: string
-  icon?: React.ComponentType<{ className?: string }>
-  exact?: boolean
+const CLAVE_ABIERTOS = 'sigo.menu.abiertos'
+
+const FOCO = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-sidebar'
+
+/** Ids (grupo y área) que contienen la ruta activa, para abrirlos solos */
+function idsConRutaActiva(pathname: string): string[] {
+  const ids: string[] = []
+  for (const area of menuAreas) {
+    for (const node of area.nodes) {
+      if (esGrupo(node)) {
+        if (node.items.some((i) => itemActivo(i, pathname))) ids.push(node.id)
+      } else if (area.plegable && itemActivo(node, pathname)) {
+        ids.push(area.id)
+      }
+    }
+  }
+  return ids
 }
-
-interface MenuSection {
-  title: string
-  items: MenuItem[]
-  expandable?: boolean
-}
-
-const menuSections: MenuSection[] = [
-  {
-    title: 'RESUMEN',
-    expandable: false,
-    items: [
-      { title: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, exact: true },
-      { title: 'Inventario', href: '/dashboard/inventario', icon: Warehouse },
-      { title: 'Stock en Cancha', href: '/dashboard/stock-cancha', icon: Trees },
-      { title: 'Salidas', href: '/dashboard/ventas-salidas', icon: PackageOpen },
-      { title: 'Consulta QR', href: '/dashboard/consulta-qr', icon: QrCode },
-      { title: 'Reportes', href: '/dashboard/reportes', icon: BarChart3 },
-      { title: 'Ayuda', href: '/dashboard/ayuda', icon: BookOpen },
-    ],
-  },
-  {
-    title: 'RECEPCION DE TROZOS',
-    expandable: false,
-    items: [{ title: 'Recepción de trozos', href: '/dashboard/recepcion', icon: ClipboardCheck }],
-  },
-  {
-    title: 'DESCORTEZADO',
-    expandable: false,
-    items: [{ title: 'Descortezado', href: '/dashboard/descortezado', icon: Axe }],
-  },
-  {
-    title: 'ASERRADERO',
-    expandable: true,
-    items: [
-      { title: 'Consumo', href: '/dashboard/aserrio/consumo', icon: Scissors },
-      { title: 'Producción', href: '/dashboard/aserrio/produccion', icon: Scissors },
-    ],
-  },
-  {
-    title: 'RE-ASERRIO',
-    expandable: true,
-    items: [
-      { title: 'Consumo', href: '/dashboard/reaserrio/consumo', icon: Scissors },
-      { title: 'Producción', href: '/dashboard/reaserrio/produccion', icon: Scissors },
-    ],
-  },
-  {
-    title: 'CÁMARA DE SECADO',
-    expandable: true,
-    items: [
-      { title: 'Consumo', href: '/dashboard/camara-secado/consumo', icon: Wind },
-      { title: 'Producción', href: '/dashboard/camara-secado/produccion', icon: Wind },
-    ],
-  },
-  {
-    title: 'REMANUFACTURAS',
-    expandable: true,
-    items: [
-      { title: 'Sector 1 — Consumo', href: '/dashboard/remanufacturas/sector/1/consumo', icon: Layers },
-      { title: 'Sector 1 — Producción', href: '/dashboard/remanufacturas/sector/1/produccion', icon: Layers },
-      { title: 'Sector 2 — Consumo', href: '/dashboard/remanufacturas/sector/2/consumo', icon: Layers },
-      { title: 'Sector 2 — Producción', href: '/dashboard/remanufacturas/sector/2/produccion', icon: Layers },
-    ],
-  },
-  {
-    title: 'MAESTROS',
-    expandable: true,
-    items: [
-      { title: 'Usuarios y permisos', href: '/dashboard/usuarios', icon: Users },
-      { title: 'Proveedores y predios', href: '/dashboard/proveedores', icon: Truck },
-      { title: 'Categorías y subcategorías', href: '/dashboard/categorias', icon: Tag },
-      { title: 'Trozos', href: '/dashboard/trozos', icon: Box },
-      { title: 'Máquinas', href: '/dashboard/maquinas', icon: Settings },
-      { title: 'Tiempos muertos', href: '/dashboard/tiempos-muertos', icon: Timer },
-      { title: 'Mermas', href: '/dashboard/mermas', icon: PackageX },
-      { title: 'Centros de Costo', href: '/dashboard/centro-costos', icon: Wallet },
-      { title: 'Productos', href: '/dashboard/productos', icon: Package },
-      { title: 'Inventario — sectores', href: '/dashboard/inventario/sectores', icon: MapPinned },
-      { title: 'Config. Procesos', href: '/dashboard/proceso-configuraciones', icon: Sliders },
-    ],
-  },
-]
 
 interface DashboardSidebarProps {
   className?: string
@@ -136,17 +43,38 @@ export function DashboardSidebar({ className }: DashboardSidebarProps) {
   const rolNombre = session?.user?.rolNombre ?? ''
   const perms = session?.user?.permisosVistas ?? []
 
-  const [openSections, setOpenSections] = useState<Record<string, boolean>>({
-    ASERRADERO: true,
-    'RE-ASERRIO': false,
-    'CÁMARA DE SECADO': false,
-    REMANUFACTURAS: false,
-    MAESTROS: false,
-  })
+  // Estado abierto/cerrado por id; se lee de localStorage tras montar (hidratación segura)
+  const [abiertos, setAbiertos] = useState<Record<string, boolean>>({})
+  const cargado = useRef(false)
 
-  const toggleSection = (title: string) => {
-    setOpenSections((prev) => ({ ...prev, [title]: !prev[title] }))
-  }
+  useEffect(() => {
+    try {
+      const guardado = window.localStorage.getItem(CLAVE_ABIERTOS)
+      if (guardado) setAbiertos((prev) => ({ ...JSON.parse(guardado), ...prev }))
+    } catch {
+      // almacenamiento no disponible o contenido inválido: se ignora
+    }
+    cargado.current = true
+  }, [])
+
+  // La sección con la ruta activa se abre sola
+  useEffect(() => {
+    const ids = idsConRutaActiva(pathname)
+    if (ids.length === 0) return
+    setAbiertos((prev) => (ids.every((id) => prev[id]) ? prev : { ...prev, ...Object.fromEntries(ids.map((id) => [id, true])) }))
+  }, [pathname])
+
+  // Recuerda la elección del usuario
+  useEffect(() => {
+    if (!cargado.current) return
+    try {
+      window.localStorage.setItem(CLAVE_ABIERTOS, JSON.stringify(abiertos))
+    } catch {
+      // ignorar
+    }
+  }, [abiertos])
+
+  const alternar = (id: string) => setAbiertos((prev) => ({ ...prev, [id]: !prev[id] }))
 
   function canShowItem(item: MenuItem): boolean {
     if (isLoading) return true
@@ -158,6 +86,67 @@ export function DashboardSidebar({ className }: DashboardSidebarProps) {
     return canSeeNavHref(item.href, perms, rolNombre)
   }
 
+  function renderItem(item: MenuItem, opciones?: { anidado?: boolean; titulo?: string; icon?: MenuItem['icon'] }) {
+    const Icon = opciones?.icon ?? item.icon
+    const activo = itemActivo(item, pathname)
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        aria-current={activo ? 'page' : undefined}
+        className={cn(
+          'flex items-center gap-2.5 rounded-lg py-2 pr-3 text-sm transition-colors',
+          opciones?.anidado ? 'pl-2.5' : 'pl-3',
+          FOCO,
+          activo
+            ? 'relative bg-sidebar-active font-medium text-sidebar-active-foreground before:absolute before:inset-y-1.5 before:left-0 before:w-1 before:rounded-r-full before:bg-madera'
+            : 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
+        )}
+      >
+        {Icon && <Icon className="h-4 w-4 shrink-0 opacity-80" />}
+        <span className="truncate">{opciones?.titulo ?? item.title}</span>
+      </Link>
+    )
+  }
+
+  function renderGrupo(grupo: MenuGroup) {
+    const visibles = grupo.items.filter(canShowItem)
+    if (visibles.length === 0) return null
+    // Un solo ítem visible: se muestra directo, con el nombre del proceso
+    if (visibles.length === 1) {
+      return renderItem(visibles[0], { titulo: `${grupo.title} · ${visibles[0].title}`, icon: grupo.icon })
+    }
+    const Icon = grupo.icon
+    const abierto = abiertos[grupo.id] ?? false
+    const tieneActivo = visibles.some((i) => itemActivo(i, pathname))
+    const panelId = `menu-${grupo.id}`
+    return (
+      <div key={grupo.id}>
+        <button
+          type="button"
+          onClick={() => alternar(grupo.id)}
+          aria-expanded={abierto}
+          aria-controls={panelId}
+          className={cn(
+            'flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors',
+            FOCO,
+            'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
+            tieneActivo && !abierto ? 'font-medium text-sidebar-accent-foreground' : 'text-sidebar-foreground'
+          )}
+        >
+          <Icon className="h-4 w-4 shrink-0 opacity-80" />
+          <span className="flex-1 truncate">{grupo.title}</span>
+          <ChevronRight className={cn('h-4 w-4 shrink-0 transition-transform', abierto && 'rotate-90')} />
+        </button>
+        {abierto && (
+          <div id={panelId} className="ml-5 mt-0.5 space-y-0.5 border-l border-sidebar-border pl-2">
+            {visibles.map((item) => renderItem(item, { anidado: true }))}
+          </div>
+        )}
+      </div>
+    )
+  }
+
   return (
     <aside
       className={cn(
@@ -167,159 +156,67 @@ export function DashboardSidebar({ className }: DashboardSidebarProps) {
         className
       )}
     >
-      <div className="flex h-20 shrink-0 items-center gap-3 border-b border-sidebar-border px-5">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-sidebar-accent text-sidebar-accent-foreground">
-          <Box className="h-5 w-5" />
-        </div>
-        <span className="text-xl font-bold tracking-tight text-foreground">MADEXPO</span>
+      <div className="flex h-16 shrink-0 items-center border-b border-sidebar-border px-4">
+        {/* Logo real (JPG con fondo blanco): en modo oscuro va sobre un panel blanco para que no se vea recortado */}
+        <Link
+          href="/dashboard"
+          className={cn('flex items-center rounded-md bg-white px-2 py-1', FOCO)}
+          aria-label={`${EMPRESA.nombreCorto} — Inicio`}
+        >
+          <Image src={EMPRESA_LOGO_URL} alt={EMPRESA.nombreCorto} width={148} height={40} priority className="h-8 w-auto" />
+        </Link>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-border [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar]:w-1.5">
-        <nav className="space-y-1">
-          {menuSections.map((section, idx) => {
-            if (section.title === 'MAESTROS' && !isLoading && !isAdmin) {
-              return null
-            }
+      <nav
+        aria-label="Menú principal"
+        className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-4 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-border [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar]:w-1.5"
+      >
+        {menuAreas.map((area) => {
+          if (area.soloAdmin && !isLoading && !isAdmin) return null
 
-            const visibleItems = section.items.filter(canShowItem)
-            if (visibleItems.length === 0) {
-              return null
-            }
+          const contenido = area.nodes
+            .map((node) => (esGrupo(node) ? renderGrupo(node) : canShowItem(node) ? renderItem(node) : null))
+            .filter((el) => el !== null)
+          if (contenido.length === 0) return null
 
-            const isExpandable = section.expandable && visibleItems.length > 1
-            const isOpen = openSections[section.title] ?? false
+          const abierto = !area.plegable || (abiertos[area.id] ?? false)
+          const panelId = `menu-${area.id}`
 
-            return (
-              <div key={idx} className="space-y-0.5">
-                {isExpandable ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => toggleSection(section.title)}
-                      className={cn(
-                        'flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors',
-                        'text-foreground/90 hover:bg-sidebar-accent hover:text-foreground'
-                      )}
-                    >
-                      <span className="uppercase tracking-wide">{section.title}</span>
-                      <ChevronRight className={cn('h-4 w-4 shrink-0 transition-transform', isOpen && 'rotate-90')} />
-                    </button>
-                    <div
-                      className={cn(
-                        'overflow-hidden transition-all duration-200 ease-out',
-                        isOpen ? 'max-h-[800px] opacity-100' : 'max-h-0 opacity-0'
-                      )}
-                    >
-                      {visibleItems.map((item) => {
-                        const Icon = item.icon
-                        const isAserrConsumo = item.href === '/dashboard/aserrio/consumo'
-                        const isAserrProduccion = item.href === '/dashboard/aserrio/produccion'
-                        const isReasConsumo = item.href === '/dashboard/reaserrio/consumo'
-                        const isReasProduccion = item.href === '/dashboard/reaserrio/produccion'
-                        const isCamConsumo = item.href === '/dashboard/camara-secado/consumo'
-                        const isCamProduccion = item.href === '/dashboard/camara-secado/produccion'
-                        const isRmS1Consumo = item.href === '/dashboard/remanufacturas/sector/1/consumo'
-                        const isRmS1Prod = item.href === '/dashboard/remanufacturas/sector/1/produccion'
-                        const isRmS2Consumo = item.href === '/dashboard/remanufacturas/sector/2/consumo'
-                        const isRmS2Prod = item.href === '/dashboard/remanufacturas/sector/2/produccion'
-
-                        let isActive = false
-                        if (isAserrConsumo) {
-                          isActive =
-                            pathname === '/dashboard/aserrio/consumo' ||
-                            pathname.startsWith('/dashboard/aserrio/nuevo/consumo') ||
-                            pathname.includes('/editar/consumo')
-                        } else if (isAserrProduccion) {
-                          isActive =
-                            pathname === '/dashboard/aserrio/produccion' ||
-                            pathname.startsWith('/dashboard/aserrio/nuevo/produccion') ||
-                            pathname.includes('/editar/produccion')
-                        } else if (isReasConsumo) {
-                          isActive =
-                            pathname === '/dashboard/reaserrio/consumo' ||
-                            pathname.startsWith('/dashboard/reaserrio/nuevo/consumo') ||
-                            pathname.includes('/editar/consumo')
-                        } else if (isReasProduccion) {
-                          isActive =
-                            pathname === '/dashboard/reaserrio/produccion' ||
-                            pathname.startsWith('/dashboard/reaserrio/nuevo/produccion') ||
-                            pathname.includes('/editar/produccion')
-                        } else if (isCamConsumo) {
-                          isActive = pathname === '/dashboard/camara-secado/consumo'
-                        } else if (isCamProduccion) {
-                          isActive = pathname === '/dashboard/camara-secado/produccion'
-                        } else if (isRmS1Consumo) {
-                          isActive = pathname === '/dashboard/remanufacturas/sector/1/consumo'
-                        } else if (isRmS1Prod) {
-                          isActive = pathname === '/dashboard/remanufacturas/sector/1/produccion'
-                        } else if (isRmS2Consumo) {
-                          isActive = pathname === '/dashboard/remanufacturas/sector/2/consumo'
-                        } else if (isRmS2Prod) {
-                          isActive = pathname === '/dashboard/remanufacturas/sector/2/produccion'
-                        } else {
-                          const basePath = item.href.split('?')[0]
-                          isActive = item.exact ? pathname === item.href : pathname.startsWith(basePath)
-                        }
-
-                        return (
-                          <Link
-                            key={item.href}
-                            href={item.href}
-                            className={cn(
-                              'flex items-center gap-2.5 rounded-lg py-2 pl-5 pr-3 text-sm transition-colors',
-                              isActive
-                                ? 'bg-primary text-primary-foreground'
-                                : 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-foreground'
-                            )}
-                          >
-                            {Icon && <Icon className="h-4 w-4 shrink-0 opacity-80" />}
-                            {item.title}
-                          </Link>
-                        )
-                      })}
-                    </div>
-                  </>
+          return (
+            <div key={area.id} className="space-y-0.5">
+              {area.title &&
+                (area.plegable ? (
+                  <button
+                    type="button"
+                    onClick={() => alternar(area.id)}
+                    aria-expanded={abierto}
+                    aria-controls={panelId}
+                    className={cn(
+                      'flex w-full items-center justify-between rounded-lg px-3 pb-1 pt-2 text-left text-[11px] font-semibold uppercase tracking-wider text-sidebar-muted transition-colors hover:text-sidebar-accent-foreground',
+                      FOCO
+                    )}
+                  >
+                    {area.title}
+                    <ChevronRight className={cn('h-3.5 w-3.5 shrink-0 transition-transform', abierto && 'rotate-90')} />
+                  </button>
                 ) : (
-                  <>
-                    <div className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-                      {section.title}
-                    </div>
-                    {visibleItems.map((item) => {
-                      const Icon = item.icon
-                      let isActive = false
-                      if (item.exact) {
-                        isActive = pathname === item.href
-                      } else if (item.href === '/dashboard/inventario') {
-                        isActive =
-                          pathname === '/dashboard/inventario' ||
-                          pathname.startsWith('/dashboard/inventario/toma') ||
-                          pathname.startsWith('/dashboard/inventario/stock-paquetes')
-                      } else {
-                        isActive = pathname.startsWith(item.href.split('?')[0])
-                      }
-                      return (
-                        <Link
-                          key={item.href}
-                          href={item.href}
-                          className={cn(
-                            'flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm transition-colors',
-                            isActive
-                              ? 'bg-primary text-primary-foreground'
-                              : 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-foreground'
-                          )}
-                        >
-                          {Icon && <Icon className="h-4 w-4 shrink-0 opacity-80" />}
-                          {item.title}
-                        </Link>
-                      )
-                    })}
-                  </>
-                )}
-              </div>
-            )
-          })}
-        </nav>
-      </div>
+                  <div className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-sidebar-muted">
+                    {area.title}
+                  </div>
+                ))}
+              {abierto && (
+                <div id={panelId} className="space-y-0.5">
+                  {contenido}
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </nav>
+
+      {canShowItem(menuAyuda) && (
+        <div className="shrink-0 border-t border-sidebar-border px-3 py-3">{renderItem(menuAyuda)}</div>
+      )}
     </aside>
   )
 }

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { usePathname } from 'next/navigation'
 import { ConfirmProvider } from '@/components/confirm/confirm-provider'
 import { DashboardHeader } from './dashboard-header'
 import { DashboardSidebar } from './dashboard-sidebar'
@@ -8,6 +9,12 @@ import { ReadOnlyBanner } from './read-only-banner'
 
 export function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const pathname = usePathname()
+
+  // En móvil el menú se cierra al navegar, para que no quede tapando la página
+  useEffect(() => {
+    setSidebarOpen(false)
+  }, [pathname])
 
   useEffect(() => {
     const handleResize = () => {

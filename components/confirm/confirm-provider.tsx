@@ -72,7 +72,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
               <DialogHeader>
                 <div className="flex items-start gap-3">
                   {isWarning && (
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-warning/15 text-warning">
                       <AlertTriangle className="h-5 w-5" />
                     </span>
                   )}
@@ -91,7 +91,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                 <Button
                   type="button"
                   variant={isDestructive ? 'destructive' : 'default'}
-                  className={cn(isWarning && 'bg-amber-600 text-white hover:bg-amber-700')}
+                  className={cn(isWarning && 'bg-warning text-warning-foreground hover:bg-warning/90')}
                   onClick={() => finish(true)}
                 >
                   {options.confirmLabel ?? (isDestructive ? 'Eliminar' : 'Confirmar')}
