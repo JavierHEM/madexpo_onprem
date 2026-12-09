@@ -3,83 +3,107 @@
 @tailwind utilities;
 
 /**
- * Paleta unificada (Slate + verde primario):
- * - Claro: fondo tipo slate-50, tarjetas blancas, bordes suaves.
- * - Oscuro: slate-900/800 (sin #000), jerarquía con card y muted.
+ * Paleta "Bosque y madera":
+ * - Verde bosque (logo) para acciones, tono madera como acento.
+ * - Fondo cálido; menú lateral oscuro verde bosque en ambos modos.
+ * - Modo oscuro: la "madera" pasa a dorado miel para destacar; la advertencia se corre a naranjo.
  */
 @layer base {
   :root {
-    --background: 210 20% 98%;
-    --foreground: 222 47% 11%;
-
+    --background: 40 27% 96%;
+    --foreground: 140 9% 13%;
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
-
+    --card-foreground: 140 9% 13%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
-
-    --primary: 142 71% 40%;
+    --popover-foreground: 140 9% 13%;
+    --primary: 147 50% 24%;
     --primary-foreground: 0 0% 100%;
-
-    --secondary: 214 32% 93%;
-    --secondary-foreground: 222 47% 11%;
-
-    --muted: 210 25% 95%;
-    --muted-foreground: 215 16% 40%;
-
-    --accent: 210 25% 95%;
-    --accent-foreground: 222 47% 11%;
-
-    --destructive: 0 72% 51%;
+    --primary-soft: 140 23% 92%;
+    --madera: 27 60% 38%;
+    --madera-foreground: 0 0% 100%;
+    --madera-soft: 31 54% 92%;
+    --success: 145 46% 34%;
+    --success-foreground: 0 0% 100%;
+    --warning: 34 100% 32%;
+    --warning-foreground: 0 0% 100%;
+    --info: 204 64% 33%;
+    --info-foreground: 0 0% 100%;
+    --secondary: 40 24% 93%;
+    --secondary-foreground: 140 9% 13%;
+    --muted: 40 24% 93%;
+    --muted-foreground: 94 3% 42%;
+    --accent: 38 26% 92%;
+    --accent-foreground: 140 9% 13%;
+    --destructive: 4 76% 40%;
     --destructive-foreground: 0 0% 100%;
-
-    --border: 214 24% 88%;
-    --input: 214 24% 88%;
-    --ring: 142 71% 40%;
-
+    --border: 39 21% 87%;
+    --input: 39 21% 87%;
+    --ring: 147 50% 24%;
+    --sidebar-background: 145 29% 12%;
+    --sidebar-foreground: 138 10% 81%;
+    --sidebar-muted: 143 7% 53%;
+    --sidebar-accent: 143 28% 16%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-active: 147 48% 32%;
+    --sidebar-active-foreground: 0 0% 100%;
+    --sidebar-border: 142 23% 18%;
+    --chart-1: 147 50% 24%;
+    --chart-2: 27 60% 38%;
+    --chart-3: 204 64% 33%;
+    --chart-4: 82 39% 39%;
+    --chart-5: 94 3% 42%;
     --radius: 0.75rem;
-
-    --sidebar-background: 0 0% 100%;
-    --sidebar-foreground: 215 20% 35%;
-    --sidebar-accent: 210 25% 95%;
-    --sidebar-accent-foreground: 142 71% 36%;
-    --sidebar-border: 214 24% 90%;
+    /* Series de gráficos (validadas: dataviz validate_palette, modo claro sobre #FFFFFF) */
+    --serie-1: 152 67% 37%;
+    --serie-2: 32 74% 45%;
   }
 
   .dark {
-    --background: 222 47% 11%;
-    --foreground: 210 40% 98%;
-
-    --card: 217 33% 17%;
-    --card-foreground: 210 40% 98%;
-
-    --popover: 217 33% 17%;
-    --popover-foreground: 210 40% 98%;
-
-    --primary: 142 65% 48%;
-    --primary-foreground: 222 47% 11%;
-
-    --secondary: 217 33% 22%;
-    --secondary-foreground: 210 40% 98%;
-
-    --muted: 217 33% 22%;
-    --muted-foreground: 215 20% 72%;
-
-    --accent: 217 33% 22%;
-    --accent-foreground: 210 40% 98%;
-
-    --destructive: 0 62% 45%;
-    --destructive-foreground: 210 40% 98%;
-
-    --border: 217 19% 28%;
-    --input: 217 19% 28%;
-    --ring: 142 65% 48%;
-
-    --sidebar-background: 222 47% 9%;
-    --sidebar-foreground: 215 20% 78%;
-    --sidebar-accent: 217 33% 17%;
-    --sidebar-accent-foreground: 142 65% 55%;
-    --sidebar-border: 217 19% 22%;
+    --background: 140 16% 7%;
+    --foreground: 120 10% 92%;
+    --card: 133 16% 11%;
+    --card-foreground: 120 10% 92%;
+    --popover: 133 16% 11%;
+    --popover-foreground: 120 10% 92%;
+    --primary: 145 36% 48%;
+    --primary-foreground: 147 27% 6%;
+    --primary-soft: 143 29% 15%;
+    --madera: 43 90% 60%;
+    --madera-foreground: 40 60% 8%;
+    --madera-soft: 43 45% 15%;
+    --success: 147 46% 56%;
+    --success-foreground: 147 27% 6%;
+    --warning: 25 90% 60%;
+    --warning-foreground: 25 60% 8%;
+    --info: 205 63% 65%;
+    --info-foreground: 209 49% 8%;
+    --secondary: 131 16% 14%;
+    --secondary-foreground: 120 10% 92%;
+    --muted: 131 16% 14%;
+    --muted-foreground: 131 6% 63%;
+    --accent: 137 17% 16%;
+    --accent-foreground: 120 10% 92%;
+    --destructive: 5 71% 59%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 134 13% 19%;
+    --input: 134 13% 19%;
+    --ring: 145 36% 48%;
+    --sidebar-background: 140 21% 5%;
+    --sidebar-foreground: 138 10% 81%;
+    --sidebar-muted: 139 7% 47%;
+    --sidebar-accent: 142 21% 10%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-active: 147 48% 32%;
+    --sidebar-active-foreground: 0 0% 100%;
+    --sidebar-border: 140 19% 13%;
+    --chart-1: 145 36% 48%;
+    --chart-2: 43 90% 60%;
+    --chart-3: 205 63% 65%;
+    --chart-4: 78 43% 59%;
+    --chart-5: 131 6% 63%;
+    /* Series de gráficos (validadas en modo oscuro sobre la tarjeta #172019) */
+    --serie-1: 145 43% 44%;
+    --serie-2: 41 70% 45%;
   }
 }
 
@@ -91,9 +115,6 @@
     @apply bg-background text-foreground antialiased;
   }
 
-  .glass-panel {
-    @apply border border-border/80 bg-card/80 shadow-sm backdrop-blur-xl dark:bg-card/60;
-  }
 }
 
 /** Superficies reutilizables en dashboards (misma jerarquía visual en todo el sistema) */
