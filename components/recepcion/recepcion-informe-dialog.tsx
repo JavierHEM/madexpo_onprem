@@ -80,11 +80,14 @@ function Pares({ items }: { items: [string, string][] }) {
   )
 }
 
-function Resumen({ label, value }: { label: string; value: string }) {
+function Resumen({ label, value, destacado = false }: { label: string; value: string; destacado?: boolean }) {
   return (
     <div
-      className="border px-3 py-2 text-center"
-      style={{ borderColor: GRIS }}
+      className={`px-3 py-2 text-center ${destacado ? 'border-2' : 'border'}`}
+      style={{
+        borderColor: destacado ? VERDE : GRIS,
+        backgroundColor: destacado ? EMPRESA_COLOR_SUAVE : undefined,
+      }}
     >
       <p className="text-[15pt] font-bold leading-tight tabular-nums text-black">{value}</p>
       <p className="mt-0.5 text-[7pt] uppercase tracking-wide text-[#555]">{label}</p>
@@ -133,8 +136,9 @@ export function RecepcionInformeDialog({
 
   if (!row) return null
 
-  const tipo = (row.tipoMadera?.trim() || 'PINO INSIGNE').toUpperCase()
-  const tituloTrozos = `RECEPCIÓN DE TROZOS ${tipo} ${fmtLargo(largoNominal)} MTS`
+  // Título fijo según formato Madexpo. El texto libre "Tipo de madera" de la guía se muestra
+  // solo en el panel de datos (antes se usaba aquí y salía, p. ej., "CERTIFICADA").
+  const tituloTrozos = `RECEPCIÓN DE TROZOS PINO INSIGNE ${fmtLargo(largoNominal)} MTS`
   const lineasEmpresa = empresaLineas()
 
   const imprimir = async () => {
@@ -243,12 +247,14 @@ export function RecepcionInformeDialog({
                   <th className="px-2 py-1.5 text-right text-[8pt] font-semibold">M³ JAS</th>
                   <th className="px-2 py-1.5 text-right text-[8pt] font-semibold">Rech.</th>
                   <th className="px-2 py-1.5 text-right text-[8pt] font-semibold">M³ rech.</th>
+                  <th className="px-2 py-1.5 text-right text-[8pt] font-semibold">Cant. total</th>
+                  <th className="px-2 py-1.5 text-right text-[8pt] font-semibold">M³ total</th>
                 </tr>
               </thead>
               <tbody>
                 {row.detalles.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-2 py-3 text-center text-[#555]">
+                    <td colSpan={8} className="px-2 py-3 text-center text-[#555]">
                       Sin líneas de detalle registradas.
                     </td>
                   </tr>
@@ -272,6 +278,10 @@ export function RecepcionInformeDialog({
                       <td className="px-2 py-1 text-right">
                         {formatNumberChile(parseFloat(d.mts3Rechazo), 5)}
                       </td>
+                      <td className="px-2 py-1 text-right font-semibold">{d.cantidad + d.cantidadRechazo}</td>
+                      <td className="px-2 py-1 text-right font-semibold">
+                        {formatNumberChile((parseFloat(d.mts3) || 0) + (parseFloat(d.mts3Rechazo) || 0), 4)}
+                      </td>
                     </tr>
                   ))
                 )}
@@ -287,6 +297,8 @@ export function RecepcionInformeDialog({
                     <td className="px-2 py-1.5 text-right">{formatNumberChile(totales.m3, 4)}</td>
                     <td className="px-2 py-1.5 text-right">{totales.cantRej}</td>
                     <td className="px-2 py-1.5 text-right">{formatNumberChile(totales.m3Rej, 5)}</td>
+                    <td className="px-2 py-1.5 text-right">{totales.cant + totales.cantRej}</td>
+                    <td className="px-2 py-1.5 text-right">{formatNumberChile(totales.m3 + totales.m3Rej, 4)}</td>
                   </tr>
                 )}
               </tbody>
@@ -294,11 +306,17 @@ export function RecepcionInformeDialog({
           </section>
 
           {/* 5. Resumen */}
-          <section className="mt-5 grid grid-cols-4 gap-3">
+          <section className="mt-5 grid grid-cols-3 gap-3">
             <Resumen label="Piezas aceptadas" value={String(totales.cant)} />
             <Resumen label="Piezas rechazadas" value={String(totales.cantRej)} />
+            <Resumen label="Total piezas recepcionadas" value={String(totales.cant + totales.cantRej)} destacado />
             <Resumen label="M³ JAS aceptados" value={formatNumberChile(row.m3Jas, 4)} />
             <Resumen label="M³ JAS rechazados" value={formatNumberChile(row.m3Rechazo, 5)} />
+            <Resumen
+              label="Total M³ JAS recepcionados"
+              value={formatNumberChile(row.m3Jas + row.m3Rechazo, 4)}
+              destacado
+            />
           </section>
 
           {/* 6. Observaciones */}
