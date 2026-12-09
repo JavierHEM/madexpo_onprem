@@ -58,21 +58,21 @@ const produccionReports = [
     href: '/dashboard/reportes/produccion/resumen-maquina',
     title: 'Resumen de producción por máquina',
     description:
-      'Totales de aserradero por equipo: registros, piezas producidas, m³ y paquetes generados.',
+      'Totales por equipo en todas las áreas: registros, piezas, m³ y paquetes. Filtro por proceso y por una, varias o todas las máquinas.',
     icon: Settings2,
   },
   {
     href: '/dashboard/reportes/produccion/consumo-maquina',
     title: 'Consumo y rendimiento por máquina',
     description:
-      'Consumo y producción por fecha, máquina, producto y centro de costo, con rendimiento (m³ producidos / consumidos). Excel y PDF.',
+      'Consumo y producción por fecha, máquina, producto y centro de costo, con rendimiento (m³ producidos / consumidos). Filtro por una, varias o todas las máquinas.',
     icon: Gauge,
   },
   {
     href: '/dashboard/reportes/produccion/detalle-sector',
     title: 'Detalle de producción por sector',
     description:
-      'Producción por sector operativo: aserradero, re-aserrío, cámara de secado y remanufacturas S1/S2.',
+      'Registro a registro de todas las áreas, con filtro por sector y por una, varias o todas las máquinas.',
     icon: Layers,
   },
   {
@@ -86,7 +86,7 @@ const produccionReports = [
     href: '/dashboard/reportes/produccion/tiempos-muertos',
     title: 'Tiempos muertos',
     description:
-      'Paradas del sector aserradero: duración, m³ perdidos, motivo y resumen agrupado por máquina.',
+      'Paradas de todas las áreas: duración, m³ perdidos y motivo. Filtro por sector y por una, varias o todas las máquinas.',
     icon: Clock,
   },
 ]
@@ -161,8 +161,8 @@ export default function ReportesPage() {
           reports={recepcionReports}
         />
         <ReportSection
-          title="Producción — Aserradero"
-          description="Producción, rendimiento y paradas del sector aserradero."
+          title="Producción"
+          description="Producción, rendimiento y paradas por máquina, de todas las áreas."
           icon={Factory}
           reports={produccionReports}
         />

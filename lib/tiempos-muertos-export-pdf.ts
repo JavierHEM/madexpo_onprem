@@ -5,6 +5,8 @@ import {
   formatTiempoMuertoInicio,
   formatTiemposMuertosDateRange,
   formatTiemposMuertosPeriodo,
+  sufijoArchivoTiemposMuertos,
+  type TiemposMuertosFiltros,
 } from '@/lib/tiempos-muertos-report'
 import type { TiempoMuertoReportRow } from '@/lib/server/aserrio-report-data'
 import {
@@ -23,27 +25,28 @@ function fmtNum(n: number) {
   return round3(n).toLocaleString('es-CL', { minimumFractionDigits: 0, maximumFractionDigits: 3 })
 }
 
-function buildFileName(fechaDesde: string, fechaHasta: string) {
-  let fileName = 'tiempos_muertos_aserradero'
-  if (fechaDesde && fechaHasta) fileName += `_${fechaDesde}_${fechaHasta}`
+function buildFileName(filtros: TiemposMuertosFiltros) {
+  let fileName = `tiempos_muertos_${sufijoArchivoTiemposMuertos(filtros.sector)}`
+  if (filtros.fechaDesde && filtros.fechaHasta) fileName += `_${filtros.fechaDesde}_${filtros.fechaHasta}`
   return `${fileName}.pdf`
 }
 
 export function construirTiemposMuertosPdf(
   rows: TiempoMuertoReportRow[],
-  fechaDesde: string,
-  fechaHasta: string,
+  filtros: TiemposMuertosFiltros,
+  filtrosTexto: string,
   logo: string | null
 ): jsPDF {
-  const report = buildTiemposMuertosReport(rows, fechaDesde, fechaHasta)
+  const report = buildTiemposMuertosReport(rows, filtros)
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
   const margin = 12
   let y = dibujarEncabezadoEmpresa(doc, {
     logo,
-    titulo: 'Reporte de tiempos muertos — Aserradero',
+    titulo: filtros.sector ? `Reporte de tiempos muertos — ${filtros.sector}` : 'Reporte de tiempos muertos',
     lineasExtra: [
       formatTiemposMuertosDateRange(report.fechaDesde, report.fechaHasta),
       formatTiemposMuertosPeriodo(report.fechaDesde, report.fechaHasta),
+      filtrosTexto,
     ],
     margin,
   })
@@ -53,6 +56,7 @@ export function construirTiemposMuertosPdf(
     doc.setFontSize(9)
     doc.text('Resumen por máquina', margin, y)
     const resumenBody = report.resumenMaquinas.map((r) => [
+      r.sector,
       r.maquina,
       String(r.paradas),
       fmtNum(r.duracionHoras),
@@ -60,7 +64,7 @@ export function construirTiemposMuertosPdf(
     ])
     autoTable(doc, {
       startY: y + 3,
-      head: [['Máquina', 'Paradas', 'Duración (h)', 'm³ perdidos']],
+      head: [['Sector', 'Máquina', 'Paradas', 'Duración (h)', 'm³ perdidos']],
       body: resumenBody,
       styles: { fontSize: 7, cellPadding: 1.5 },
       ...estiloTablaEmpresa(),
@@ -73,6 +77,7 @@ export function construirTiemposMuertosPdf(
     formatTiempoMuertoInicio(f.fechaInicio),
     f.fechaFin === '—' ? '—' : formatTiempoMuertoInicio(String(f.fechaFin)),
     fmtNum(f.duracionHoras),
+    f.sector,
     f.maquina,
     fmtNum(f.m2PorHora),
     fmtNum(f.m3Perdidos),
@@ -85,8 +90,9 @@ export function construirTiemposMuertosPdf(
       fmtNum(report.totales.duracionHoras),
       '',
       '',
+      '',
       fmtNum(report.totales.m3Perdidos),
-      `${report.totales.paradas} paradas`,
+      `${report.totales.paradas} ${report.totales.paradas === 1 ? 'parada' : 'paradas'}`,
     ])
   }
 
@@ -96,7 +102,7 @@ export function construirTiemposMuertosPdf(
 
   autoTable(doc, {
     startY: y + 11,
-    head: [['Inicio', 'Fin', 'Duración (h)', 'Máquina', 'm²/h', 'm³ perd.', 'Motivo']],
+    head: [['Inicio', 'Fin', 'Duración (h)', 'Sector', 'Máquina', 'm²/h', 'm³ perd.', 'Motivo']],
     body,
     styles: { fontSize: 7, cellPadding: 1.5 },
     ...estiloTablaEmpresa(),
@@ -117,11 +123,9 @@ export function construirTiemposMuertosPdf(
 
 export async function exportTiemposMuertosPdf(
   rows: TiempoMuertoReportRow[],
-  fechaDesde: string,
-  fechaHasta: string
+  filtros: TiemposMuertosFiltros,
+  filtrosTexto: string
 ): Promise<void> {
   const logo = await cargarLogoEmpresa()
-  construirTiemposMuertosPdf(rows, fechaDesde, fechaHasta, logo).save(
-    buildFileName(fechaDesde, fechaHasta)
-  )
+  construirTiemposMuertosPdf(rows, filtros, filtrosTexto, logo).save(buildFileName(filtros))
 }

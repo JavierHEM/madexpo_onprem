@@ -85,3 +85,8 @@ export function fmtFecha(fecha: Date | string | null | undefined): string {
   if (!m) return VACIO
   return `${m[3]}-${m[2]}-${m[1]}`
 }
+
+/** Cantidad con su sustantivo en singular o plural: `1 parada`, `3 paradas`. */
+export function fmtCantidad(n: number, singular: string, plural: string): string {
+  return `${fmtEntero(n)} ${n === 1 ? singular : plural}`
+}

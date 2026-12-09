@@ -1,10 +1,19 @@
 import { formatDateCL, formatDateTimeCL } from '@/lib/date'
 import type { TiempoMuertoReportRow } from '@/lib/server/aserrio-report-data'
 
+/** Filtros del reporte. Sector null = todos; maquinaIds vacío = todas. */
+export type TiemposMuertosFiltros = {
+  fechaDesde: string
+  fechaHasta: string
+  sector: string | null
+  maquinaIds: string[]
+}
+
 export type TiempoMuertoDetalleRow = {
   fechaInicio: string
   fechaFin: string
   duracionHoras: number
+  sector: string
   maquina: string
   m2PorHora: number
   m3Perdidos: number
@@ -13,6 +22,7 @@ export type TiempoMuertoDetalleRow = {
 }
 
 export type TiempoMuertoResumenMaquinaRow = {
+  sector: string
   maquina: string
   paradas: number
   duracionHoras: number
@@ -45,14 +55,17 @@ export function duracionHoras(inicio: string, fin: string | null): number {
 
 export function buildTiemposMuertosReport(
   rows: TiempoMuertoReportRow[],
-  fechaDesde: string,
-  fechaHasta: string
+  filtros: TiemposMuertosFiltros
 ): TiemposMuertosReportData {
+  const { fechaDesde, fechaHasta, sector } = filtros
+  const maquinas = new Set(filtros.maquinaIds)
   const filtered = rows
     .filter((r) => {
       const d = normalizeDateInput(r.fechaInicio)
       if (fechaDesde && d < fechaDesde) return false
       if (fechaHasta && d > fechaHasta) return false
+      if (sector && r.sector !== sector) return false
+      if (maquinas.size > 0 && !(r.maquinaId && maquinas.has(r.maquinaId))) return false
       return true
     })
     .sort((a, b) => a.fechaInicio.localeCompare(b.fechaInicio))
@@ -61,6 +74,7 @@ export function buildTiemposMuertosReport(
     fechaInicio: r.fechaInicio,
     fechaFin: r.fechaFin ?? '—',
     duracionHoras: duracionHoras(r.fechaInicio, r.fechaFin),
+    sector: r.sector,
     maquina: r.maquinaNombre ?? '—',
     m2PorHora: r.produccionM2PorHora,
     m3Perdidos: r.m3Perdidos,
@@ -68,15 +82,12 @@ export function buildTiemposMuertosReport(
     observaciones: r.observaciones ?? '—',
   }))
 
-  const byMaquina = new Map<
-    string,
-    { maquina: string; paradas: number; duracionHoras: number; m3Perdidos: number }
-  >()
+  const byMaquina = new Map<string, TiempoMuertoResumenMaquinaRow>()
 
   for (const f of filas) {
-    const key = f.maquina
+    const key = `${f.sector}|${f.maquina}`
     if (!byMaquina.has(key)) {
-      byMaquina.set(key, { maquina: f.maquina, paradas: 0, duracionHoras: 0, m3Perdidos: 0 })
+      byMaquina.set(key, { sector: f.sector, maquina: f.maquina, paradas: 0, duracionHoras: 0, m3Perdidos: 0 })
     }
     const g = byMaquina.get(key)!
     g.paradas += 1
@@ -84,9 +95,9 @@ export function buildTiemposMuertosReport(
     g.m3Perdidos += f.m3Perdidos
   }
 
-  const resumenMaquinas = Array.from(byMaquina.values()).sort((a, b) =>
-    a.maquina.localeCompare(b.maquina, 'es-CL')
-  )
+  const resumenMaquinas = Array.from(byMaquina.values())
+    .map((r) => ({ ...r, duracionHoras: Math.round(r.duracionHoras * 100) / 100 }))
+    .sort((a, b) => b.duracionHoras - a.duracionHoras || a.maquina.localeCompare(b.maquina, 'es-CL'))
 
   const totales = filas.reduce(
     (acc, f) => ({
@@ -119,14 +130,31 @@ export function formatTiemposMuertosDateRange(desde: string, hasta: string): str
 
 export function formatTiemposMuertosPeriodo(desde: string, hasta: string): string {
   if (desde && hasta) {
-    return `Tiempos muertos aserradero del ${formatDateCL(desde)} al ${formatDateCL(hasta)}`
+    return `Tiempos muertos del ${formatDateCL(desde)} al ${formatDateCL(hasta)}`
   }
-  if (desde) return `Tiempos muertos aserradero desde ${formatDateCL(desde)}`
-  if (hasta) return `Tiempos muertos aserradero hasta ${formatDateCL(hasta)}`
-  return 'Tiempos muertos aserradero — sin rango de fechas'
+  if (desde) return `Tiempos muertos desde ${formatDateCL(desde)}`
+  if (hasta) return `Tiempos muertos hasta ${formatDateCL(hasta)}`
+  return 'Tiempos muertos — sin rango de fechas'
 }
 
 export function formatTiempoMuertoInicio(iso: string): string {
   if (iso === '—') return '—'
   return formatDateTimeCL(iso)
+}
+
+/** Texto de filtros para pantalla y exportaciones: "Sector: todos · Máquinas: Weining 2". */
+export function describirFiltrosTiemposMuertos(sector: string | null, maquinas: string[]): string {
+  const m = maquinas.length === 0 ? 'todas' : maquinas.join(', ')
+  return `Sector: ${sector ?? 'todos'} · Máquinas: ${m}`
+}
+
+/** Sufijo seguro para el nombre del archivo exportado. */
+export function sufijoArchivoTiemposMuertos(sector: string | null): string {
+  if (!sector) return 'todas_las_areas'
+  return sector
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_|_$/g, '')
 }

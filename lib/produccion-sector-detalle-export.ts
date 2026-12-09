@@ -2,6 +2,7 @@ import * as XLSX from 'xlsx'
 import {
   buildProduccionSectorDetalleReport,
   formatProduccionSectorPeriodo,
+  labelMaquinasFiltro,
   labelSectorFiltro,
 } from '@/lib/produccion-sector-detalle-report'
 import type { MaquinaSector } from '@/lib/maquina-sectores'
@@ -19,9 +20,10 @@ export function exportProduccionSectorDetalleExcel(
   rows: ProduccionSectorReportRow[],
   fechaDesde: string,
   fechaHasta: string,
-  sector?: MaquinaSector | null
+  sector?: MaquinaSector | null,
+  maquinas: string[] = []
 ): void {
-  const report = buildProduccionSectorDetalleReport(rows, fechaDesde, fechaHasta, sector)
+  const report = buildProduccionSectorDetalleReport(rows, fechaDesde, fechaHasta, sector, maquinas)
   const showSector = !report.sectorFiltro
 
   const headers = [
@@ -42,6 +44,7 @@ export function exportProduccionSectorDetalleExcel(
   const sheetRows: (string | number)[][] = [
     ['Período', formatProduccionSectorPeriodo(report.fechaDesde, report.fechaHasta, report.sectorFiltro)],
     ['Sector', labelSectorFiltro(report.sectorFiltro)],
+    ['Máquinas', labelMaquinasFiltro(maquinas)],
     [],
     headers,
     ...report.filas.map((f) => {

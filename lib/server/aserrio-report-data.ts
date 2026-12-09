@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/prisma'
 import { toPlain } from '@/lib/json'
-import { maquinaSectorMatches } from '@/lib/maquina-sectores'
+import { maquinaSectorMatches, normalizeMaquinaSector } from '@/lib/maquina-sectores'
 
 export type MaquinaReportOption = {
   id: string
@@ -37,6 +37,8 @@ export type TiempoMuertoReportRow = {
   id: string
   maquinaId: string | null
   maquinaNombre: string | null
+  /** Sector de la máquina según maestros (normalizado); SIN_SECTOR si no tiene. */
+  sector: string
   fechaInicio: string
   fechaFin: string | null
   produccionM2PorHora: number
@@ -178,9 +180,12 @@ export async function getMaquinasAserraderoForReport(): Promise<MaquinaReportOpt
     }))
 }
 
-export async function getTiemposMuertosAserraderoForReport() {
+export const SIN_SECTOR = 'Sin sector'
+
+/** Paradas de todas las máquinas (cualquier sector); el filtro por sector y máquina se hace en el cliente. */
+export async function getTiemposMuertosForReport(): Promise<TiempoMuertoReportRow[]> {
   const rows = await prisma.tiempoMuerto.findMany({
-    // Sin máquina el registro se descarta igualmente más abajo; se filtra en SQL y se leen solo las columnas usadas.
+    // Las paradas sin máquina no se pueden atribuir a un equipo: no se informan.
     where: { maquina: { isNot: null } },
     orderBy: { fechaInicio: 'desc' },
     select: {
@@ -209,14 +214,12 @@ export async function getTiemposMuertosAserraderoForReport() {
   }>
 
   return plain
-    .filter((r) => {
-      if (!r.maquina) return false
-      return maquinaSectorMatches(r.maquina.sector, 'Aserradero')
-    })
     .map((r) => ({
       id: String(r.id),
       maquinaId: r.maquinaId != null ? String(r.maquinaId) : null,
       maquinaNombre: r.maquina?.nombre ?? null,
+      // Sectores fuera del catálogo (p. ej. «Descortezado») se muestran tal cual están en maestros.
+      sector: normalizeMaquinaSector(r.maquina?.sector) ?? (r.maquina?.sector?.trim() || SIN_SECTOR),
       fechaInicio: r.fechaInicio,
       fechaFin: r.fechaFin,
       produccionM2PorHora: parseFloat(String(r.produccionM2PorHora)) || 0,
@@ -224,4 +227,22 @@ export async function getTiemposMuertosAserraderoForReport() {
       motivo: r.motivo ?? null,
       observaciones: r.observaciones ?? null,
     }))
+}
+
+export type MaquinaConSectorReport = { id: string; nombre: string; sector: string }
+
+/**
+ * Todas las máquinas de maestros con su sector (normalizado al catálogo; si no calza, tal cual está escrito),
+ * para que los filtros de reportes muestren cada equipo aunque no tenga movimientos en el período.
+ */
+export async function getMaquinasParaReportes(): Promise<MaquinaConSectorReport[]> {
+  const rows = await prisma.maquina.findMany({
+    orderBy: { nombre: 'asc' },
+    select: { id: true, nombre: true, sector: true },
+  })
+  return rows.map((m) => ({
+    id: String(m.id),
+    nombre: m.nombre,
+    sector: normalizeMaquinaSector(m.sector) ?? (m.sector?.trim() || SIN_SECTOR),
+  }))
 }

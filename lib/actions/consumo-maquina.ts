@@ -179,7 +179,9 @@ export async function getConsumoMaquinaData(input: {
           fecha: true,
           maquina,
           entradas: { select: { cantidad: true, mts3: true, aserrioPaquete: paqueteAserradero } },
-          detalles: { select: { cantidad: true, mts3: true, producto: productoSelect } },
+          detalles: {
+            select: { cantidad: true, mts3: true, producto: productoSelect, _count: { select: { paquetes: true } } },
+          },
         },
       }),
       prisma.remanufactura.findMany({
@@ -193,7 +195,9 @@ export async function getConsumoMaquinaData(input: {
           correlativo: true,
           maquina,
           entradas: { select: { cantidad: true, mts3: true, aserrioPaquete: paqueteAserradero } },
-          detalles: { select: { cantidad: true, mts3: true, producto: productoSelect } },
+          detalles: {
+            select: { cantidad: true, mts3: true, producto: productoSelect, _count: { select: { paquetes: true } } },
+          },
         },
       }),
     ])
@@ -277,6 +281,7 @@ export async function getConsumoMaquinaData(input: {
             piezas: det.cantidad,
             m3: num(det.mts3),
             referencia: det.paquete?.codigoQr ?? a.codigoCorrelativo ?? `Aserradero N° ${a.id}`,
+            paquetes: det.paquete ? 1 : 0,
           })
         }
       }
@@ -311,6 +316,7 @@ export async function getConsumoMaquinaData(input: {
           piezas: det.cantidad,
           m3: num(det.mts3),
           referencia: `Re-aserrío N° ${r.id}`,
+          paquetes: det._count.paquetes,
         })
       }
     }
@@ -333,6 +339,7 @@ export async function getConsumoMaquinaData(input: {
           ...datosProducto(det.producto),
           piezas: det.cantidad,
           m3: num(det.mts3),
+          paquetes: tipo === 'Producción' ? det._count.paquetes : undefined,
         })
       }
       for (const e of r.entradas) {

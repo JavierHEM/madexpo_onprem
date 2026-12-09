@@ -11,23 +11,63 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
   buildTiemposMuertosReport,
+  describirFiltrosTiemposMuertos,
   formatTiempoMuertoInicio,
   formatTiemposMuertosDateRange,
   formatTiemposMuertosPeriodo,
+  type TiempoMuertoDetalleRow,
+  type TiemposMuertosFiltros,
 } from '@/lib/tiempos-muertos-report'
-import type { TiempoMuertoReportRow } from '@/lib/server/aserrio-report-data'
+import type { MaquinaConSectorReport, TiempoMuertoReportRow } from '@/lib/server/aserrio-report-data'
+import { MAQUINA_SECTORES } from '@/lib/maquina-sectores'
 import { getLocalDateISO } from '@/lib/date'
 import { toast } from 'sonner'
 import {
+  Chip,
   ExportButtons,
   FilterBar,
   FilterField,
+  MultiSelect,
   PageHeader,
+  ResumenGrafico,
   TableEmptyRow,
   TableShell,
+  type MultiSelectOption,
+  type SerieGrafico,
 } from '@/components/app'
-import { fmtEntero, fmtM3, fmtNumero } from '@/lib/formato'
+import { fmtCantidad, fmtEntero, fmtM3, fmtNumero } from '@/lib/formato'
+
+const TODOS = 'todos'
+
+const GRAFICO_MAQUINA: SerieGrafico<TiempoMuertoDetalleRow> = {
+  title: 'Horas detenidas por máquina',
+  description: 'Suma de la duración de las paradas en el período',
+  clave: (r) => r.maquina,
+  valor: (r) => r.duracionHoras,
+}
+
+const GRAFICO_MOTIVO: SerieGrafico<TiempoMuertoDetalleRow> = {
+  title: 'Horas por motivo',
+  description: 'Principales causas de detención',
+  clave: (r) => (r.motivo === '—' ? 'Sin motivo' : r.motivo),
+  valor: (r) => r.duracionHoras,
+}
+
+const fmtHoras = (n: number) => `${fmtNumero(n, 1)} h`
+
+/** Orden de sectores: el de maestros, y al final los que no calzan con el catálogo. */
+function ordenSector(s: string): number {
+  const i = (MAQUINA_SECTORES as readonly string[]).indexOf(s)
+  return i === -1 ? MAQUINA_SECTORES.length : i
+}
 
 function getDefaultMonthRange() {
   const now = new Date()
@@ -36,14 +76,81 @@ function getDefaultMonthRange() {
   return { desde: `${y}-${m}-01`, hasta: getLocalDateISO() }
 }
 
-export function TiemposMuertosReportClient({ rows }: { rows: TiempoMuertoReportRow[] }) {
+export function TiemposMuertosReportClient({
+  rows,
+  maquinas,
+}: {
+  rows: TiempoMuertoReportRow[]
+  maquinas: MaquinaConSectorReport[]
+}) {
   const defaults = getDefaultMonthRange()
   const [fechaDesde, setFechaDesde] = useState(defaults.desde)
   const [fechaHasta, setFechaHasta] = useState(defaults.hasta)
+  const [sector, setSector] = useState(TODOS)
+  const [maquinaIds, setMaquinaIds] = useState<string[]>([])
+
+  // Todas las máquinas de maestros, más las de paradas antiguas cuya máquina cambió de sector.
+  const todasLasMaquinas = useMemo(() => {
+    const mapa = new Map<string, { id: string; nombre: string; sector: string }>()
+    for (const m of maquinas) mapa.set(m.id, m)
+    for (const r of rows) {
+      if (r.maquinaId && !mapa.has(r.maquinaId)) mapa.set(r.maquinaId, { id: r.maquinaId, nombre: r.maquinaNombre ?? '—', sector: r.sector })
+    }
+    return Array.from(mapa.values())
+  }, [maquinas, rows])
+
+  const sectores = useMemo(
+    () =>
+      Array.from(new Set([...todasLasMaquinas.map((m) => m.sector), ...rows.map((r) => r.sector)])).sort(
+        (a, b) => ordenSector(a) - ordenSector(b) || a.localeCompare(b, 'es-CL')
+      ),
+    [todasLasMaquinas, rows]
+  )
+
+  const opcionesMaquina = useMemo<MultiSelectOption[]>(
+    () =>
+      todasLasMaquinas
+        .filter((m) => sector === TODOS || m.sector === sector)
+        .map((m) => ({ value: m.id, label: m.nombre, grupo: m.sector }))
+        .sort(
+          (a, b) =>
+            ordenSector(a.grupo) - ordenSector(b.grupo) ||
+            a.grupo.localeCompare(b.grupo, 'es-CL') ||
+            a.label.localeCompare(b.label, 'es-CL')
+        ),
+    [todasLasMaquinas, sector]
+  )
+
+  function cambiarSector(value: string) {
+    setSector(value)
+    // Las máquinas elegidas que no son del nuevo sector se quitan de la selección.
+    if (value !== TODOS) {
+      const delSector = new Set(todasLasMaquinas.filter((m) => m.sector === value).map((m) => m.id))
+      setMaquinaIds((ids) => ids.filter((id) => delSector.has(id)))
+    }
+  }
+
+  const filtros: TiemposMuertosFiltros = {
+    fechaDesde,
+    fechaHasta,
+    sector: sector === TODOS ? null : sector,
+    maquinaIds,
+  }
 
   const report = useMemo(
-    () => buildTiemposMuertosReport(rows, fechaDesde, fechaHasta),
-    [rows, fechaDesde, fechaHasta]
+    () =>
+      buildTiemposMuertosReport(rows, {
+        fechaDesde,
+        fechaHasta,
+        sector: sector === TODOS ? null : sector,
+        maquinaIds,
+      }),
+    [rows, fechaDesde, fechaHasta, sector, maquinaIds]
+  )
+
+  const filtrosTexto = describirFiltrosTiemposMuertos(
+    filtros.sector,
+    maquinaIds.map((id) => opcionesMaquina.find((o) => o.value === id)?.label ?? id)
   )
 
   function validateRange(): boolean {
@@ -61,7 +168,7 @@ export function TiemposMuertosReportClient({ rows }: { rows: TiempoMuertoReportR
       return
     }
     try {
-      (await import('@/lib/tiempos-muertos-export')).exportTiemposMuertosExcel(rows, fechaDesde, fechaHasta)
+      (await import('@/lib/tiempos-muertos-export')).exportTiemposMuertosExcel(rows, filtros, filtrosTexto)
     } catch {
       toast.error('No se pudo generar el archivo de exportación')
     }
@@ -74,7 +181,7 @@ export function TiemposMuertosReportClient({ rows }: { rows: TiempoMuertoReportR
       return
     }
     try {
-      await (await import('@/lib/tiempos-muertos-export-pdf')).exportTiemposMuertosPdf(rows, fechaDesde, fechaHasta)
+      await (await import('@/lib/tiempos-muertos-export-pdf')).exportTiemposMuertosPdf(rows, filtros, filtrosTexto)
     } catch {
       toast.error('No se pudo generar el archivo de exportación')
     }
@@ -83,13 +190,38 @@ export function TiemposMuertosReportClient({ rows }: { rows: TiempoMuertoReportR
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Tiempos muertos — Aserradero"
-        description="Paradas de equipos del sector aserradero: duración, m³ perdidos y motivo. Incluye resumen por máquina."
+        title="Tiempos muertos"
+        description="Paradas de equipos de todas las áreas: duración, m³ perdidos y motivo. Filtre por sector y por una, varias o todas las máquinas."
         back={{ href: '/dashboard/reportes', label: 'Volver a reportes' }}
         actions={<ExportButtons onExcel={exportExcel} onPdf={exportPdf} disabled={report.filas.length === 0} />}
       />
 
       <FilterBar>
+        <FilterField label="Sector" htmlFor="tm-sector">
+          <Select value={sector} onValueChange={cambiarSector}>
+            <SelectTrigger id="tm-sector" className="w-full sm:w-52">
+              <SelectValue placeholder="Todos los sectores" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={TODOS}>Todos los sectores</SelectItem>
+              {sectores.map((s) => (
+                <SelectItem key={s} value={s}>
+                  {s}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FilterField>
+        <FilterField label="Máquinas" htmlFor="tm-maquinas">
+          <MultiSelect
+            id="tm-maquinas"
+            options={opcionesMaquina}
+            selected={maquinaIds}
+            onChange={setMaquinaIds}
+            todasLabel="Todas las máquinas"
+            plural="máquinas"
+          />
+        </FilterField>
         <FilterField label="Fecha inicial" htmlFor="fecha-desde">
           <Input
             id="fecha-desde"
@@ -116,18 +248,16 @@ export function TiemposMuertosReportClient({ rows }: { rows: TiempoMuertoReportR
           {formatTiemposMuertosPeriodo(report.fechaDesde, report.fechaHasta)}
         </p>
         <p className="mt-1 text-xs text-muted-foreground">
-          {formatTiemposMuertosDateRange(fechaDesde, fechaHasta)}
+          {formatTiemposMuertosDateRange(fechaDesde, fechaHasta)} · {filtrosTexto}
         </p>
       </section>
 
       {report.resumenMaquinas.length > 0 ? (
-        <TableShell>
-          <div className="border-b px-4 py-3">
-            <h2 className="text-sm font-semibold">Resumen por máquina</h2>
-          </div>
+        <TableShell title="Resumen por máquina" meta={<Chip tone="madera">{fmtCantidad(report.resumenMaquinas.length, 'máquina', 'máquinas')}</Chip>}>
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead>Sector</TableHead>
                 <TableHead>Máquina</TableHead>
                 <TableHead className="text-right">Paradas</TableHead>
                 <TableHead className="text-right">Duración (h)</TableHead>
@@ -136,7 +266,8 @@ export function TiemposMuertosReportClient({ rows }: { rows: TiempoMuertoReportR
             </TableHeader>
             <TableBody>
               {report.resumenMaquinas.map((r) => (
-                <TableRow key={r.maquina}>
+                <TableRow key={`${r.sector}-${r.maquina}`}>
+                  <TableCell className="text-muted-foreground">{r.sector}</TableCell>
                   <TableCell className="font-medium">{r.maquina}</TableCell>
                   <TableCell className="text-right tabular-nums">{fmtEntero(r.paradas)}</TableCell>
                   <TableCell className="text-right tabular-nums">
@@ -152,16 +283,14 @@ export function TiemposMuertosReportClient({ rows }: { rows: TiempoMuertoReportR
         </TableShell>
       ) : null}
 
-      <TableShell>
-        <div className="border-b px-4 py-3">
-          <h2 className="text-sm font-semibold">Detalle de paradas</h2>
-        </div>
+      <TableShell title="Detalle de paradas" meta={<Chip>{fmtCantidad(report.totales.paradas, 'parada', 'paradas')}</Chip>}>
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>Inicio</TableHead>
               <TableHead>Fin</TableHead>
               <TableHead className="text-right">Duración (h)</TableHead>
+              <TableHead>Sector</TableHead>
               <TableHead>Máquina</TableHead>
               <TableHead className="text-right">m²/h ref.</TableHead>
               <TableHead className="text-right">m³ perdidos</TableHead>
@@ -170,7 +299,7 @@ export function TiemposMuertosReportClient({ rows }: { rows: TiempoMuertoReportR
           </TableHeader>
           <TableBody>
             {report.filas.length === 0 ? (
-              <TableEmptyRow colSpan={7}>Sin registros en el período seleccionado.</TableEmptyRow>
+              <TableEmptyRow colSpan={8}>Sin paradas con los filtros seleccionados.</TableEmptyRow>
             ) : (
               <>
                 {report.filas.map((f, i) => (
@@ -184,6 +313,7 @@ export function TiemposMuertosReportClient({ rows }: { rows: TiempoMuertoReportR
                     <TableCell className="text-right tabular-nums">
                       {fmtNumero(f.duracionHoras, 2)}
                     </TableCell>
+                    <TableCell className="whitespace-nowrap text-muted-foreground">{f.sector}</TableCell>
                     <TableCell>{f.maquina}</TableCell>
                     <TableCell className="text-right tabular-nums">
                       {fmtNumero(f.m2PorHora, 2)}
@@ -201,16 +331,21 @@ export function TiemposMuertosReportClient({ rows }: { rows: TiempoMuertoReportR
                   </TableCell>
                   <TableCell />
                   <TableCell />
+                  <TableCell />
                   <TableCell className="text-right tabular-nums">
                     {fmtM3(report.totales.m3Perdidos)}
                   </TableCell>
-                  <TableCell>{fmtEntero(report.totales.paradas)} paradas</TableCell>
+                  <TableCell>{fmtCantidad(report.totales.paradas, 'parada', 'paradas')}</TableCell>
                 </TableRow>
               </>
             )}
           </TableBody>
         </Table>
       </TableShell>
+
+      {report.filas.length > 0 ? (
+        <ResumenGrafico rows={report.filas} principal={GRAFICO_MAQUINA} secundaria={GRAFICO_MOTIVO} formato={fmtHoras} />
+      ) : null}
     </div>
   )
 }

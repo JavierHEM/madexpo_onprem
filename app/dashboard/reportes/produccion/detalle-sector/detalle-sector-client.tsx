@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import type { MaquinaConSectorReport } from '@/lib/server/aserrio-report-data'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -21,6 +22,7 @@ import {
   buildProduccionSectorDetalleReport,
   formatProduccionSectorDateRange,
   formatProduccionSectorPeriodo,
+  labelMaquinasFiltro,
   labelSectorFiltro,
   MAQUINA_SECTORES,
 } from '@/lib/produccion-sector-detalle-report'
@@ -32,11 +34,12 @@ import {
   ExportButtons,
   FilterBar,
   FilterField,
+  MultiSelect,
   PageHeader,
   TableEmptyRow,
   TableShell,
 } from '@/components/app'
-import { fmtEntero, fmtFecha, fmtM3 } from '@/lib/formato'
+import { fmtCantidad, fmtEntero, fmtFecha, fmtM3 } from '@/lib/formato'
 
 const TODOS_SECTORES = 'all'
 
@@ -51,17 +54,61 @@ function isMaquinaSector(value: string): value is MaquinaSector {
   return (MAQUINA_SECTORES as readonly string[]).includes(value)
 }
 
-export function DetalleSectorReportClient({ rows }: { rows: ProduccionSectorReportRow[] }) {
+export function DetalleSectorReportClient({
+  rows,
+  maquinas,
+}: {
+  rows: ProduccionSectorReportRow[]
+  maquinas: MaquinaConSectorReport[]
+}) {
   const defaults = getDefaultMonthRange()
   const [sectorId, setSectorId] = useState(TODOS_SECTORES)
   const [fechaDesde, setFechaDesde] = useState(defaults.desde)
   const [fechaHasta, setFechaHasta] = useState(defaults.hasta)
 
+  const [maquinasSel, setMaquinasSel] = useState<string[]>([])
+
   const sectorFiltro = sectorId === TODOS_SECTORES ? null : isMaquinaSector(sectorId) ? sectorId : null
 
+  /** Máquinas por sector (por nombre: las filas del reporte traen solo el nombre del equipo). */
+  const opcionesPara = (sector: MaquinaSector | null) => {
+    const mapa = new Map<string, { value: string; label: string; grupo: string }>()
+    for (const m of maquinas) {
+      if (!isMaquinaSector(m.sector) || (sector && m.sector !== sector)) continue
+      mapa.set(`${m.sector}|${m.nombre}`, { value: m.nombre, label: m.nombre, grupo: m.sector })
+    }
+    for (const r of rows) {
+      if (!r.maquina || (sector && r.sector !== sector) || mapa.has(`${r.sector}|${r.maquina}`)) continue
+      mapa.set(`${r.sector}|${r.maquina}`, { value: r.maquina, label: r.maquina, grupo: r.sector })
+    }
+    // Un mismo nombre en dos sectores aparece una vez (el valor del filtro es el nombre).
+    const vistos = new Set<string>()
+    return Array.from(mapa.values())
+      .sort(
+        (a, b) =>
+          MAQUINA_SECTORES.indexOf(a.grupo as MaquinaSector) - MAQUINA_SECTORES.indexOf(b.grupo as MaquinaSector) ||
+          a.label.localeCompare(b.label, 'es-CL')
+      )
+      .filter((o) => {
+        if (vistos.has(o.value)) return false
+        vistos.add(o.value)
+        return true
+      })
+  }
+  const opcionesMaquina = opcionesPara(sectorFiltro)
+
+  function cambiarSector(value: string) {
+    setSectorId(value)
+    const nuevo = value === TODOS_SECTORES ? null : isMaquinaSector(value) ? value : null
+    if (nuevo) {
+      const validas = new Set(opcionesPara(nuevo).map((o) => o.value))
+      setMaquinasSel((sel) => sel.filter((m) => validas.has(m)))
+    }
+  }
+
   const report = useMemo(
-    () => buildProduccionSectorDetalleReport(rows, fechaDesde, fechaHasta, sectorFiltro),
-    [rows, fechaDesde, fechaHasta, sectorFiltro]
+    () => buildProduccionSectorDetalleReport(rows, fechaDesde, fechaHasta, sectorFiltro, maquinasSel),
+    [rows, fechaDesde, fechaHasta, sectorFiltro, maquinasSel]
   )
 
   const showSectorColumn = !report.sectorFiltro
@@ -81,7 +128,7 @@ export function DetalleSectorReportClient({ rows }: { rows: ProduccionSectorRepo
       return
     }
     try {
-      (await import('@/lib/produccion-sector-detalle-export')).exportProduccionSectorDetalleExcel(rows, fechaDesde, fechaHasta, sectorFiltro)
+      (await import('@/lib/produccion-sector-detalle-export')).exportProduccionSectorDetalleExcel(rows, fechaDesde, fechaHasta, sectorFiltro, maquinasSel)
     } catch {
       toast.error('No se pudo generar el archivo de exportación')
     }
@@ -94,7 +141,7 @@ export function DetalleSectorReportClient({ rows }: { rows: ProduccionSectorRepo
       return
     }
     try {
-      await (await import('@/lib/produccion-sector-detalle-export-pdf')).exportProduccionSectorDetallePdf(rows, fechaDesde, fechaHasta, sectorFiltro)
+      await (await import('@/lib/produccion-sector-detalle-export-pdf')).exportProduccionSectorDetallePdf(rows, fechaDesde, fechaHasta, sectorFiltro, maquinasSel)
     } catch {
       toast.error('No se pudo generar el archivo de exportación')
     }
@@ -104,14 +151,14 @@ export function DetalleSectorReportClient({ rows }: { rows: ProduccionSectorRepo
     <div className="space-y-6">
       <PageHeader
         title="Detalle de producción por sector"
-        description="Registros de producción de aserradero, re-aserrío, cámara de secado y remanufacturas por sector operativo."
+        description="Registros de producción de aserradero, re-aserrío, cámara de secado y remanufacturas. Filtre por sector y por una, varias o todas las máquinas."
         back={{ href: '/dashboard/reportes', label: 'Volver a reportes' }}
         actions={<ExportButtons onExcel={exportExcel} onPdf={exportPdf} disabled={report.filas.length === 0} />}
       />
 
       <FilterBar>
         <FilterField label="Sector" htmlFor="sector-reporte">
-          <Select value={sectorId} onValueChange={setSectorId}>
+          <Select value={sectorId} onValueChange={cambiarSector}>
             <SelectTrigger id="sector-reporte" className="w-full sm:w-64">
               <SelectValue placeholder="Todos los sectores" />
             </SelectTrigger>
@@ -124,6 +171,16 @@ export function DetalleSectorReportClient({ rows }: { rows: ProduccionSectorRepo
               ))}
             </SelectContent>
           </Select>
+        </FilterField>
+        <FilterField label="Máquinas" htmlFor="ds-maquinas">
+          <MultiSelect
+            id="ds-maquinas"
+            options={opcionesMaquina}
+            selected={maquinasSel}
+            onChange={setMaquinasSel}
+            todasLabel="Todas las máquinas"
+            plural="máquinas"
+          />
         </FilterField>
         <FilterField label="Fecha inicial" htmlFor="fecha-desde">
           <Input
@@ -152,7 +209,8 @@ export function DetalleSectorReportClient({ rows }: { rows: ProduccionSectorRepo
         </p>
         <p className="mt-1 text-xs text-muted-foreground">
           {formatProduccionSectorDateRange(fechaDesde, fechaHasta)} · Sector:{' '}
-          {labelSectorFiltro(report.sectorFiltro)} · {fmtEntero(report.totales.registros)} registros
+          {labelSectorFiltro(report.sectorFiltro)} · Máquinas: {labelMaquinasFiltro(maquinasSel)} ·{' '}
+          {fmtCantidad(report.totales.registros, 'registro', 'registros')}
         </p>
       </section>
 
@@ -211,7 +269,7 @@ export function DetalleSectorReportClient({ rows }: { rows: ProduccionSectorRepo
                   <TableCell className="text-right tabular-nums">
                     {fmtM3(report.totales.mts3)}
                   </TableCell>
-                  <TableCell colSpan={3}>{fmtEntero(report.totales.registros)} registros</TableCell>
+                  <TableCell colSpan={3}>{fmtCantidad(report.totales.registros, 'registro', 'registros')}</TableCell>
                 </TableRow>
               </>
             )}

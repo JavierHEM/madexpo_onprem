@@ -9,6 +9,7 @@ import {
   FilterField,
   KpiCard,
   KpiGrid,
+  MultiSelect,
   PageHeader,
   TableEmptyRow,
   TableShell,
@@ -26,6 +27,8 @@ import {
   type ProcesoConsumo,
 } from '@/lib/consumo-maquina-report'
 import { getLocalDateISO } from '@/lib/date'
+import { opcionesMaquinaPorProceso } from '@/lib/produccion-maquina-resumen-report'
+import type { MaquinaConSectorReport } from '@/lib/server/aserrio-report-data'
 import { fmtEntero, fmtFecha, fmtM3, fmtPct } from '@/lib/formato'
 
 const TODOS = ''
@@ -93,11 +96,11 @@ function TablaDetalle({ filas }: { filas: MovimientoMaquinaRow[] }) {
   )
 }
 
-export function ConsumoMaquinaReportClient() {
+export function ConsumoMaquinaReportClient({ maquinas: maestroMaquinas }: { maquinas: MaquinaConSectorReport[] }) {
   const [fechaDesde, setFechaDesde] = useState(inicioMes())
   const [fechaHasta, setFechaHasta] = useState(getLocalDateISO())
   const [proceso, setProceso] = useState(TODOS)
-  const [maquinaId, setMaquinaId] = useState(TODOS)
+  const [maquinaIds, setMaquinaIds] = useState<string[]>([])
   const [centroCosto, setCentroCosto] = useState(TODOS)
   const [rows, setRows] = useState<MovimientoMaquinaRow[]>([])
   const [loading, setLoading] = useState(false)
@@ -133,15 +136,10 @@ export function ConsumoMaquinaReportClient() {
     return () => window.clearTimeout(t)
   }, [cargar, fechaDesde, fechaHasta])
 
-  const maquinas = useMemo(() => {
-    const map = new Map<string, { id: string; nombre: string; proceso: ProcesoConsumo }>()
-    for (const r of rows) {
-      if (!r.maquinaId) continue
-      if (proceso && r.proceso !== proceso) continue
-      map.set(r.maquinaId, { id: r.maquinaId, nombre: r.maquina, proceso: r.proceso })
-    }
-    return Array.from(map.values()).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es-CL'))
-  }, [rows, proceso])
+  const maquinas = useMemo(
+    () => opcionesMaquinaPorProceso(maestroMaquinas, rows, (proceso || null) as ProcesoConsumo | null),
+    [maestroMaquinas, rows, proceso]
+  )
 
   const centros = useMemo(() => {
     const map = new Map<string, string>()
@@ -163,15 +161,15 @@ export function ConsumoMaquinaReportClient() {
         fechaDesde,
         fechaHasta,
         proceso: (proceso || null) as ProcesoConsumo | null,
-        maquinaId: maquinaId || null,
+        maquinaIds,
         centroCosto: centroCosto || null,
       }),
-    [rows, fechaDesde, fechaHasta, proceso, maquinaId, centroCosto]
+    [rows, fechaDesde, fechaHasta, proceso, maquinaIds, centroCosto]
   )
 
   const filtrosTexto = [
     `Proceso: ${proceso || 'todos'}`,
-    `Máquina: ${maquinas.find((m) => m.id === maquinaId)?.nombre ?? 'todas'}`,
+    `Máquinas: ${maquinaIds.length === 0 ? 'todas' : maquinaIds.map((id) => maquinas.find((m) => m.value === id)?.label ?? id).join(', ')}`,
     `Centro de costo: ${centros.find((c) => c.value === centroCosto)?.label ?? 'todos'}`,
   ].join(' · ')
 
@@ -221,8 +219,15 @@ export function ConsumoMaquinaReportClient() {
             className={selectClass}
             value={proceso}
             onChange={(e) => {
-              setProceso(e.target.value)
-              setMaquinaId(TODOS)
+              const nuevo = e.target.value
+              setProceso(nuevo)
+              // Las máquinas elegidas que no son del nuevo proceso se quitan de la selección.
+              if (nuevo) {
+                const validas = new Set(
+                  opcionesMaquinaPorProceso(maestroMaquinas, rows, nuevo as ProcesoConsumo).map((o) => o.value)
+                )
+                setMaquinaIds((ids) => ids.filter((id) => validas.has(id)))
+              }
             }}
           >
             <option value={TODOS}>Todos</option>
@@ -233,15 +238,15 @@ export function ConsumoMaquinaReportClient() {
             ))}
           </select>
         </FilterField>
-        <FilterField label="Máquina" htmlFor="cm-maquina">
-          <select id="cm-maquina" className={selectClass} value={maquinaId} onChange={(e) => setMaquinaId(e.target.value)}>
-            <option value={TODOS}>Todas</option>
-            {maquinas.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.nombre}
-              </option>
-            ))}
-          </select>
+        <FilterField label="Máquinas" htmlFor="cm-maquinas">
+          <MultiSelect
+            id="cm-maquinas"
+            options={maquinas}
+            selected={maquinaIds}
+            onChange={setMaquinaIds}
+            todasLabel="Todas las máquinas"
+            plural="máquinas"
+          />
         </FilterField>
         <FilterField label="Centro de costo" htmlFor="cm-cc">
           <select id="cm-cc" className={selectClass} value={centroCosto} onChange={(e) => setCentroCosto(e.target.value)}>

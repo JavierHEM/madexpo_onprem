@@ -4,6 +4,7 @@ import {
   buildProduccionSectorDetalleReport,
   formatProduccionSectorDateRange,
   formatProduccionSectorPeriodo,
+  labelMaquinasFiltro,
   labelSectorFiltro,
 } from '@/lib/produccion-sector-detalle-report'
 import type { MaquinaSector } from '@/lib/maquina-sectores'
@@ -37,9 +38,10 @@ export function construirProduccionSectorDetallePdf(
   fechaDesde: string,
   fechaHasta: string,
   sector: MaquinaSector | null | undefined,
-  logo: string | null
+  logo: string | null,
+  maquinas: string[] = []
 ): jsPDF {
-  const report = buildProduccionSectorDetalleReport(rows, fechaDesde, fechaHasta, sector)
+  const report = buildProduccionSectorDetalleReport(rows, fechaDesde, fechaHasta, sector, maquinas)
   const showSector = !report.sectorFiltro
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
   const margin = 10
@@ -49,7 +51,7 @@ export function construirProduccionSectorDetallePdf(
     lineasExtra: [
       formatProduccionSectorDateRange(report.fechaDesde, report.fechaHasta),
       formatProduccionSectorPeriodo(report.fechaDesde, report.fechaHasta, report.sectorFiltro),
-      `Sector: ${labelSectorFiltro(report.sectorFiltro)}`,
+      `Sector: ${labelSectorFiltro(report.sectorFiltro)} · Máquinas: ${labelMaquinasFiltro(maquinas)}`,
     ],
     margin,
   })
@@ -113,10 +115,11 @@ export async function exportProduccionSectorDetallePdf(
   rows: ProduccionSectorReportRow[],
   fechaDesde: string,
   fechaHasta: string,
-  sector?: MaquinaSector | null
+  sector?: MaquinaSector | null,
+  maquinas: string[] = []
 ): Promise<void> {
   const logo = await cargarLogoEmpresa()
-  construirProduccionSectorDetallePdf(rows, fechaDesde, fechaHasta, sector, logo).save(
+  construirProduccionSectorDetallePdf(rows, fechaDesde, fechaHasta, sector, logo, maquinas).save(
     buildFileName(sector ?? null, fechaDesde, fechaHasta)
   )
 }

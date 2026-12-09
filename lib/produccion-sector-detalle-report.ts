@@ -26,11 +26,15 @@ export function buildProduccionSectorDetalleReport(
   rows: ProduccionSectorReportRow[],
   fechaDesde: string,
   fechaHasta: string,
-  sector?: MaquinaSector | null
+  sector?: MaquinaSector | null,
+  /** Nombres de máquina; vacío = todas. Las filas solo traen el nombre del equipo. */
+  maquinas: string[] = []
 ): ProduccionSectorDetalleReportData {
+  const maquinasSet = new Set(maquinas)
   const filtered = rows
     .filter((r) => {
       if (sector && r.sector !== sector) return false
+      if (maquinasSet.size > 0 && !(r.maquina && maquinasSet.has(r.maquina))) return false
       const d = normalizeDateInput(r.fecha)
       if (fechaDesde && d < fechaDesde) return false
       if (fechaHasta && d > fechaHasta) return false
@@ -90,3 +94,7 @@ export function labelSectorFiltro(sector: MaquinaSector | null): string {
 }
 
 export { MAQUINA_SECTORES }
+
+export function labelMaquinasFiltro(maquinas: string[]): string {
+  return maquinas.length === 0 ? 'todas' : maquinas.join(', ')
+}

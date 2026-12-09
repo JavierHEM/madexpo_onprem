@@ -86,6 +86,7 @@ Toda página de listado o reporte se arma con estas piezas, en este orden:
 | `PageHeader` | `title`, `description?`, `back?: {href, label}`, `actions?: ReactNode` | `actions` a la derecha en escritorio, debajo en móvil |
 | `FilterBar` | `children`, `actions?` | Fila que envuelve; `actions` (p. ej. "Limpiar") al final |
 | `FilterField` | `label`, `htmlFor`, `children` | Etiqueta arriba, `text-xs` |
+| `MultiSelect` | `id`, `options` ({`value`, `label`, `grupo?`}), `selected`, `onChange`, `todasLabel`, `plural` | Filtro de una, varias o todas las opciones (sin selección = todas). Opciones agrupadas por `grupo`. Para máquinas: cargar la lista desde maestros (`getMaquinasParaReportes`), no solo desde los datos del período, para que nunca quede vacía |
 | `KpiGrid` | `children`, `cols?: 2 \| 3 \| 4 \| 5` | `grid gap-4 sm:grid-cols-2 lg:grid-cols-{cols}` (default 4) |
 | `KpiCard` | `label`, `value`, `hint?`, `icon?`, `tone?: 'default' \| 'primary' \| 'warning' \| 'destructive'` | Reemplaza las 6 variantes actuales |
 | `TableShell` | `children` | Borde, fondo `card`, `overflow-x-auto`; cabecera con fondo `muted` |

@@ -1,13 +1,8 @@
-import {
-  getAserrioProduccionForReport,
-  getMaquinasAserraderoForReport,
-} from '@/lib/server/aserrio-report-data'
+import { getMaquinasParaReportes } from '@/lib/server/aserrio-report-data'
 import { ResumenMaquinaReportClient } from './resumen-maquina-client'
 
+/** La producción se carga desde el cliente según el rango de fechas (getConsumoMaquinaData). */
 export default async function ResumenMaquinaReportPage() {
-  const [rows, maquinas] = await Promise.all([
-    getAserrioProduccionForReport(),
-    getMaquinasAserraderoForReport(),
-  ])
-  return <ResumenMaquinaReportClient rows={rows} maquinas={maquinas} />
+  const maquinas = await getMaquinasParaReportes()
+  return <ResumenMaquinaReportClient maquinas={maquinas} />
 }

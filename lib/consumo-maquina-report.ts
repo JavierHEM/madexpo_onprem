@@ -40,6 +40,8 @@ export type MovimientoMaquinaRow = {
   m3: number
   /** Correlativo, código QR del paquete u otra referencia del registro. */
   referencia: string | null
+  /** Paquetes generados por la línea (solo producción con etiqueta QR). */
+  paquetes?: number
 }
 
 export const SIN_CENTRO_COSTO = 'Sin centro de costo'
@@ -48,7 +50,8 @@ export type ConsumoMaquinaFiltros = {
   fechaDesde: string
   fechaHasta: string
   proceso: ProcesoConsumo | null
-  maquinaId: string | null
+  /** Vacío = todas las máquinas. */
+  maquinaIds: string[]
   /** Código de centro de costo; SIN_CENTRO_COSTO filtra los movimientos sin centro. */
   centroCosto: string | null
 }
@@ -126,7 +129,7 @@ function pasaFiltros(row: MovimientoMaquinaRow, f: ConsumoMaquinaFiltros): boole
   if (f.fechaDesde && row.fecha < f.fechaDesde) return false
   if (f.fechaHasta && row.fecha > f.fechaHasta) return false
   if (f.proceso && row.proceso !== f.proceso) return false
-  if (f.maquinaId && row.maquinaId !== f.maquinaId) return false
+  if (f.maquinaIds.length > 0 && !(row.maquinaId && f.maquinaIds.includes(row.maquinaId))) return false
   if (f.centroCosto) {
     if (f.centroCosto === SIN_CENTRO_COSTO) {
       if (row.centroCostoCodigo || row.centroCostoNombre) return false
