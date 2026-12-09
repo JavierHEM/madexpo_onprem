@@ -3,6 +3,7 @@ import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import type { Session } from 'next-auth'
 import { buildSessionUserFlags } from '@/lib/session-user'
+import { canAccessReportes } from '@/lib/roles'
 
 export type AuthGuardResult = {
   session: Session
@@ -44,6 +45,14 @@ export async function requireAdmin(): Promise<AuthGuardResult> {
   const auth = await requireAuth()
   if (!auth.isAdmin) {
     throw new Error('Solo administradores pueden realizar esta acción')
+  }
+  return auth
+}
+
+export async function requireReportes(): Promise<AuthGuardResult> {
+  const auth = await requireAuth()
+  if (!canAccessReportes(auth.rolNombre)) {
+    throw new Error('No tiene permisos para acceder a reportes')
   }
   return auth
 }

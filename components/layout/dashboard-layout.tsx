@@ -32,7 +32,7 @@ export function DashboardLayoutShell({ children }: { children: React.ReactNode }
         />
       )}
 
-      <div className="flex flex-1 flex-col md:ml-64 transition-all duration-300">
+      <div className="flex min-w-0 flex-1 flex-col md:ml-64 transition-all duration-300">
         <DashboardHeader onMenuClick={() => setSidebarOpen((o) => !o)} />
         <main className="flex-1 overflow-x-hidden p-6">
           <ReadOnlyBanner />

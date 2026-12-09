@@ -5,6 +5,7 @@ import {
   ClipboardCheck,
   Clock,
   FileText,
+  Gauge,
   Landmark,
   Layers,
   Scissors,
@@ -57,6 +58,13 @@ const produccionReports = [
     description:
       'Totales de aserradero por equipo: registros, piezas producidas, m³ y paquetes generados.',
     icon: Settings2,
+  },
+  {
+    href: '/dashboard/reportes/produccion/consumo-maquina',
+    title: 'Consumo y rendimiento por máquina',
+    description:
+      'Consumo y producción por fecha, máquina, producto y centro de costo, con rendimiento (m³ producidos / consumidos). Excel y PDF.',
+    icon: Gauge,
   },
   {
     href: '/dashboard/reportes/produccion/detalle-sector',
