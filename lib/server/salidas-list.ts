@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma'
 import type { SalidaListRow, SalidasListKpis } from '@/lib/salidas-list-types'
 import { SALIDA_DOC_ESTADO } from '@/lib/salida-constants'
 
-function fechaHoraWhere(desde?: string, hasta?: string): Prisma.SalidaDocumentoWhereInput {
+export function fechaHoraWhere(desde?: string, hasta?: string): Prisma.SalidaDocumentoWhereInput {
   if (!desde && !hasta) return {}
   const fechaHora: Prisma.DateTimeFilter = {}
   if (desde) fechaHora.gte = new Date(`${desde}T00:00:00`)

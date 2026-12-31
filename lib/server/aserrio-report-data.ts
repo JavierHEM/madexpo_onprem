@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma'
 import { toPlain } from '@/lib/json'
+import { SIN_MAQUINA } from '@/lib/tiempos-muertos-report'
 import { maquinaSectorMatches, normalizeMaquinaSector } from '@/lib/maquina-sectores'
 
 export type MaquinaReportOption = {
@@ -185,8 +186,6 @@ export const SIN_SECTOR = 'Sin sector'
 /** Paradas de todas las máquinas (cualquier sector); el filtro por sector y máquina se hace en el cliente. */
 export async function getTiemposMuertosForReport(): Promise<TiempoMuertoReportRow[]> {
   const rows = await prisma.tiempoMuerto.findMany({
-    // Las paradas sin máquina no se pueden atribuir a un equipo: no se informan.
-    where: { maquina: { isNot: null } },
     orderBy: { fechaInicio: 'desc' },
     select: {
       id: true,
@@ -219,7 +218,9 @@ export async function getTiemposMuertosForReport(): Promise<TiempoMuertoReportRo
       maquinaId: r.maquinaId != null ? String(r.maquinaId) : null,
       maquinaNombre: r.maquina?.nombre ?? null,
       // Sectores fuera del catálogo (p. ej. «Descortezado») se muestran tal cual están en maestros.
-      sector: normalizeMaquinaSector(r.maquina?.sector) ?? (r.maquina?.sector?.trim() || SIN_SECTOR),
+      sector: r.maquina
+        ? normalizeMaquinaSector(r.maquina.sector) ?? (r.maquina.sector?.trim() || SIN_SECTOR)
+        : SIN_MAQUINA,
       fechaInicio: r.fechaInicio,
       fechaFin: r.fechaFin,
       produccionM2PorHora: parseFloat(String(r.produccionM2PorHora)) || 0,

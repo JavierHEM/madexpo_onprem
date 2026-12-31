@@ -28,6 +28,8 @@ export type InventarioTomaLineaRow = {
   codigoQr: string | null
   origenPaquete: string | null
   mts3Linea: number
+  /** Código del centro de costo del producto (p. ej. «MV»). */
+  centroCosto: string | null
 }
 
 export type InventarioTomaDetalle = {

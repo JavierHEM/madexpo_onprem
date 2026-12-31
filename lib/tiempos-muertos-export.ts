@@ -41,7 +41,7 @@ export function exportTiemposMuertosExcel(
       'Duración (h)',
       'Sector',
       'Máquina',
-      'm²/h ref.',
+      'm³/h ref.',
       'm³ perdidos',
       'Motivo',
       'Observaciones',

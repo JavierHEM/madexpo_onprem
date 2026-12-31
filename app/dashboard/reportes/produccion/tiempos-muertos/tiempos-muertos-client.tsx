@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/select'
 import {
   buildTiemposMuertosReport,
+  SIN_MAQUINA,
   describirFiltrosTiemposMuertos,
   formatTiempoMuertoInicio,
   formatTiemposMuertosDateRange,
@@ -101,7 +102,9 @@ export function TiemposMuertosReportClient({
 
   const sectores = useMemo(
     () =>
-      Array.from(new Set([...todasLasMaquinas.map((m) => m.sector), ...rows.map((r) => r.sector)])).sort(
+      Array.from(new Set([...todasLasMaquinas.map((m) => m.sector), ...rows.map((r) => r.sector)]))
+        .filter((s) => s !== SIN_MAQUINA)
+        .sort(
         (a, b) => ordenSector(a) - ordenSector(b) || a.localeCompare(b, 'es-CL')
       ),
     [todasLasMaquinas, rows]
@@ -292,7 +295,7 @@ export function TiemposMuertosReportClient({
               <TableHead className="text-right">Duración (h)</TableHead>
               <TableHead>Sector</TableHead>
               <TableHead>Máquina</TableHead>
-              <TableHead className="text-right">m²/h ref.</TableHead>
+              <TableHead className="text-right">m³/h ref.</TableHead>
               <TableHead className="text-right">m³ perdidos</TableHead>
               <TableHead>Motivo</TableHead>
             </TableRow>

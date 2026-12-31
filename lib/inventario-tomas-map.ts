@@ -122,7 +122,7 @@ type TomaDetalleRaw = {
     cantidadPiezas: number
     codigoQr: string | null
     origenPaquete: string | null
-    producto: { nombre: string; mts3: unknown } | null
+    producto: { nombre: string; mts3: unknown; centroCosto?: { codigo: string } | null } | null
   }[]
   consolidado: {
     piezasTotales: number
@@ -153,6 +153,7 @@ export function mapInventarioTomaDetalle(r: TomaDetalleRaw): InventarioTomaDetal
       codigoQr: l.codigoQr,
       origenPaquete: l.origenPaquete,
       mts3Linea: l.cantidadPiezas * m3u,
+      centroCosto: l.producto?.centroCosto?.codigo?.trim() || null,
     }
   })
 

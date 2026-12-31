@@ -16,6 +16,7 @@ const PERM_TO_PATH: Record<string, string> = {
   rm_s1_produccion: '/dashboard/remanufacturas/sector/1/produccion',
   rm_s2_consumo: '/dashboard/remanufacturas/sector/2/consumo',
   rm_s2_produccion: '/dashboard/remanufacturas/sector/2/produccion',
+  reportes_recepcion: '/dashboard/reportes',
 }
 
 function sanitizeCallbackPath(raw: string | undefined | null): string | null {

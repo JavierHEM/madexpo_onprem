@@ -3,7 +3,7 @@ import { withAuth, type NextRequestWithAuth } from 'next-auth/middleware'
 import type { NextFetchEvent } from 'next/server'
 import { canAccessPath } from '@/lib/permissions'
 import {
-  canAccessReportes,
+  canAccessReportesPath,
   isAdminRole,
   isOperationalWriteUiPath,
   isReportesPath,
@@ -54,7 +54,7 @@ const dashboardAuth = withAuth(
     if (isMaestroPath(path) && !isAdmin) {
       return NextResponse.redirect(new URL('/dashboard', req.url))
     }
-    if (isReportesPath(path) && !canAccessReportes(rol)) {
+    if (isReportesPath(path) && !canAccessReportesPath(rol, path, permisos)) {
       return NextResponse.redirect(new URL('/dashboard', req.url))
     }
     if (isViewerRole(rol) && isOperationalWriteUiPath(path)) {

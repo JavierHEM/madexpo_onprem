@@ -12,6 +12,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { fmtEntero, fmtFecha, fmtM3 } from '@/lib/formato'
+import { FMT_ENTERO_EXCEL, FMT_M3_EXCEL, hojaDetalleConResumen } from '@/lib/excel-resumen-centro'
 import type { InventarioTomaDetalle } from '@/lib/inventario-tomas-types'
 import { CanEdit } from '@/components/auth/can-edit'
 import { Pencil } from 'lucide-react'
@@ -42,6 +43,14 @@ export function InventarioTomaDetalleClient({
       'Código QR': l.codigoQr ?? '',
       Origen: l.origenPaquete ?? '',
       'm³ línea': l.mts3Linea,
+      'Centro de costo': l.centroCosto ?? '',
+    }))
+    const resumen = toma.lineas.map((l) => ({
+      centro: l.centroCosto,
+      producto: l.productoNombre,
+      m3: l.mts3Linea,
+      piezas: l.cantidadPiezas,
+      paquete: l.codigoQr,
     }))
     let XLSX: typeof import('xlsx')
     try {
@@ -51,7 +60,13 @@ export function InventarioTomaDetalleClient({
       return
     }
     const wb = XLSX.utils.book_new()
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data), 'Detalle')
+    XLSX.utils.book_append_sheet(wb, hojaDetalleConResumen(XLSX, data, resumen, {
+        columnas: ['Tipo', 'Producto', 'Piezas', 'Código QR', 'Origen', 'm³ línea', 'Centro de costo'],
+        anchos: [8, 40, 9, 24, 16, 12, 16],
+        formatos: { 'm³ línea': FMT_M3_EXCEL, Piezas: FMT_ENTERO_EXCEL },
+      }),
+      'Detalle'
+    )
     XLSX.writeFile(wb, `${fileBase}_detalle.xlsx`)
   }
 
@@ -86,12 +101,13 @@ export function InventarioTomaDetalleClient({
                 <TableHead>Producto</TableHead>
                 <TableHead className="text-right">Piezas</TableHead>
                 <TableHead>QR / origen</TableHead>
+                <TableHead>Centro</TableHead>
                 <TableHead className="text-right">m³</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {toma.lineas.length === 0 ? (
-                <TableEmptyRow colSpan={5}>Sin líneas registradas.</TableEmptyRow>
+                <TableEmptyRow colSpan={6}>Sin líneas registradas.</TableEmptyRow>
               ) : (
                 toma.lineas.map((l) => (
                   <TableRow key={l.id}>
@@ -112,6 +128,7 @@ export function InventarioTomaDetalleClient({
                         !l.codigoQr && <span className="text-muted-foreground">—</span>
                       )}
                     </TableCell>
+                    <TableCell>{l.centroCosto ?? '—'}</TableCell>
                     <TableCell className="text-right tabular-nums">{fmtM3(l.mts3Linea)}</TableCell>
                   </TableRow>
                 ))

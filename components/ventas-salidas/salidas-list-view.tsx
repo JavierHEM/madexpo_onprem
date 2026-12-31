@@ -25,6 +25,9 @@ import {
 } from '@/components/ui/table'
 import { formatDateTimeCL, getLocalDateISO } from '@/lib/date'
 import { fmtEntero } from '@/lib/formato'
+import { getSalidaLineasParaExcel } from '@/lib/actions/salidas-excel'
+import { FMT_ENTERO_EXCEL, FMT_M3_EXCEL, hojaDetalleConResumen } from '@/lib/excel-resumen-centro'
+import type { SalidaLineaExcel } from '@/lib/salidas-excel-types'
 import type { SalidaListRow, SalidasListKpis } from '@/lib/salidas-list-types'
 import type { SalidasScorecardGlobal } from '@/lib/server/salidas-scorecard'
 import { SALIDA_DOC_ESTADO, SALIDA_TIPO } from '@/lib/salida-constants'
@@ -77,7 +80,58 @@ export function SalidasListView({ rows, listKpis, globalKpi, initialDesde, initi
   }
 
   async function exportExcel() {
-    const data = rows.map((r) => ({
+    let lineas: SalidaLineaExcel[]
+    let XLSX: typeof import('xlsx')
+    try {
+      ;[lineas, XLSX] = await Promise.all([
+        getSalidaLineasParaExcel(initialDesde || undefined, initialHasta || undefined),
+        import('xlsx'),
+      ])
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'No se pudo generar el Excel')
+      return
+    }
+    // Detalle por línea (paquete). Borradores y anuladas se listan, pero el resumen solo cuenta confirmadas (despachado real).
+    const detalle = lineas.map((l) => ({
+      'N° documento': l.numeroDocumento,
+      Fecha: formatDateTimeCL(l.fechaHora),
+      Cliente: l.cliente || '—',
+      Tipo: labelTipo(l.tipoSalida),
+      Estado: labelEstado(l.estado),
+      Producto: l.producto || '—',
+      'Código QR (paquete)': l.codigoQr,
+      Piezas: l.piezas,
+      'm³': l.m3,
+      'Centro de costo': l.centroCosto,
+    }))
+    const resumen = lineas
+      .filter((l) => l.estado === SALIDA_DOC_ESTADO.confirmada)
+      .map((l) => ({
+        centro: l.centroCosto,
+        producto: l.producto,
+        m3: l.m3,
+        piezas: l.piezas,
+        paquete: l.codigoQr,
+      }))
+    const wb = XLSX.utils.book_new()
+    const wsSalidas = hojaDetalleConResumen(XLSX, detalle, resumen, {
+      columnas: [
+        'N° documento',
+        'Fecha',
+        'Cliente',
+        'Tipo',
+        'Estado',
+        'Producto',
+        'Código QR (paquete)',
+        'Piezas',
+        'm³',
+        'Centro de costo',
+      ],
+      anchos: [16, 17, 28, 11, 12, 34, 24, 8, 10, 16],
+      formatos: { Piezas: FMT_ENTERO_EXCEL, 'm³': FMT_M3_EXCEL },
+    })
+    XLSX.utils.book_append_sheet(wb, wsSalidas, 'Salidas')
+    const docs = rows.map((r) => ({
       'N° documento': r.numeroDocumento,
       'Fecha / hora': formatDateTimeCL(r.fechaHora),
       Cliente: r.cliente || '—',
@@ -86,15 +140,7 @@ export function SalidasListView({ rows, listKpis, globalKpi, initialDesde, initi
       Líneas: r.lineasCount,
       ID: r.id,
     }))
-    let XLSX: typeof import('xlsx')
-    try {
-      XLSX = await import('xlsx')
-    } catch {
-      toast.error('No se pudo cargar el exportador de Excel')
-      return
-    }
-    const wb = XLSX.utils.book_new()
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data), 'Salidas')
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(docs), 'Documentos')
     let name = `salidas_${getLocalDateISO()}`
     if (initialDesde || initialHasta) {
       name += `_${initialDesde || 'inicio'}_${initialHasta || 'fin'}`

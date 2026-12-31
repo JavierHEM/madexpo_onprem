@@ -3,7 +3,7 @@
 import { z } from 'zod'
 import { getActionErrorMessage } from '@/lib/action-errors'
 import { prisma } from '@/lib/prisma'
-import { requireAuth } from '@/lib/server/auth-guard'
+import { requireReportes } from '@/lib/server/auth-guard'
 import { precioPactadoEn } from '@/lib/precio-pactado'
 import {
   buildRecepcionValorizadoReport,
@@ -34,7 +34,7 @@ export async function getRecepcionValorizado(input: {
   mes: number
 }): Promise<RecepcionValorizadoResult> {
   try {
-    await requireAuth()
+    await requireReportes()
     const parsed = periodoSchema.safeParse(input)
     if (!parsed.success) {
       return { error: parsed.error.issues[0]?.message ?? 'Datos inválidos' }

@@ -5,7 +5,7 @@
  */
 
 import {
-  canAccessReportes,
+  canAccessReportesPath,
   canAccessVerInventarioHistorial,
   hasFullOperationalView,
   isAdminRole,
@@ -59,6 +59,10 @@ export const PERMISSION_GROUPS: {
       { id: 'camara_consumo', label: 'Consumo' },
       { id: 'camara_produccion', label: 'Producción' },
     ],
+  },
+  {
+    title: 'Reportes',
+    items: [{ id: 'reportes_recepcion', label: 'Reportes de recepción (sin valorizado)' }],
   },
   {
     title: 'Remanufacturas',
@@ -160,7 +164,7 @@ export function canAccessPath(
   }
 
   if (isReportesPath(pathname)) {
-    return canAccessReportes(rol)
+    return canAccessReportesPath(rol, pathname, permisosVistas)
   }
 
   if (hasFullOperationalView(rol)) {

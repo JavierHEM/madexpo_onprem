@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import {
   BarChart2,
+  Boxes,
   ChevronRight,
   Factory,
   ClipboardCheck,
@@ -14,7 +15,10 @@ import {
   Truck,
   type LucideIcon,
 } from 'lucide-react'
+import { getServerSession } from 'next-auth'
 import { Chip, PageHeader } from '@/components/app'
+import { authOptions } from '@/lib/auth'
+import { canAccessReportes } from '@/lib/roles'
 
 const recepcionReports = [
   {
@@ -54,6 +58,13 @@ const recepcionReports = [
 ]
 
 const produccionReports = [
+  {
+    href: '/dashboard/reportes/produccion/stock',
+    title: 'Stock en planta',
+    description:
+      'Paquetes producidos que siguen activos (no consumidos ni despachados), por proceso, producto y centro de costo. Incluye cámara de secado.',
+    icon: Boxes,
+  },
   {
     href: '/dashboard/reportes/produccion/resumen-maquina',
     title: 'Resumen de producción por máquina',
@@ -145,12 +156,19 @@ function ReportSection({
   )
 }
 
-export default function ReportesPage() {
+export default async function ReportesPage() {
+  const session = await getServerSession(authOptions)
+  const verTodo = canAccessReportes(session?.user?.rolNombre ?? '')
+  // El operador solo ve los reportes de recepción sin precios (sin valorizado).
+  const recepcion = verTodo
+    ? recepcionReports
+    : recepcionReports.filter((r) => !r.href.endsWith('/valorizado'))
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Reportes"
-        description="Consultas y exportaciones para análisis operativo. Disponible para administradores y consulta."
+        description="Consultas y exportaciones para análisis operativo. Disponible para administradores, consulta y operadores (solo recepción)."
       />
 
       <div className="grid items-start gap-4 xl:grid-cols-2">
@@ -158,14 +176,16 @@ export default function ReportesPage() {
           title="Recepción de trozos"
           description="Ingreso de materia prima por guía, proveedor y predio."
           icon={Truck}
-          reports={recepcionReports}
+          reports={recepcion}
         />
-        <ReportSection
-          title="Producción"
-          description="Producción, rendimiento y paradas por máquina, de todas las áreas."
-          icon={Factory}
-          reports={produccionReports}
-        />
+        {verTodo && (
+          <ReportSection
+            title="Producción"
+            description="Producción, rendimiento y paradas por máquina, de todas las áreas."
+            icon={Factory}
+            reports={produccionReports}
+          />
+        )}
       </div>
     </div>
   )

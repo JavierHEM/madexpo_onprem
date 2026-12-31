@@ -1,6 +1,7 @@
 import * as XLSX from 'xlsx'
 import { formatDateCL } from '@/lib/date'
 import type { RecepcionRow } from '@/lib/recepcion-types'
+import { sumarTruncados3, truncar3 } from '@/lib/truncar'
 
 type Celda = string | number
 
@@ -9,6 +10,7 @@ type Columna<T> = { titulo: string; ancho: number; formato?: string; total?: boo
 
 const FMT_PIEZAS = '#,##0'
 const FMT_M3 = '#,##0.0000'
+const FMT_M3_TRUNC = '#,##0.000'
 
 function fmtMedida(m: string) {
   const s = String(m).trim()
@@ -98,15 +100,16 @@ const COLS_DETALLE: Columna<DetalleFila>[] = [
 ]
 
 /** Hoja con encabezado, filas, fila "Total" (columnas numéricas), formatos, filtro y encabezado fijo. */
-function hoja<T>(cols: Columna<T>[], items: T[]): XLSX.WorkSheet {
+function hoja<T>(cols: Columna<T>[], items: T[], totalSiempre = false): XLSX.WorkSheet {
   const filas: Celda[][] = items.map((x) => cols.map((c) => c.valor(x)))
   const aoa: Celda[][] = [cols.map((c) => c.titulo), ...filas]
-  if (items.length > 1) {
+  if (items.length > 1 || (totalSiempre && items.length > 0)) {
     aoa.push(
       cols.map((c, i) => {
         if (i === 0) return 'Total'
         if (!c.total) return ''
         const suma = filas.reduce((s, f) => s + (Number(f[i]) || 0), 0)
+        if (c.formato === FMT_M3_TRUNC) return Math.round(suma * 1000) / 1000
         return c.formato === FMT_M3 ? redondear4(suma) : suma
       })
     )
@@ -128,6 +131,50 @@ function hoja<T>(cols: Columna<T>[], items: T[]): XLSX.WorkSheet {
   return ws
 }
 
+/** Diámetro tal cual, sin comillas de pulgadas. */
+const diametro = (m: string) => String(m).replace(/"/g, '').trim()
+
+/**
+ * Informe de guía para el proveedor: m³ truncados a 3 decimales (totales = suma de filas truncadas),
+ * columna "Diámetro" sin comillas y sin columna "Trozo".
+ */
+const COLS_RESUMEN_INFORME: Columna<RecepcionRow>[] = COLS_RESUMEN.map((c) => {
+  if (c.titulo === 'M³ JAS aceptados')
+    return { ...c, formato: FMT_M3_TRUNC, valor: (r: RecepcionRow) => sumarTruncados3(r.detalles.map((d) => d.mts3)) }
+  if (c.titulo === 'M³ JAS rechazados')
+    return { ...c, formato: FMT_M3_TRUNC, valor: (r: RecepcionRow) => sumarTruncados3(r.detalles.map((d) => d.mts3Rechazo)) }
+  if (c.titulo === 'Total M³ JAS recepcionados')
+    return {
+      ...c,
+      formato: FMT_M3_TRUNC,
+      valor: (r: RecepcionRow) =>
+        sumarTruncados3([...r.detalles.map((d) => d.mts3), ...r.detalles.map((d) => d.mts3Rechazo)]),
+    }
+  return c
+})
+
+const COLS_DETALLE_INFORME: Columna<DetalleFila>[] = COLS_DETALLE.filter((c) => c.titulo !== 'Trozo').map((c) => {
+  if (c.titulo === 'Medida') return { ...c, titulo: 'Diámetro', valor: ({ d }: DetalleFila) => diametro(d.medida) }
+  if (c.titulo === 'M³ JAS aceptados') return { ...c, formato: FMT_M3_TRUNC, valor: ({ d }: DetalleFila) => truncar3(d.mts3) }
+  if (c.titulo === 'M³ JAS rechazados')
+    return { ...c, formato: FMT_M3_TRUNC, valor: ({ d }: DetalleFila) => truncar3(d.mts3Rechazo) }
+  if (c.titulo === 'Total M³ JAS recepcionados')
+    return {
+      ...c,
+      formato: FMT_M3_TRUNC,
+      valor: ({ d }: DetalleFila) => sumarTruncados3([d.mts3, d.mts3Rechazo]),
+    }
+  return c
+})
+
+function buildWorkbookInforme(row: RecepcionRow) {
+  const wb = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(wb, hoja(COLS_RESUMEN_INFORME, [row]), 'Resumen')
+  const detalle = row.detalles.map((d) => ({ r: row, d }))
+  if (detalle.length > 0) XLSX.utils.book_append_sheet(wb, hoja(COLS_DETALLE_INFORME, detalle, true), 'Detalle')
+  return wb
+}
+
 function buildWorkbook(rows: RecepcionRow[]) {
   const wb = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(wb, hoja(COLS_RESUMEN, rows), 'Resumen')
@@ -142,7 +189,7 @@ export function exportRecepcionesExcel(rows: RecepcionRow[], fileNameBase: strin
 }
 
 export function exportRecepcionInformeExcel(row: RecepcionRow) {
-  const wb = buildWorkbook([row])
+  const wb = buildWorkbookInforme(row)
   const guia = row.numeroGuia.replace(/[^\w.-]+/g, '_')
   XLSX.writeFile(wb, `recepcion_${row.id}_guia_${guia}.xlsx`)
 }

@@ -9,7 +9,7 @@ import { ChevronRight } from 'lucide-react'
 import { EMPRESA, EMPRESA_LOGO_URL } from '@/lib/empresa'
 import { cn } from '@/lib/utils'
 import { canSeeNavHref } from '@/lib/permissions'
-import { canAccessReportes } from '@/lib/roles'
+import { canAccessReportesPath } from '@/lib/roles'
 import { esGrupo, itemActivo, menuAreas, menuAyuda, type MenuGroup, type MenuItem } from './menu-config'
 
 const CLAVE_ABIERTOS = 'sigo.menu.abiertos'
@@ -79,7 +79,7 @@ export function DashboardSidebar({ className }: DashboardSidebarProps) {
   function canShowItem(item: MenuItem): boolean {
     if (isLoading) return true
     if (item.href === '/dashboard/reportes' || item.href.startsWith('/dashboard/reportes/')) {
-      return canAccessReportes(rolNombre)
+      return canAccessReportesPath(rolNombre, item.href, perms)
     }
     if (isAdmin) return true
     if (item.href === '/dashboard' && item.exact) return true

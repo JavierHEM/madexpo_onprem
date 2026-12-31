@@ -102,7 +102,7 @@ export function construirTiemposMuertosPdf(
 
   autoTable(doc, {
     startY: y + 11,
-    head: [['Inicio', 'Fin', 'Duración (h)', 'Sector', 'Máquina', 'm²/h', 'm³ perd.', 'Motivo']],
+    head: [['Inicio', 'Fin', 'Duración (h)', 'Sector', 'Máquina', 'm³/h', 'm³ perd.', 'Motivo']],
     body,
     styles: { fontSize: 7, cellPadding: 1.5 },
     ...estiloTablaEmpresa(),

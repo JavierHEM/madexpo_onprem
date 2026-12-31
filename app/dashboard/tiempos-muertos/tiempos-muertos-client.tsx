@@ -86,7 +86,7 @@ export function TiemposMuertosClient({ initial, maquinas }: { initial: Row[]; ma
 
   return (
     <div className="space-y-6">
-      <ListPageTitle title="Tiempos muertos" subtitle="Paradas de máquina, m²/h de referencia y m³ perdidos" />
+      <ListPageTitle title="Tiempos muertos" subtitle="Paradas de máquina, m³/h de referencia y m³ perdidos" />
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <FilterField label="Buscar" htmlFor="tm-buscar">
@@ -113,7 +113,7 @@ export function TiemposMuertosClient({ initial, maquinas }: { initial: Row[]; ma
               <TableHead>Inicio</TableHead>
               <TableHead>Fin</TableHead>
               <TableHead>Máquina</TableHead>
-              <TableHead className="text-right">m²/h</TableHead>
+              <TableHead className="text-right">m³/h</TableHead>
               <TableHead className="text-right">m³ perdidos</TableHead>
               <TableHead>Motivo</TableHead>
               <TableHead className="text-right">Acciones</TableHead>

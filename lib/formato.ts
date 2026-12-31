@@ -42,6 +42,9 @@ export function fmtNumero(valor: Valor, dec = 0): string {
   return /^-[0,.]+$/.test(texto) ? f.format(0) : texto
 }
 
+/** Un decimal fijo (tarjetas de la página de inicio). */
+export const fmt1 = (valor: Valor) => fmtNumero(valor, 1)
+
 /** m³ JAS (recepción, rechazo, liquidación, valorizado): 4 decimales. */
 export const fmtM3Jas = (valor: Valor) => fmtNumero(valor, 4)
 

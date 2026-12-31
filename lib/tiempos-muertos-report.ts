@@ -1,6 +1,9 @@
 import { formatDateCL, formatDateTimeCL } from '@/lib/date'
 import type { TiempoMuertoReportRow } from '@/lib/server/aserrio-report-data'
 
+/** Grupo de paradas registradas sin máquina; también es su «sector», así ningún filtro de sector ni de máquinas las incluye. */
+export const SIN_MAQUINA = 'Sin máquina'
+
 /** Filtros del reporte. Sector null = todos; maquinaIds vacío = todas. */
 export type TiemposMuertosFiltros = {
   fechaDesde: string
@@ -75,7 +78,7 @@ export function buildTiemposMuertosReport(
     fechaFin: r.fechaFin ?? '—',
     duracionHoras: duracionHoras(r.fechaInicio, r.fechaFin),
     sector: r.sector,
-    maquina: r.maquinaNombre ?? '—',
+    maquina: r.maquinaNombre ?? SIN_MAQUINA,
     m2PorHora: r.produccionM2PorHora,
     m3Perdidos: r.m3Perdidos,
     motivo: r.motivo ?? '—',

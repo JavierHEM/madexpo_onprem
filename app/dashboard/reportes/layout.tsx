@@ -1,12 +1,12 @@
 import { getServerSession } from 'next-auth'
 import { redirect } from 'next/navigation'
 import { authOptions } from '@/lib/auth'
-import { canAccessReportes } from '@/lib/roles'
+import { canAccessReportesRecepcion } from '@/lib/roles'
 
 export default async function ReportesLayout({ children }: { children: React.ReactNode }) {
   const session = await getServerSession(authOptions)
   const rol = session?.user?.rolNombre ?? ''
-  if (!session?.user || !canAccessReportes(rol)) {
+  if (!session?.user || !canAccessReportesRecepcion(rol, session.user.permisosVistas)) {
     redirect('/dashboard')
   }
   return <>{children}</>

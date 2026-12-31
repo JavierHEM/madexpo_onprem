@@ -10,7 +10,8 @@ import {
 } from '@/components/ui/dialog'
 import type { RecepcionRow } from '@/lib/recepcion-types'
 import { formatDateCL } from '@/lib/date'
-import { fmtEntero, fmtM3Jas } from '@/lib/formato'
+import { fmtEntero } from '@/lib/formato'
+import { fmtM3Truncado as fmtM3Jas, truncar3, sumarTruncados3 } from '@/lib/truncar'
 import {
   EMPRESA_COLOR_PRIMARIO,
   EMPRESA_COLOR_SUAVE,
@@ -21,10 +22,9 @@ import {
 import { toast } from 'sonner'
 import { Download, Printer } from 'lucide-react'
 
-function fmtMedida(m: string) {
-  const s = String(m).trim()
-  if (s.includes('"')) return s
-  return `${s}"`
+/** Diámetro tal cual, sin comillas de pulgadas. */
+function fmtDiametro(m: string) {
+  return String(m).replace(/"/g, '').trim()
 }
 
 /** 3.2 -> "3.2" (sin ceros sobrantes, punto decimal). */
@@ -129,7 +129,13 @@ export function RecepcionInformeDialog({
       cant += d.cantidad
       cantRej += d.cantidadRechazo
     }
-    return { cant, cantRej, m3: row.m3Jas, m3Rej: row.m3Rechazo }
+    // Totales = suma de las filas ya truncadas a 3 decimales.
+    return {
+      cant,
+      cantRej,
+      m3: sumarTruncados3(row.detalles.map((d) => d.mts3)),
+      m3Rej: sumarTruncados3(row.detalles.map((d) => d.mts3Rechazo)),
+    }
   }, [row])
 
   const emitido = fmtEmitido(new Date())
@@ -237,12 +243,11 @@ export function RecepcionInformeDialog({
 
           {/* 4. Detalle */}
           <section className="mt-5">
-            <PanelTitulo>Detalle por medida</PanelTitulo>
+            <PanelTitulo>Detalle por diámetro</PanelTitulo>
             <table className="w-full border-collapse text-[9pt] tabular-nums">
               <thead>
                 <tr className="text-white" style={{ backgroundColor: VERDE }}>
-                  <th className="px-2 py-1.5 text-left text-[8pt] font-semibold">Medida</th>
-                  <th className="px-2 py-1.5 text-left text-[8pt] font-semibold">Trozo</th>
+                  <th className="px-2 py-1.5 text-left text-[8pt] font-semibold">Diámetro</th>
                   <th className="px-2 py-1.5 text-right text-[8pt] font-semibold">Cant.</th>
                   <th className="px-2 py-1.5 text-right text-[8pt] font-semibold">M³ JAS</th>
                   <th className="px-2 py-1.5 text-right text-[8pt] font-semibold">Rech.</th>
@@ -254,7 +259,7 @@ export function RecepcionInformeDialog({
               <tbody>
                 {row.detalles.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="px-2 py-3 text-center text-[#555]">
+                    <td colSpan={7} className="px-2 py-3 text-center text-[#555]">
                       Sin líneas de detalle registradas.
                     </td>
                   </tr>
@@ -268,19 +273,18 @@ export function RecepcionInformeDialog({
                         backgroundColor: i % 2 === 1 ? '#F6F9F7' : '#fff',
                       }}
                     >
-                      <td className="px-2 py-1">{fmtMedida(d.medida)}</td>
-                      <td className="px-2 py-1">{d.nombre}</td>
+                      <td className="px-2 py-1">{fmtDiametro(d.medida)}</td>
                       <td className="px-2 py-1 text-right">{fmtEntero(d.cantidad)}</td>
                       <td className="px-2 py-1 text-right">
-                        {fmtM3Jas(parseFloat(d.mts3))}
+                        {fmtM3Jas(d.mts3)}
                       </td>
                       <td className="px-2 py-1 text-right">{fmtEntero(d.cantidadRechazo)}</td>
                       <td className="px-2 py-1 text-right">
-                        {fmtM3Jas(parseFloat(d.mts3Rechazo))}
+                        {fmtM3Jas(d.mts3Rechazo)}
                       </td>
                       <td className="px-2 py-1 text-right font-semibold">{fmtEntero(d.cantidad + d.cantidadRechazo)}</td>
                       <td className="px-2 py-1 text-right font-semibold">
-                        {fmtM3Jas((parseFloat(d.mts3) || 0) + (parseFloat(d.mts3Rechazo) || 0))}
+                        {fmtM3Jas(truncar3(d.mts3) + truncar3(d.mts3Rechazo))}
                       </td>
                     </tr>
                   ))
@@ -290,7 +294,7 @@ export function RecepcionInformeDialog({
                     className="font-bold text-black"
                     style={{ borderTop: `3px double ${VERDE}`, backgroundColor: EMPRESA_COLOR_SUAVE }}
                   >
-                    <td colSpan={2} className="px-2 py-1.5 text-right uppercase">
+                    <td className="px-2 py-1.5 text-right uppercase">
                       Totales
                     </td>
                     <td className="px-2 py-1.5 text-right">{fmtEntero(totales.cant)}</td>
@@ -310,11 +314,11 @@ export function RecepcionInformeDialog({
             <Resumen label="Piezas aceptadas" value={fmtEntero(totales.cant)} />
             <Resumen label="Piezas rechazadas" value={fmtEntero(totales.cantRej)} />
             <Resumen label="Total piezas recepcionadas" value={fmtEntero(totales.cant + totales.cantRej)} destacado />
-            <Resumen label="M³ JAS aceptados" value={fmtM3Jas(row.m3Jas)} />
-            <Resumen label="M³ JAS rechazados" value={fmtM3Jas(row.m3Rechazo)} />
+            <Resumen label="M³ JAS aceptados" value={fmtM3Jas(totales.m3)} />
+            <Resumen label="M³ JAS rechazados" value={fmtM3Jas(totales.m3Rej)} />
             <Resumen
               label="Total M³ JAS recepcionados"
-              value={fmtM3Jas(row.m3Jas + row.m3Rechazo)}
+              value={fmtM3Jas(totales.m3 + totales.m3Rej)}
               destacado
             />
           </section>

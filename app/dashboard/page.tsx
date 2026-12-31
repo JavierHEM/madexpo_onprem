@@ -24,10 +24,10 @@ import { Button } from '@/components/ui/button'
 import { TendenciaInicio } from '@/components/inicio/tendencia-inicio'
 import { authOptions } from '@/lib/auth'
 import { canSeeNavHref } from '@/lib/permissions'
-import { canAccessReportes, isAdminRole, isViewerRole, normalizeRolNombre } from '@/lib/roles'
+import { canAccessReportesRecepcion, isAdminRole, isViewerRole, normalizeRolNombre } from '@/lib/roles'
 import { getDashboardResumenHoy } from '@/lib/server/dashboard-resumen-hoy'
 import { getDashboardIndicadores } from '@/lib/server/dashboard-indicadores'
-import { fmtEntero, fmtFecha, fmtM3, fmtM3Jas, fmtNumero, fmtPct } from '@/lib/formato'
+import { fmtEntero, fmtFecha, fmt1, fmtM3Jas, fmtPct } from '@/lib/formato'
 import { cn } from '@/lib/utils'
 
 export const dynamic = 'force-dynamic'
@@ -65,10 +65,10 @@ function EtapaCard({ etapa }: { etapa: Etapa }) {
         <Icon className="h-4 w-4 shrink-0 text-muted-foreground transition-colors group-hover:text-primary" aria-hidden />
       </div>
       <p className={cn('mt-1.5 text-xl font-bold tabular-nums', activa ? 'text-foreground' : 'text-muted-foreground')}>
-        {etapa.fmt(etapa.hoy)}
+        {etapa.fmt(etapa.mes)}
       </p>
       <p className="text-[11px] text-muted-foreground">
-        {etapa.unidad} · mes <span className="font-semibold tabular-nums text-foreground">{etapa.fmt(etapa.mes)}</span>
+        {etapa.unidad} · hoy <span className="font-semibold tabular-nums text-foreground">{etapa.fmt(etapa.hoy)}</span>
       </p>
     </Link>
   )
@@ -89,12 +89,12 @@ export default async function DashboardHomePage() {
   const verRecepcion = puede('/dashboard/recepcion')
 
   const etapas: Etapa[] = [
-    { paso: 1, titulo: 'Recepción', href: '/dashboard/recepcion', icon: ClipboardCheck, hoy: hoy.recepcionM3, mes: hoy.mes.recepcionM3, fmt: fmtM3Jas, unidad: 'm³ JAS' },
-    { paso: 2, titulo: 'Descortezado', href: '/dashboard/descortezado', icon: Axe, hoy: hoy.descortezadoM3, mes: hoy.mes.descortezadoM3, fmt: fmtM3Jas, unidad: 'm³ JAS' },
-    { paso: 3, titulo: 'Aserradero', href: '/dashboard/aserrio/produccion', icon: Slice, hoy: hoy.aserrioM3, mes: hoy.mes.aserrioM3, fmt: fmtM3, unidad: 'm³' },
-    { paso: 4, titulo: 'Re-aserrío', href: '/dashboard/reaserrio/produccion', icon: Scissors, hoy: hoy.reaserrioM3, mes: hoy.mes.reaserrioM3, fmt: fmtM3, unidad: 'm³' },
-    { paso: 5, titulo: 'Cámara de secado', href: '/dashboard/camara-secado/produccion', icon: Wind, hoy: hoy.camaraSalidasM3, mes: hoy.mes.camaraSalidasM3, fmt: fmtM3, unidad: 'm³ salida' },
-    { paso: 6, titulo: 'Remanufactura', href: '/dashboard/remanufacturas/sector/1/produccion', icon: Hammer, hoy: hoy.remanufacturaM3, mes: hoy.mes.remanufacturaM3, fmt: fmtM3, unidad: 'm³ S1+S2' },
+    { paso: 1, titulo: 'Recepción', href: '/dashboard/recepcion', icon: ClipboardCheck, hoy: hoy.recepcionM3, mes: hoy.mes.recepcionM3, fmt: fmt1, unidad: 'm³ JAS' },
+    { paso: 2, titulo: 'Descortezado', href: '/dashboard/descortezado', icon: Axe, hoy: hoy.descortezadoM3, mes: hoy.mes.descortezadoM3, fmt: fmt1, unidad: 'm³ JAS' },
+    { paso: 3, titulo: 'Aserradero', href: '/dashboard/aserrio/produccion', icon: Slice, hoy: hoy.aserrioM3, mes: hoy.mes.aserrioM3, fmt: fmt1, unidad: 'm³' },
+    { paso: 4, titulo: 'Re-aserrío', href: '/dashboard/reaserrio/produccion', icon: Scissors, hoy: hoy.reaserrioM3, mes: hoy.mes.reaserrioM3, fmt: fmt1, unidad: 'm³' },
+    { paso: 5, titulo: 'Cámara de secado', href: '/dashboard/camara-secado/produccion', icon: Wind, hoy: hoy.camaraSalidasM3, mes: hoy.mes.camaraSalidasM3, fmt: fmt1, unidad: 'm³ salida' },
+    { paso: 6, titulo: 'Remanufactura', href: '/dashboard/remanufacturas/sector/1/produccion', icon: Hammer, hoy: hoy.remanufacturaM3, mes: hoy.mes.remanufacturaM3, fmt: fmt1, unidad: 'm³ S1+S2' },
   ]
   const etapasVisibles = etapas.filter((e) => puede(e.href))
 
@@ -107,7 +107,7 @@ export default async function DashboardHomePage() {
     { href: '/dashboard/aserrio/produccion', titulo: 'Aserradero', icon: Slice },
     { href: '/dashboard/consulta-qr', titulo: 'Consulta QR', icon: QrCode },
     { href: '/dashboard/ventas-salidas', titulo: 'Salidas', icon: PackageOpen },
-    { href: '/dashboard/reportes', titulo: 'Reportes', icon: BarChart3, visible: canAccessReportes(rol) },
+    { href: '/dashboard/reportes', titulo: 'Reportes', icon: BarChart3, visible: canAccessReportesRecepcion(rol, perms) },
     { href: '/dashboard/maestros', titulo: 'Maestros', icon: Settings, visible: esAdmin },
   ]
   const accesosVisibles = accesos.filter((a) => a.visible ?? puede(a.href))
@@ -117,7 +117,7 @@ export default async function DashboardHomePage() {
       {etapasVisibles.length > 0 ? (
         <section className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-foreground">Producción de hoy</h2>
+            <h2 className="text-sm font-semibold text-foreground">Producción del mes</h2>
             {verRecepcion && !soloLectura ? (
               <Button asChild size="sm">
                 <Link href="/dashboard/recepcion/nuevo">
@@ -143,28 +143,28 @@ export default async function DashboardHomePage() {
             value={ind.rendimientoMes == null ? '—' : fmtPct(ind.rendimientoMes, 1)}
             icon={Gauge}
             tone="primary"
-            hint={`${fmtM3(ind.m3ProducidosMes)} m³ de ${fmtM3Jas(ind.m3ConsumidosMes)} m³ JAS`}
+            hint={`${fmt1(ind.m3ProducidosMes)} m³ de ${fmt1(ind.m3ConsumidosMes)} m³ JAS`}
           />
           <KpiCard
             label="Rechazo en recepción"
             value={pctRechazo == null ? '—' : fmtPct(pctRechazo, 1)}
             icon={TriangleAlert}
             tone={pctRechazo != null && pctRechazo > 0.05 ? 'destructive' : 'default'}
-            hint={`${fmtM3Jas(hoy.mes.recepcionRechazoM3)} m³ JAS rechazados`}
+            hint={`${fmt1(hoy.mes.recepcionRechazoM3)} m³ JAS rechazados`}
           />
           <KpiCard
             label="Stock en cancha"
-            value={fmtM3Jas(ind.stockCanchaMes)}
+            value={fmt1(ind.stockCanchaMes)}
             icon={Trees}
             tone="madera"
             hint="m³ JAS sin descortezar (mes)"
           />
           <KpiCard
             label="Tiempos muertos"
-            value={`${fmtNumero(ind.horasParadasMes, 1)} h`}
+            value={`${fmt1(ind.horasParadasMes)} h`}
             icon={Timer}
             tone={ind.horasParadasMes > 0 ? 'warning' : 'default'}
-            hint={`${fmtEntero(ind.paradasMes)} paradas · ${fmtM3(ind.m3PerdidosMes)} m³ perdidos`}
+            hint={`${fmtEntero(ind.paradasMes)} paradas · ${fmt1(ind.m3PerdidosMes)} m³ perdidos`}
           />
           <KpiCard
             label="En cámara de secado"

@@ -24,6 +24,20 @@ import {
 } from '@/lib/tiempos-muertos-motivos'
 import { toast } from 'sonner'
 
+/** Suma `dias` a una fecha `YYYY-MM-DD` por calendario (sin zona horaria). */
+function addDiasFecha(fecha: string, dias: number): string {
+  const [y, m, d] = fecha.split('-').map(Number)
+  const dt = new Date(Date.UTC(y, m - 1, d + dias))
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${dt.getUTCFullYear()}-${pad(dt.getUTCMonth() + 1)}-${pad(dt.getUTCDate())}`
+}
+
+/** Separa un valor `YYYY-MM-DDTHH:mm` (hora local) en fecha y hora. */
+function splitLocal(v: string): { fecha: string; hora: string } {
+  const [fecha = '', hora = ''] = v.split('T')
+  return { fecha, hora }
+}
+
 export type MaquinaOpt = MaquinaOptTiempoMuerto
 
 export type MaquinaConSectorOpt = MaquinaConSector
@@ -57,8 +71,9 @@ export function TiempoMuertoFormDialog({
 }) {
   const router = useRouter()
   const [maquinaId, setMaquinaId] = useState('')
-  const [fechaInicio, setFechaInicio] = useState('')
-  const [fechaFin, setFechaFin] = useState('')
+  const [fecha, setFecha] = useState('')
+  const [horaInicio, setHoraInicio] = useState('')
+  const [horaFin, setHoraFin] = useState('')
   const [produccionM2PorHora, setProduccionM2PorHora] = useState('0')
   const [m3Perdidos, setM3Perdidos] = useState('0')
   const [motivo, setMotivo] = useState('')
@@ -102,22 +117,29 @@ export function TiempoMuertoFormDialog({
     if (!open) return
     if (editing) {
       setMaquinaId(editing.maquinaId ?? '')
-      setFechaInicio(toDateTimeLocalValue(editing.fechaInicio))
-      setFechaFin(editing.fechaFin ? toDateTimeLocalValue(editing.fechaFin) : '')
+      const ini = splitLocal(toDateTimeLocalValue(editing.fechaInicio))
+      setFecha(ini.fecha)
+      setHoraInicio(ini.hora)
+      setHoraFin(editing.fechaFin ? splitLocal(toDateTimeLocalValue(editing.fechaFin)).hora : '')
       setProduccionM2PorHora(editing.produccionM2PorHora.replace('.', ','))
       setM3Perdidos(editing.m3Perdidos.replace('.', ','))
       setMotivo(editing.motivo ?? '')
       setObservaciones(editing.observaciones ?? '')
     } else {
       setMaquinaId('')
-      setFechaInicio(nowDateTimeLocalValue())
-      setFechaFin('')
+      const ahora = splitLocal(nowDateTimeLocalValue())
+      setFecha(ahora.fecha)
+      setHoraInicio(ahora.hora)
+      setHoraFin('')
       setProduccionM2PorHora('0')
       setM3Perdidos('0')
       setMotivo('')
       setObservaciones('')
     }
   }, [open, editing])
+
+  // Fin anterior al inicio: la parada cruza la medianoche (turno de noche), el fin es del día siguiente.
+  const cruzaMedianoche = Boolean(horaFin && horaInicio && horaFin < horaInicio)
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -130,8 +152,8 @@ export function TiempoMuertoFormDialog({
       await upsertTiempoMuerto({
         id: editing?.id,
         maquinaId: maquinaId || null,
-        fechaInicio,
-        fechaFin: fechaFin.trim() || null,
+        fechaInicio: `${fecha}T${horaInicio}`,
+        fechaFin: horaFin ? `${cruzaMedianoche ? addDiasFecha(fecha, 1) : fecha}T${horaFin}` : null,
         produccionM2PorHora,
         m3Perdidos,
         motivo: motivo || null,
@@ -185,22 +207,28 @@ export function TiempoMuertoFormDialog({
               </p>
             ) : null}
           </div>
-          <div>
-            <Label>Fecha y hora inicio</Label>
-            <Input
-              type="datetime-local"
-              value={fechaInicio}
-              onChange={(e) => setFechaInicio(e.target.value)}
-              required
-            />
+          <div className="grid grid-cols-3 gap-3">
+            <div>
+              <Label>Fecha</Label>
+              <Input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} required />
+            </div>
+            <div>
+              <Label>Hora inicio</Label>
+              <Input type="time" value={horaInicio} onChange={(e) => setHoraInicio(e.target.value)} required />
+            </div>
+            <div>
+              <Label>Hora fin (opcional)</Label>
+              <Input type="time" value={horaFin} onChange={(e) => setHoraFin(e.target.value)} />
+            </div>
           </div>
-          <div>
-            <Label>Fecha y hora fin (opcional)</Label>
-            <Input type="datetime-local" value={fechaFin} onChange={(e) => setFechaFin(e.target.value)} />
-          </div>
+          {cruzaMedianoche ? (
+            <p className="-mt-1 text-xs text-muted-foreground">
+              La hora de fin es menor que la de inicio: se registrará como del día siguiente.
+            </p>
+          ) : null}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label>Producción m²/h (referencia)</Label>
+              <Label>Producción m³/h (referencia)</Label>
               <Input
                 value={produccionM2PorHora}
                 onChange={(e) => setProduccionM2PorHora(e.target.value)}

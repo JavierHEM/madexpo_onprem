@@ -77,7 +77,11 @@ export async function getInventarioTomaById(id: bigint) {
       sector: true,
       subsector: true,
       lineas: {
-        include: { producto: { select: { id: true, nombre: true, mts3: true } } },
+        include: {
+          producto: {
+            select: { id: true, nombre: true, mts3: true, centroCosto: { select: { codigo: true } } },
+          },
+        },
         orderBy: { id: 'asc' },
       },
       consolidado: {
